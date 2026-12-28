@@ -1,0 +1,129 @@
+use anyhow::{Context, Result};
+use clank::audio::ears::Whisper;
+use clank::audio::voice::Speaker;
+use clank::bots::connect;
+use clank::bots::link::{self, Card};
+use clank::bots::{Bots, Web};
+use clank::brain::memory::Memory;
+use clank::brain::{self, Brain};
+use clank::config::{Config, HOME};
+use clank::face::window;
+use clank::neck::motors;
+use clank::robot::{Robot, Shared};
+use clank::sight::camera::{Camera, Lens, to_jpeg};
+use clank::{checkup, rivals, store};
+use std::path::PathBuf;
+use std::sync::{Arc, mpsc::channel};
+
+const HELP: &str = "clank                           start Clank in a window
+clank --screen                  show only the face, as on the robot
+clank ask WORDS                 ask one question in text
+clank notify TITLE TEXT [loud]  show a card on a running Clank
+clank check                     test every part, one by one
+clank motors try                move the head a little each way and watch the button
+clank motors update             get the motor board ready for a new program
+clank connect NAME              connect one of your Grok Bots, step by step
+clank bots                      list your Grok Bots and their jobs
+clank bots try NAME             send a Bot a harmless test job
+clank link                      open a public address so Bots can answer, until you press Control-C";
+
+fn bots(config: &Config) -> Result<Arc<Bots>> {
+    let home = config.home.clone();
+    let links = Box::new(move || Config::load(&home).bots);
+    Ok(Arc::new(Bots::open(links, Box::new(Web), config.data("jobs.json"))?))
+}
+
+fn brain(config: &Config, bots: Arc<Bots>) -> Result<Brain> {
+    let character = std::fs::read_to_string(config.home.join("character.md")).context("character.md is missing")?;
+    Ok(Brain { ai: brain::choose(config), memory: Memory::open(config.data("memory.json"))?, bots, character })
+}
+
+fn lens(config: &Config) -> Lens {
+    Lens { flipped: config.camera_flipped }
+}
+
+fn start(config: &Config, whole_robot: bool) -> Result<()> {
+    let (events, waiting) = channel();
+    let bots = bots(config)?;
+    let brain = brain(config, bots.clone())?;
+    println!("Clank is using {}. Grok Bots: {}.", brain.ai.model(), listed(&bots));
+    let shared = Arc::new(Shared::new(bots, events.clone()));
+    let key = store::secret(&config.data("link-key.txt"))?;
+    let _doors = link::serve(vec![
+        (config.port, link::for_this_computer(shared.clone())),
+        (config.link_port, link::for_bots(shared.clone(), &key)),
+    ])?;
+    let _lookout = if config.rivals { Some(rivals::watch(&events)?) } else { None };
+    let robot = Robot {
+        brain,
+        ears: Box::new(Whisper::new(config)),
+        voice: Box::new(Speaker::new(config)),
+        camera: Box::new(lens(config)),
+        shared: shared.clone(),
+        chimes: true,
+        follow: config.follow,
+    };
+    let working = std::thread::spawn(move || robot.run(&waiting));
+    let shown = window::show(&shared, config, whole_robot, || !working.is_finished());
+    shared.quit();
+    working.join().map_err(|_| anyhow::anyhow!("Clank stopped unexpectedly"))?;
+    shown
+}
+
+fn listed(bots: &Bots) -> String {
+    let names = bots.names();
+    if names.is_empty() { "none yet".into() } else { names.join(", ") }
+}
+
+fn ask(config: &Config, words: &str) -> Result<()> {
+    let reply = brain(config, bots(config)?)?.answer(words, || to_jpeg(&lens(config).photo()?))?;
+    println!("[{}] {}", reply.mood.word(), reply.text);
+    Ok(())
+}
+
+fn notify(config: &Config, title: &str, text: &str, aloud: bool) -> Result<()> {
+    let card = Card { title: title.into(), text: text.into(), aloud };
+    let url = format!("http://127.0.0.1:{}/notify", config.port);
+    ureq::post(url).send_json(&card).context("Clank isn't running")?;
+    Ok(())
+}
+
+fn show_bots(config: &Config) -> Result<()> {
+    let bots = bots(config)?;
+    let jobs = bots.report();
+    println!("Connected: {}\nJobs:{}", listed(&bots), if jobs.is_empty() { " none" } else { &jobs });
+    Ok(())
+}
+
+fn open_link(config: &Config) -> Result<()> {
+    let address = connect::door(config)?;
+    connect::explain_connector(config, &address)?;
+    address.stay_open()
+}
+
+fn main() -> Result<()> {
+    let home = std::env::var_os("CLANK_HOME").map_or_else(|| PathBuf::from(HOME), PathBuf::from);
+    let config = Config::load(&home);
+    let words: Vec<String> = std::env::args().skip(1).collect();
+    match words.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+        [] => start(&config, true),
+        ["--screen"] => start(&config, false),
+        ["ask", words @ ..] if !words.is_empty() => ask(&config, &words.join(" ")),
+        ["notify", title, text] => notify(&config, title, text, false),
+        ["notify", title, text, "loud"] => notify(&config, title, text, true),
+        ["check"] => {
+            checkup::run(&config);
+            Ok(())
+        }
+        ["motors", "try"] => motors::exercise(config.neck),
+        ["motors", "update"] => motors::prepare_update(),
+        ["bots"] => show_bots(&config),
+        ["bots", "try", name @ ..] if !name.is_empty() => connect::try_bot(&*bots(&config)?, &name.join(" ")),
+        ["connect", name @ ..] if !name.is_empty() => connect::guide(&config, &*bots(&config)?, &name.join(" ")),
+        ["link"] => open_link(&config),
+        _ => {
+            println!("{HELP}");
+            Ok(())
+        }
+    }
+}

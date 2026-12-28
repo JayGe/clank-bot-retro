@@ -1,0 +1,10 @@
+too-many-lines-threshold = 80
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+disallowed-methods = [
+  { path = "std::thread::sleep", reason = "wait for the event itself, with recv_timeout on its channel" },
+  { path = "image::DynamicImage::save", reason = "photos are never kept; pass the bytes on with to_jpeg" },
+  { path = "image::ImageBuffer::save", reason = "photos are never kept; pass the bytes on with to_jpeg" },
+  { path = "hound::WavWriter::create", reason = "recordings are never kept; pass the samples on" },
+]

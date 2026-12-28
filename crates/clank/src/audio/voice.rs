@@ -1,0 +1,203 @@
+use crate::audio::sound::{Meter, Playback};
+use crate::config::{Config, Key};
+use crate::speech::plain;
+use anyhow::Result;
+use serde_json::json;
+use std::io::Read;
+use std::process::Command;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+const RATE: u32 = 24000;
+
+pub trait Voice: Send {
+    fn say(&mut self, spoken: &str, stop: &AtomicBool, meter: &Arc<Meter>) -> Result<()>;
+}
+
+type Pieces = Box<dyn Iterator<Item = Result<Vec<f32>>>>;
+
+struct Samples<R> {
+    source: R,
+    odd: Option<u8>,
+}
+
+impl<R: Read> Iterator for Samples<R> {
+    type Item = Result<Vec<f32>>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let mut bytes = [0u8; 4096];
+        let start = usize::from(self.odd.is_some());
+        bytes[0] = self.odd.unwrap_or(0);
+        match self.source.read(&mut bytes[start..]) {
+            Ok(0) => None,
+            Ok(read) => {
+                let (pairs, rest) = bytes[..start + read].as_chunks::<2>();
+                self.odd = rest.first().copied();
+                Some(Ok(pairs.iter().map(|pair| f32::from(i16::from_le_bytes(*pair)) / 32768.0).collect()))
+            }
+            Err(problem) => Some(Err(problem.into())),
+        }
+    }
+}
+
+fn louder(sound: &[f32]) -> Vec<f32> {
+    sound.iter().map(|sample| (sample * 1.9).tanh()).collect()
+}
+
+struct Grok {
+    key: Key,
+    name: String,
+}
+
+impl Grok {
+    fn pieces(&self, text: &str) -> Result<Pieces> {
+        let body = json!({
+            "text": text, "voice_id": self.name, "language": "en", "text_normalization": true,
+            "optimize_streaming_latency": 1, "output_format": {"codec": "pcm", "sample_rate": RATE},
+        });
+        let request = ureq::post("https://api.x.ai/v1/tts").config().timeout_global(Some(Duration::from_secs(60)));
+        let request = request.timeout_recv_response(Some(Duration::from_secs(10))).build();
+        let answer = request.header("Authorization", self.key.bearer()).send_json(&body)?;
+        let samples = Samples { source: answer.into_body().into_reader(), odd: None };
+        Ok(Box::new(samples.map(|piece| piece.map(|sound| louder(&sound)))))
+    }
+}
+
+struct Computer;
+
+impl Computer {
+    fn pieces(text: &str) -> Result<(Pieces, u32)> {
+        let folder = std::env::temp_dir().join(format!("clank-{}", crate::store::random_hex(8)?));
+        std::fs::create_dir(&folder)?;
+        let file = folder.join("speech.wav");
+        let mut command = if cfg!(target_os = "macos") {
+            let mut say = Command::new("say");
+            say.args(["--file-format=WAVE", "--data-format=LEI16@24000", "-o"]).arg(&file);
+            say
+        } else {
+            let mut espeak = Command::new("espeak-ng");
+            espeak.arg("-w").arg(&file);
+            espeak
+        };
+        let read = command.arg("--").arg(text).status().map_err(anyhow::Error::from).and_then(|status| {
+            anyhow::ensure!(status.success(), "the computer's own voice failed");
+            let mut wav = hound::WavReader::open(&file)?;
+            let samples = wav.samples::<i16>().map(|sample| sample.map(|sample| f32::from(sample) / 32768.0));
+            let samples = samples.collect::<Result<Vec<_>, _>>()?;
+            Ok((samples, wav.spec().sample_rate))
+        });
+        std::fs::remove_dir_all(&folder)?;
+        let (samples, rate) = read?;
+        Ok((Box::new(std::iter::once(Ok(samples))), rate))
+    }
+}
+
+pub struct Speaker {
+    grok: Option<Grok>,
+}
+
+impl Speaker {
+    pub fn new(config: &Config) -> Self {
+        let key = config.grok_key.clone().filter(|_| config.voice != "local");
+        Self { grok: key.map(|key| Grok { key, name: config.voice.clone() }) }
+    }
+}
+
+fn started(mut pieces: Pieces) -> Result<Pieces> {
+    let first = pieces.next().ok_or_else(|| anyhow::anyhow!("no sound came back"))??;
+    Ok(Box::new(std::iter::once(Ok(first)).chain(pieces)))
+}
+
+pub fn best(
+    preferred: Option<Result<Pieces>>,
+    backup: impl FnOnce() -> Result<(Pieces, u32)>,
+) -> Result<(Pieces, u32)> {
+    match preferred.map(|pieces| pieces.and_then(started)) {
+        Some(Ok(pieces)) => Ok((pieces, RATE)),
+        Some(Err(problem)) => {
+            eprintln!("Grok's voice isn't available, using this computer's own: {problem}");
+            backup()
+        }
+        None => backup(),
+    }
+}
+
+impl Voice for Speaker {
+    fn say(&mut self, spoken: &str, stop: &AtomicBool, meter: &Arc<Meter>) -> Result<()> {
+        let preferred = self.grok.as_ref().map(|grok| grok.pieces(spoken));
+        let (pieces, rate) = best(preferred, || Computer::pieces(&plain(spoken)))?;
+        let mut playback = Playback::open(rate, meter.clone())?;
+        for piece in pieces {
+            playback.feed(&piece?, stop)?;
+            if stop.load(Ordering::Relaxed) {
+                break;
+            }
+        }
+        let ended = playback.finish(stop);
+        meter.set(0.0);
+        ended
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Dribble(Vec<u8>);
+
+    impl Read for Dribble {
+        fn read(&mut self, into: &mut [u8]) -> std::io::Result<usize> {
+            let count = self.0.len().min(into.len()).min(3);
+            into[..count].copy_from_slice(&self.0.drain(..count).collect::<Vec<_>>());
+            Ok(count)
+        }
+    }
+
+    #[test]
+    fn sound_split_at_odd_bytes_is_rejoined() {
+        let sound: Vec<i16> = (-500..501).collect();
+        let source = Dribble(sound.iter().flat_map(|sample| sample.to_le_bytes()).collect());
+        let heard: Vec<f32> = Samples { source, odd: None }.flat_map(Result::unwrap).collect();
+        assert!(heard.iter().map(|sample| (sample * 32768.0) as i16).eq(sound));
+    }
+
+    #[test]
+    fn the_backup_speaks_only_when_grok_cannot() {
+        let sound = |level: f32| -> Pieces { Box::new(std::iter::once(Ok(vec![level]))) };
+        let backup = || Ok((sound(0.2), 22050));
+        let level = |(pieces, _): (Pieces, u32)| pieces.map(Result::unwrap).collect::<Vec<_>>().concat()[0];
+        assert_eq!(level(best(Some(Ok(sound(0.1))), backup).unwrap()), 0.1);
+        assert_eq!(level(best(Some(Err(anyhow::anyhow!("offline"))), backup).unwrap()), 0.2);
+        assert_eq!(level(best(Some(Ok(Box::new(std::iter::empty()))), backup).unwrap()), 0.2);
+        assert_eq!(level(best(None, backup).unwrap()), 0.2);
+    }
+
+    #[test]
+    fn louder_never_clips() {
+        let sound = louder(&[0.1, 1.0, -1.0]);
+        assert!(sound[0] > 0.17 && sound.iter().all(|sample| sample.abs() < 1.0));
+    }
+
+    #[test]
+    #[ignore = "uses the owner's Grok key"]
+    fn both_real_voices_and_the_speaker_work() {
+        let config = Config::load(crate::config::HOME.as_ref());
+        let grok = Grok { key: config.grok_key.unwrap(), name: config.voice };
+        let asked = std::time::Instant::now();
+        let pieces = started(grok.pieces("[sigh] A HomePod. <whisper>How sad.</whisper>").unwrap()).unwrap();
+        println!("first sound after {:.2}s", asked.elapsed().as_secs_f32());
+        let sound: Vec<f32> = pieces.flat_map(Result::unwrap).collect();
+        let seconds = sound.len() as f32 / RATE as f32;
+        assert!((1.0..12.0).contains(&seconds) && crate::audio::sound::loudness(&sound) > 0.02);
+        let (stop, playing) = (AtomicBool::new(false), std::time::Instant::now());
+        let mut playback = Playback::open(RATE, Arc::default()).unwrap();
+        playback.feed(&vec![0.0; sound.len()], &stop).unwrap();
+        playback.finish(&stop).unwrap();
+        let took = playing.elapsed().as_secs_f32();
+        println!("{seconds:.1}s of silence played in {took:.1}s");
+        assert!((took - seconds).abs() < 1.0);
+        let (pieces, rate) = Computer::pieces("Backup voice.").unwrap();
+        assert!(pieces.flat_map(Result::unwrap).count() > rate as usize / 2);
+    }
+}

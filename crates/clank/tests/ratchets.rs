@@ -1,0 +1,118 @@
+#![cfg(test)]
+
+use clank::config::HOME;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const MAX_FILE_LINES: usize = 500;
+const LAYERS: [&str; 20] = [
+    "state",
+    "speech",
+    "config",
+    "store",
+    "brain::memory",
+    "neck",
+    "bots",
+    "brain",
+    "audio::sound",
+    "audio::ears",
+    "audio::voice",
+    "sight::camera",
+    "sight::follow",
+    "face",
+    "robot",
+    "neck::motors",
+    "bots::link",
+    "bots::connect",
+    "rivals",
+    "checkup",
+];
+const TOP: &str = "face::window";
+const ONLY_SHELVES: [&str; 3] = ["lib", "audio", "sight"];
+
+fn tracked(endings: &[&str]) -> Vec<(String, String)> {
+    let list = Command::new("git").args(["ls-files", "-co", "--exclude-standard"]).current_dir(HOME).output().unwrap();
+    let names = String::from_utf8(list.stdout).unwrap();
+    let wanted = names.lines().filter(|name| endings.iter().any(|ending| name.ends_with(ending)));
+    let there = wanted.filter(|name| Path::new(HOME).join(name).exists());
+    there.map(|name| (name.to_owned(), fs::read_to_string(Path::new(HOME).join(name)).unwrap())).collect()
+}
+
+fn is_comment(path: &str, line: &str) -> bool {
+    let line = line.trim_start();
+    if [".sh", ".yml", ".toml"].iter().any(|ending| path.ends_with(ending)) {
+        return line.starts_with('#') && !line.starts_with("#!") || line.contains("  # ");
+    }
+    line.starts_with("//")
+        || line.starts_with("/*")
+        || [";", ",", "{"].iter().any(|end| line.contains(&format!("{end} // ")))
+}
+
+#[test]
+fn code_explains_itself_without_comments_or_suppressions() {
+    let sources = tracked(&[".rs", ".sh", ".mjs", ".yml", ".toml"]);
+    assert!(sources.len() > 30, "the ratchet read too few files");
+    for (path, text) in sources {
+        assert!(text.lines().count() <= MAX_FILE_LINES, "{path} is over {MAX_FILE_LINES} lines; split it by concern");
+        if let Some(line) = text.lines().find(|line| is_comment(&path, line)) {
+            panic!("{path}: say this in a name, a type, a test or an error message instead: {line}");
+        }
+        for banned in ["#[allow", "#[expect", "#![allow"] {
+            let itself = path.ends_with("tests/ratchets.rs");
+            assert!(itself || !text.contains(banned), "{path} contains {banned}; fix what the lint found");
+        }
+    }
+}
+
+fn module(path: &str) -> Option<String> {
+    let inside = path.strip_prefix("crates/clank/src/")?.strip_suffix(".rs")?;
+    let kept = inside.strip_suffix("/mod").unwrap_or(inside);
+    (!kept.ends_with("tests") && kept != "main").then(|| kept.replace('/', "::"))
+}
+
+fn rank(module: &str) -> Option<usize> {
+    LAYERS.iter().chain([&TOP]).position(|known| *known == module)
+}
+
+fn used(text: &str) -> Vec<String> {
+    let real = text.split("#[cfg(test)]").next().unwrap_or_default();
+    let paths = real.split("crate::").skip(1);
+    let parts = paths.map(|rest| rest.split(|c: char| !c.is_alphanumeric() && c != ':' && c != '_').next().unwrap());
+    let named = parts.map(|path| {
+        let mut words = path.split("::");
+        let (first, second) = (words.next().unwrap_or_default(), words.next().unwrap_or_default());
+        let whole = format!("{first}::{second}");
+        if rank(&whole).is_some() { whole } else { first.to_owned() }
+    });
+    named.collect()
+}
+
+#[test]
+fn modules_only_use_earlier_layers() {
+    let modules = tracked(&[".rs"]).into_iter().filter_map(|(path, text)| Some((module(&path)?, text)));
+    let modules: Vec<_> = modules.filter(|(name, _)| !ONLY_SHELVES.contains(&name.as_str())).collect();
+    assert_eq!(modules.len(), LAYERS.len() + 1, "the layer order names a module that is gone");
+    for (name, text) in modules {
+        let own = rank(&name).unwrap_or_else(|| panic!("place {name} in the layer order in tests/ratchets.rs"));
+        assert!(!text.contains("super::super"), "{name}: name the module from crate:: so its layer is checked");
+        for other in used(&text) {
+            let higher = rank(&other).is_some_and(|place| place > own);
+            assert!(!higher, "{name} cannot use {other}, which is above it; pass in what it needs instead");
+        }
+    }
+}
+
+#[test]
+fn every_link_in_the_documents_leads_somewhere() {
+    let documents = tracked(&[".md"]);
+    assert!(documents.len() > 3, "the ratchet read too few documents");
+    for (path, text) in documents {
+        let folder = PathBuf::from(HOME).join(&path);
+        let links = text.split("](").skip(1).filter_map(|rest| rest.split(')').next());
+        for link in links.filter(|link| !link.starts_with("http") && !link.starts_with('#')) {
+            let place = folder.with_file_name(link.split('#').next().unwrap());
+            assert!(place.exists(), "{path} links to {link}, which is not there");
+        }
+    }
+}
