@@ -1,0 +1,10 @@
+partdown 3
+part "Speaker plug" {
+  bought
+  designation "Placeholder: JST-PH 2.0 plug"
+  color "#d9d4c4"
+  mass 0.5 g
+  sketch p on xy(29.7 mm) { b = rect(5 mm, 5 mm, center: [11.1 mm, 31.9 mm]) }
+  b = extrude(p, 6 mm)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

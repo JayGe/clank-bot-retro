@@ -2,7 +2,7 @@ partdown 3
 part "Mute button" {
   bought
   designation "Momentary push button for a 7 mm hole"
-  color "#c23a32"
+  color "#e8623a"
   mass 3 g
   // rough: typical sizes for this kind of button. Origin: the outside of the panel. It is pushed along +Y.
   sketch cap_plan on xz(2 mm) { cap = circle(d: 6 mm) }

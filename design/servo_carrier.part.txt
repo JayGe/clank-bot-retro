@@ -1,0 +1,19 @@
+partdown 3
+part "Turning servo carrier" {
+  material "PETG"
+  color "#232427"
+  made by print(walls: 4, infill: 50)
+  // Same axes as the crown. The servo drops in from above, its ears on this plate.
+  sketch plan on xy(-8.5 mm) { p = rect(26 mm, 45 mm, center: [0, -5.7 mm], corner: 3 mm) }
+  plate = extrude(plan, 3 mm)
+  sketch rim_sk on xy(-5.6 mm) { p = rect(26 mm, 45 mm, center: [0, -5.7 mm], corner: 3 mm) - rect(14.4 mm, 34.6 mm, center: [0, -5.5 mm]) }
+  rim = extrude(rim_sk, 1.6 mm)
+  sketch body_sk on xy(-3 mm) { b = rect(12.8 mm, 23.4 mm, center: [0, -5.5 mm]) }
+  body = cut(body_sk, depth: 10 mm)
+  sketch pil on xy(-3 mm) { h = circle(d: 1.7 mm, center: [0, -19.4 mm]) + circle(d: 1.7 mm, center: [0, 8.4 mm]) }
+  pilots = cut(pil, depth: 10 mm)
+  sketch scr on xy(-3 mm) { h = repeat(circle(d: 2.9 mm), at: [[10.2 mm, 10 mm], [-10.2 mm, 10 mm], [10.2 mm, -24.6 mm], [-10.2 mm, -24.6 mm]]) }
+  screws = cut(scr, depth: 10 mm)
+  frame origin = place(origin: [0, 0, -57 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [0, 0, -8.5 mm], z: [0, 0, -1], x: [1, 0, 0])
+}

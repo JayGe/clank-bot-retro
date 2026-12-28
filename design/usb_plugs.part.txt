@@ -1,0 +1,10 @@
+partdown 3
+part "USB plug room" {
+  bought
+  designation "Placeholder: two right-angle USB plugs"
+  color "#4a4038"
+  mass 6 g
+  sketch p on yz(-58.8 mm) { b = rect(16 mm, 17 mm, center: [-6.8 mm, 38.5 mm]) }
+  b = extrude(p, 13 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

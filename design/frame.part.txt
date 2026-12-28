@@ -1,0 +1,42 @@
+partdown 3
+part "Head frame" {
+  material "PETG"
+  color "#232427"
+  made by print(walls: 5, infill: 40)
+  // Carries the Pi with the screen on it, the tilt servo and the pivot, so all of it can be fitted and tested before the shell goes on.
+  sketch p_plan on xz(-16.7 mm) { p = (polygon([[45.292 mm, 81.875 mm], [44.993 mm, 84.944 mm], [44.285 mm, 87.955 mm], [43.179 mm, 90.901 mm], [41.694 mm, 93.731 mm], [39.861 mm, 96.392 mm], [37.715 mm, 98.83 mm], [35.3 mm, 100.998 mm], [32.663 mm, 102.85 mm], [29.857 mm, 104.349 mm], [26.93 mm, 105.466 mm], [23.934 mm, 106.181 mm], [20.845 mm, 106.485 mm], [15.686 mm, 106.621 mm], [10.457 mm, 106.72 mm], [5.229 mm, 106.78 mm], [0, 106.8 mm], [-5.229 mm, 106.78 mm], [-10.457 mm, 106.72 mm], [-15.686 mm, 106.621 mm], [-20.845 mm, 106.485 mm], [-23.934 mm, 106.181 mm], [-26.93 mm, 105.466 mm], [-29.857 mm, 104.349 mm], [-32.663 mm, 102.85 mm], [-35.3 mm, 100.998 mm], [-37.715 mm, 98.83 mm], [-39.861 mm, 96.392 mm], [-41.694 mm, 93.731 mm], [-43.179 mm, 90.901 mm], [-44.285 mm, 87.955 mm], [-44.993 mm, 84.944 mm], [-45.292 mm, 81.875 mm], [-45.541 mm, 72.252 mm], [-45.708 mm, 62.589 mm], [-45.79 mm, 52.926 mm], [-45.789 mm, 43.263 mm], [-45.704 mm, 33.599 mm], [-45.534 mm, 23.936 mm], [-45.281 mm, 14.273 mm], [-44.945 mm, 4.633 mm], [-44.761 mm, 2.882 mm], [-44.345 mm, 1.155 mm], [-43.702 mm, -0.54 mm], [-42.843 mm, -2.174 mm], [-41.781 mm, -3.712 mm], [-40.54 mm, -5.124 mm], [-39.143 mm, -6.381 mm], [-37.619 mm, -7.457 mm], [-35.999 mm, -8.33 mm], [-34.315 mm, -8.985 mm], [-32.597 mm, -9.413 mm], [-30.847 mm, -9.608 mm], [-23.156 mm, -9.91 mm], [-15.437 mm, -10.127 mm], [-7.719 mm, -10.257 mm], [0, -10.3 mm], [7.719 mm, -10.257 mm], [15.437 mm, -10.127 mm], [23.156 mm, -9.91 mm], [30.847 mm, -9.608 mm], [32.597 mm, -9.413 mm], [34.315 mm, -8.985 mm], [35.999 mm, -8.33 mm], [37.619 mm, -7.457 mm], [39.143 mm, -6.381 mm], [40.54 mm, -5.124 mm], [41.781 mm, -3.712 mm], [42.843 mm, -2.174 mm], [43.702 mm, -0.54 mm], [44.345 mm, 1.155 mm], [44.761 mm, 2.882 mm], [44.945 mm, 4.633 mm], [45.281 mm, 14.273 mm], [45.534 mm, 23.936 mm], [45.704 mm, 33.599 mm], [45.789 mm, 43.263 mm], [45.79 mm, 52.926 mm], [45.708 mm, 62.589 mm], [45.541 mm, 72.252 mm]]) & rect(200 mm, 200 mm, center: [0, 110 mm])) - rect(45 mm, 33 mm, center: [12.5 mm, 41 mm], corner: 4 mm) - rect(22 mm, 33 mm, center: [-29 mm, 41 mm], corner: 4 mm) - rect(24 mm, 30 mm, center: [39 mm, 97 mm]) + (polygon([[45.292 mm, 81.875 mm], [44.993 mm, 84.944 mm], [44.285 mm, 87.955 mm], [43.179 mm, 90.901 mm], [41.694 mm, 93.731 mm], [39.861 mm, 96.392 mm], [37.715 mm, 98.83 mm], [35.3 mm, 100.998 mm], [32.663 mm, 102.85 mm], [29.857 mm, 104.349 mm], [26.93 mm, 105.466 mm], [23.934 mm, 106.181 mm], [20.845 mm, 106.485 mm], [15.686 mm, 106.621 mm], [10.457 mm, 106.72 mm], [5.229 mm, 106.78 mm], [0, 106.8 mm], [-5.229 mm, 106.78 mm], [-10.457 mm, 106.72 mm], [-15.686 mm, 106.621 mm], [-20.845 mm, 106.485 mm], [-23.934 mm, 106.181 mm], [-26.93 mm, 105.466 mm], [-29.857 mm, 104.349 mm], [-32.663 mm, 102.85 mm], [-35.3 mm, 100.998 mm], [-37.715 mm, 98.83 mm], [-39.861 mm, 96.392 mm], [-41.694 mm, 93.731 mm], [-43.179 mm, 90.901 mm], [-44.285 mm, 87.955 mm], [-44.993 mm, 84.944 mm], [-45.292 mm, 81.875 mm], [-45.541 mm, 72.252 mm], [-45.708 mm, 62.589 mm], [-45.79 mm, 52.926 mm], [-45.789 mm, 43.263 mm], [-45.704 mm, 33.599 mm], [-45.534 mm, 23.936 mm], [-45.281 mm, 14.273 mm], [-44.945 mm, 4.633 mm], [-44.761 mm, 2.882 mm], [-44.345 mm, 1.155 mm], [-43.702 mm, -0.54 mm], [-42.843 mm, -2.174 mm], [-41.781 mm, -3.712 mm], [-40.54 mm, -5.124 mm], [-39.143 mm, -6.381 mm], [-37.619 mm, -7.457 mm], [-35.999 mm, -8.33 mm], [-34.315 mm, -8.985 mm], [-32.597 mm, -9.413 mm], [-30.847 mm, -9.608 mm], [-23.156 mm, -9.91 mm], [-15.437 mm, -10.127 mm], [-7.719 mm, -10.257 mm], [0, -10.3 mm], [7.719 mm, -10.257 mm], [15.437 mm, -10.127 mm], [23.156 mm, -9.91 mm], [30.847 mm, -9.608 mm], [32.597 mm, -9.413 mm], [34.315 mm, -8.985 mm], [35.999 mm, -8.33 mm], [37.619 mm, -7.457 mm], [39.143 mm, -6.381 mm], [40.54 mm, -5.124 mm], [41.781 mm, -3.712 mm], [42.843 mm, -2.174 mm], [43.702 mm, -0.54 mm], [44.345 mm, 1.155 mm], [44.761 mm, 2.882 mm], [44.945 mm, 4.633 mm], [45.281 mm, 14.273 mm], [45.534 mm, 23.936 mm], [45.704 mm, 33.599 mm], [45.789 mm, 43.263 mm], [45.79 mm, 52.926 mm], [45.708 mm, 62.589 mm], [45.541 mm, 72.252 mm]]) & (rect(38 mm, 40 mm, center: [-30 mm, 0]) + rect(34 mm, 40 mm, center: [36 mm, 0]))) - rect(13 mm, 8 mm, center: [-28.8 mm, 1.5 mm], corner: 3 mm) }
+  plate = extrude(p_plan, 3.2 mm)
+  // Short posts. Loose spacers on them set the Pi's place, so the gap to the screen can vary by 11 mm.
+  sketch pi_plan on xz(-14.5 mm) { p = repeat(circle(d: 6.4 mm), at: [[39 mm, 13 mm], [39 mm, 62 mm], [-19 mm, 13 mm], [-19 mm, 62 mm]]) }
+  pi_posts = extrude(pi_plan, 2.95 mm)
+  sketch mb_plan on xz(-14.5 mm) { p = repeat(circle(d: 6 mm), at: [[13.5 mm, 14.5 mm], [30 mm, 14.5 mm]]) }
+  mount_posts = extrude(mb_plan, 2.8 mm)
+  sketch oth_plan on yz(-13.6 mm) { e = polygon([[-7 mm, -7 mm], [16.7 mm, -7 mm], [16.7 mm, 13 mm], [13.5 mm, 13 mm], [13.5 mm, 9 mm], [-7 mm, 9 mm]]) }
+  pivot_ear = extrude(oth_plan, 3.4 mm)
+  sketch cp_plan on xz(-18.2 mm) { p = repeat(circle(d: 8.4 mm), at: [[-22 mm, 95 mm], [22 mm, 95 mm], [39.5 mm, 26 mm], [-39.5 mm, 13 mm]]) }
+  cover_posts = extrude(cp_plan, 6 mm)
+  sketch ci_plan on xz(-8.5 mm) { p = repeat(circle(d: 4 mm), at: [[-22 mm, 95 mm], [22 mm, 95 mm], [39.5 mm, 26 mm], [-39.5 mm, 13 mm]]) }
+  cover_inserts = cut(ci_plan, depth: 20 mm)
+  sketch fh_plan on xz(-11.5 mm) { p = repeat(circle(d: 3.4 mm), at: [[-33 mm, 88 mm], [41.3 mm, 76 mm], [-21.5 mm, -5.5 mm], [39.6 mm, 2 mm]]) }
+  frame_holes = cut(fh_plan, depth: 20 mm)
+  sketch sp_plan on xz(-11.5 mm) { p = repeat(circle(d: 2.9 mm), at: [[16 mm, 74 mm], [16 mm, 87 mm]]) }
+  spool_holes = cut(sp_plan, depth: 20 mm)
+  // Motor board pins come through here, and the servo wires
+  sketch pin_plan on xz(-9.5 mm) { p = rect(34 mm, 3.6 mm, center: [-20.5 mm, 83.2 mm], corner: 1 mm) + rect(34 mm, 4 mm, center: [-20.5 mm, 68 mm], corner: 1 mm) + rect(6.6 mm, 8 mm, center: [1.7 mm, 67.5 mm], corner: 2 mm) }
+  pin_slots = cut(pin_plan, depth: 20 mm)
+  sketch ph_plan on xz(-8.5 mm) { p = repeat(circle(d: 2.9 mm), at: [[39 mm, 13 mm], [39 mm, 62 mm], [-19 mm, 13 mm], [-19 mm, 62 mm]]) }
+  pi_holes = cut(ph_plan, depth: 20 mm)
+  // The tilt servo sits on its own piece, which comes out through here
+  sketch sv_plan on xz(-9.5 mm) { p = rect(29 mm, 22.1 mm, center: [21.5 mm, -1.85 mm]) }
+  servo_opening = cut(sv_plan, depth: 20 mm)
+  sketch mh_plan on xz(-9.5 mm) { p = repeat(circle(d: 2.1 mm), at: [[13.5 mm, 14.5 mm], [30 mm, 14.5 mm]]) }
+  sketch lw_plan on xz(-9.5 mm) { p = rect(12 mm, 11 mm, center: [-43 mm, 40.4 mm], corner: 1 mm) }
+  lead_way = cut(lw_plan, depth: 20 mm)
+  mount_holes = cut(mh_plan, depth: 20 mm)
+  sketch pv_plan on yz(-12 mm) { b = circle(d: 2.9 mm) }
+  pivot = cut(pv_plan, depth: 8 mm, both: true)
+  frame tilt = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+  frame servo_seat = place(origin: [13 mm, 0, 0], z: [-1, 0, 0], x: [0, 0, -1])
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [0, 16.7 mm, 40 mm], z: [0, 1, 0], x: [1, 0, 0])
+}

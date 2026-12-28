@@ -1,0 +1,10 @@
+partdown 3
+part "Steel weights" {
+  bought
+  designation "56 stick-on steel wheel weights, 7 g, each about 19 x 12 x 3.9, in two layers"
+  color "#8b9096"
+  mass 392 g
+  sketch plan on xy(5 mm) { b = rect(76 mm, 60 mm, center: [0, 2 mm]) + rect(38 mm, 84 mm, center: [0, 2 mm]) + rect(100 mm, 38 mm, center: [0, 2 mm]) }
+  b = extrude(plan, 7.8 mm)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

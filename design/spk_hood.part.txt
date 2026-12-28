@@ -1,0 +1,19 @@
+partdown 3
+part "Speaker hood" {
+  material "PETG"
+  color "#232427"
+  made by print(walls: 3, infill: 40)
+  // Leads the sound to the slots. A 1 mm foam sheet on its face, with a hole cut to suit the speaker, closes the rest.
+  sketch p on yz(-37.8 mm) { b = rect(70 mm, 30 mm, center: [0, 30.5 mm], corner: 4 mm) - rect(38 mm, 21 mm, center: [0, 30 mm], corner: 3 mm) }
+  ring = extrude(p, 1.8 mm)
+  sketch t on yz(-60 mm) { b = rect(41 mm, 24 mm, center: [0, 30 mm], corner: 4 mm) - rect(38 mm, 21 mm, center: [0, 30 mm], corner: 3 mm) }
+  tunnel = extrude(t, 24 mm)
+  sketch f on xy(15.5 mm) { f = repeat(rect(12 mm, 9 mm, corner: 1 mm), at: [[-42 mm, 25.5 mm], [-42 mm, -25.5 mm]]) }
+  feet = extrude(f, 2.4 mm)
+  sketch fh on xy(20 mm) { c = circle(d: 2.9 mm, center: [-43 mm, 24 mm]) + circle(d: 2.9 mm, center: [-43 mm, -24 mm]) }
+  screws = cut(fh)
+  sketch trim_sk on xz { k = polygon([[0, 8.7 mm], [58.608 mm, 8.461 mm], [58.446 mm, 10.514 mm], [58.241 mm, 12.658 mm], [57.993 mm, 14.884 mm], [57.702 mm, 17.178 mm], [57.37 mm, 19.531 mm], [56.996 mm, 21.929 mm], [56.582 mm, 24.362 mm], [56.126 mm, 26.819 mm], [55.63 mm, 29.288 mm], [55.094 mm, 31.759 mm], [54.519 mm, 34.219 mm], [53.905 mm, 36.658 mm], [53.253 mm, 39.064 mm], [52.564 mm, 41.426 mm], [51.839 mm, 43.732 mm], [51.078 mm, 45.97 mm], [50.283 mm, 48.129 mm], [49.456 mm, 50.197 mm], [48.598 mm, 52.162 mm], [47.713 mm, 54.01 mm], [46.802 mm, 55.73 mm], [45.872 mm, 57.309 mm], [0, 59 mm]]) }
+  trim = cut(trim_sk, axis: y, outside: true)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [-36 mm, 0, 30 mm], z: [1, 0, 0], x: [0, 1, 0])
+}

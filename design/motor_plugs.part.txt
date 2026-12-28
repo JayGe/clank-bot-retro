@@ -1,0 +1,13 @@
+partdown 3
+part "Plugs on the motor board" {
+  bought
+  designation "Placeholders: straight Micro USB plug, and jumper plugs on the pins"
+  color "#4a4038"
+  mass 5 g
+  // rough: Micro USB plug 20 x 11 x 7.5, jumper plugs 14 long on any pin
+  sketch u on yz(-2 mm) { b = rect(7.5 mm, 11 mm, center: [23.3 mm, 75.6 mm]) }
+  usb = extrude(u, 20 mm)
+  sketch j on xz(-17.8 mm) { h = rect(32 mm, 2.6 mm, center: [-20.5 mm, 68 mm]) + rect(23 mm, 2.6 mm, center: [-16 mm, 83.2 mm]) }
+  jumpers = extrude(j, 14 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

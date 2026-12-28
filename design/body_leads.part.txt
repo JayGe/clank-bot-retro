@@ -1,0 +1,15 @@
+partdown 3
+part "Leads in the body" {
+  bought
+  designation "Placeholders: Pi power 4.5, sound USB 4, motor supply 3.5, servo and speaker leads 2 to 3 across"
+  color "#4a4038"
+  mass 20 g
+  // rough: sizes are guesses, and the 10 mm of spare length is not drawn
+  pi_power = tube(along: [[-13 mm, 70 mm, 18.8 mm], [-13 mm, 40 mm, 18.8 mm], [-9 mm, 25.6 mm, 22 mm], [-3 mm, 21.6 mm, 34 mm], [-3 mm, 21.6 mm, 59 mm]], d: 4.5 mm, bend: 8 mm)
+  sound_usb = tube(along: [[16.4 mm, 42.3 mm, 28.4 mm], [16.4 mm, 42.3 mm, 32.5 mm], [11.2 mm, 37.5 mm, 37.5 mm], [10.6 mm, 30 mm, 43 mm], [4.5 mm, 21.6 mm, 49 mm], [4.5 mm, 21.6 mm, 59 mm]], d: 4 mm, bend: 3 mm)
+  motor_power = tube(along: [[3 mm, 29 mm, 47.6 mm], [9 mm, 38 mm, 46 mm], [14 mm, 42 mm, 43 mm], [26 mm, 41.5 mm, 42 mm], [34 mm, 36 mm, 31 mm], [38.6 mm, 28 mm, 29 mm], [38.6 mm, 22.7 mm, 29 mm]], d: 3.5 mm, bend: 2.5 mm)
+  fused = tube(along: [[36 mm, -22.7 mm, 30 mm], [36 mm, -25.6 mm, 30 mm], [36 mm, -25.6 mm, 39 mm], [36 mm, 24.5 mm, 39 mm], [35 mm, 32 mm, 33 mm]], d: 2 mm, bend: 1.4 mm)
+  servo_wires = tube(along: [[-7.5 mm, 20.4 mm, 59 mm], [-7.5 mm, 20.4 mm, 48 mm], [-10 mm, 28 mm, 42 mm], [-10 mm, 32 mm, 40 mm]], d: 3 mm, bend: 3 mm)
+  speaker = tube(along: [[-14.8 mm, 16 mm, 26 mm], [-14.8 mm, 27 mm, 26 mm], [-5 mm, 31.9 mm, 32.7 mm], [8.6 mm, 31.9 mm, 32.7 mm]], d: 2 mm, bend: 2 mm)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

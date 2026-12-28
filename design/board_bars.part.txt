@@ -1,0 +1,11 @@
+partdown 3
+part "Motor board bars" {
+  material "PETG"
+  color "#232427"
+  made by print(walls: 4, infill: 100)
+  // Two loose bars. Foam under them takes up 2 mm of difference in height.
+  sketch p on xz(-26.8 mm) { p = rect(6 mm, 30.6 mm, center: [-27.2 mm, 75.6 mm], corner: 2 mm) + rect(6 mm, 30.6 mm, center: [-8 mm, 75.6 mm], corner: 2 mm) - repeat(circle(d: 2.7 mm), at: [[-27.2 mm, 63.2 mm], [-27.2 mm, 88 mm], [-8 mm, 63.2 mm], [-8 mm, 88 mm]]) }
+  bars = extrude(p, 2.2 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [0, 24.6 mm, 76 mm], z: [0, -1, 0], x: [1, 0, 0])
+}

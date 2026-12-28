@@ -1,0 +1,25 @@
+partdown 3
+part "Tilt servo mount" {
+  material "PETG"
+  color "#232427"
+  made by print(walls: 5, infill: 100)
+  // Two screws from the back. For another servo change only this piece: there is room for a 30 x 13 x 28 body.
+  sketch ear_plan on yz(7.3 mm) { e = polygon([[-11.5 mm, -9 mm], [21.9 mm, -9 mm], [21.9 mm, 20 mm], [16.7 mm, 20 mm], [16.7 mm, 9 mm], [-11.5 mm, 9 mm]]) }
+  ear = extrude(ear_plan, 3.2 mm)
+  sketch rail_plan on yz(7.3 mm) { e = rect(33.4 mm, 2.5 mm, center: [5.2 mm, 7.75 mm]) + rect(33.4 mm, 2.5 mm, center: [5.2 mm, -7.75 mm]) }
+  rails = extrude(rail_plan, 21 mm)
+  sketch fl on xz(-21.2 mm) { f = rect(27.5 mm, 11 mm, center: [21.05 mm, 14.5 mm]) }
+  flange = extrude(fl, 4.5 mm)
+  sketch fl2 on xz(-21.2 mm) { f = rect(27.5 mm, 3 mm, center: [21.05 mm, 8 mm]) }
+  flange_low = extrude(fl2, 4.5 mm)
+  // Shares the frame's screw at the lower right
+  sketch fl3 on xz(-21.2 mm) { f = (rect(36.2 mm, 2.5 mm, center: [25.4 mm, -7.75 mm]) + rect(12 mm, 17.2 mm, center: [37.8 mm, -0.1 mm]) - circle(d: 3.4 mm, center: [39.6 mm, 2 mm])) & polygon([[44.893 mm, 81.857 mm], [44.598 mm, 84.878 mm], [43.902 mm, 87.838 mm], [42.814 mm, 90.738 mm], [41.352 mm, 93.524 mm], [39.546 mm, 96.145 mm], [37.431 mm, 98.549 mm], [35.051 mm, 100.685 mm], [32.454 mm, 102.51 mm], [29.691 mm, 103.986 mm], [26.812 mm, 105.084 mm], [23.868 mm, 105.787 mm], [20.823 mm, 106.085 mm], [15.677 mm, 106.221 mm], [10.451 mm, 106.321 mm], [5.226 mm, 106.38 mm], [0, 106.4 mm], [-5.226 mm, 106.38 mm], [-10.451 mm, 106.321 mm], [-15.677 mm, 106.221 mm], [-20.823 mm, 106.085 mm], [-23.868 mm, 105.787 mm], [-26.812 mm, 105.084 mm], [-29.691 mm, 103.986 mm], [-32.454 mm, 102.51 mm], [-35.051 mm, 100.685 mm], [-37.431 mm, 98.549 mm], [-39.546 mm, 96.145 mm], [-41.352 mm, 93.524 mm], [-42.814 mm, 90.738 mm], [-43.902 mm, 87.838 mm], [-44.598 mm, 84.878 mm], [-44.893 mm, 81.857 mm], [-45.141 mm, 72.243 mm], [-45.308 mm, 62.584 mm], [-45.39 mm, 52.924 mm], [-45.389 mm, 43.264 mm], [-45.304 mm, 33.605 mm], [-45.134 mm, 23.945 mm], [-44.881 mm, 14.285 mm], [-44.546 mm, 4.652 mm], [-44.366 mm, 2.95 mm], [-43.963 mm, 1.273 mm], [-43.338 mm, -0.376 mm], [-42.5 mm, -1.967 mm], [-41.466 mm, -3.466 mm], [-40.255 mm, -4.843 mm], [-38.893 mm, -6.069 mm], [-37.408 mm, -7.117 mm], [-35.831 mm, -7.967 mm], [-34.194 mm, -8.604 mm], [-32.526 mm, -9.019 mm], [-30.825 mm, -9.209 mm], [-23.142 mm, -9.51 mm], [-15.428 mm, -9.727 mm], [-7.714 mm, -9.857 mm], [0, -9.9 mm], [7.714 mm, -9.857 mm], [15.428 mm, -9.727 mm], [23.142 mm, -9.51 mm], [30.825 mm, -9.209 mm], [32.526 mm, -9.019 mm], [34.194 mm, -8.604 mm], [35.831 mm, -7.967 mm], [37.408 mm, -7.117 mm], [38.893 mm, -6.069 mm], [40.255 mm, -4.843 mm], [41.466 mm, -3.466 mm], [42.5 mm, -1.967 mm], [43.338 mm, -0.376 mm], [43.963 mm, 1.273 mm], [44.366 mm, 2.95 mm], [44.546 mm, 4.652 mm], [44.881 mm, 14.285 mm], [45.134 mm, 23.945 mm], [45.304 mm, 33.605 mm], [45.389 mm, 43.264 mm], [45.39 mm, 52.924 mm], [45.308 mm, 62.584 mm], [45.141 mm, 72.243 mm]]) }
+  flange_side = extrude(fl3, 4.5 mm)
+  sketch fh on xz(-13.5 mm) { f = repeat(circle(d: 2.9 mm), at: [[13.5 mm, 14.5 mm], [30 mm, 14.5 mm]]) }
+  screws = cut(fh, depth: 20 mm)
+  sketch servo_plan on yz(9 mm) { b = rect(23.4 mm, 12.8 mm, center: [5.5 mm, 0]) + circle(d: 1.7 mm, center: [-8.4 mm, 0]) + circle(d: 1.7 mm, center: [19.4 mm, 0]) }
+  servo_opening = cut(servo_plan, depth: 12 mm, both: true)
+  frame servo_seat = place(origin: [13 mm, 0, 0], z: [-1, 0, 0], x: [0, 0, -1])
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [7.3 mm, 0, 0], z: [-1, 0, 0], x: [0, 1, 0])
+}

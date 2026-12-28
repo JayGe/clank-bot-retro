@@ -1,0 +1,20 @@
+partdown 3
+part "Side cap left" {
+  material "PETG"
+  color "#2c2d30"
+  made by print(walls: 4, infill: 20)
+  // Pulls off. Left: room for the USB plugs. Right: memory card, and to match.
+  sketch p on place(origin: [0, -1 mm, 45 mm], z: [0, 1, 0], x: [1, 0, 0]) { o = polygon([[-58.9 mm, 0], [-61.4 mm, 0], [-61.4 mm, 14.5 mm], [-61.351 mm, 15.126 mm], [-61.204 mm, 15.736 mm], [-60.964 mm, 16.316 mm], [-60.636 mm, 16.851 mm], [-60.228 mm, 17.328 mm], [-59.751 mm, 17.736 mm], [-59.216 mm, 18.064 mm], [-58.636 mm, 18.304 mm], [-58.026 mm, 18.451 mm], [-57.4 mm, 18.5 mm], [-50.4 mm, 18.5 mm], [-50.4 mm, 17.4 mm], [-48.6 mm, 17.4 mm], [-48.6 mm, 16.1 mm], [-58.9 mm, 16.1 mm]]) }
+  o = revolve(p, axis: x)
+  sketch hk on place(origin: [0, 1.5 mm, 0], z: [0, -1, 0], x: [1, 0, 0]) { t = polygon([[-59.5 mm, 31.4 mm], [-59.5 mm, 33 mm], [-43.3 mm, 33 mm], [-43.3 mm, 31.7 mm], [-44.1 mm, 30.7 mm], [-45.3 mm, 30.7 mm], [-45.3 mm, 31.4 mm]]) }
+  hooks = extrude(hk, 5 mm)
+  sketch hk2 on xy(51.7 mm) { t = polygon([[-59.5 mm, -13.6 mm], [-59.5 mm, -12.3 mm], [-43.3 mm, -12.3 mm], [-43.3 mm, -13.4 mm], [-44.1 mm, -14.7 mm], [-45.3 mm, -14.7 mm], [-45.3 mm, -13.6 mm]]) }
+  hook2 = extrude(hk2, 2.6 mm)
+  // Room for the USB lead
+  sketch pk on yz(-48 mm) { p = circle(d: 34.6 mm, center: [-1 mm, 45 mm]) & rect(20 mm, 9.4 mm, center: [10 mm, 45 mm]) }
+  lead_room = cut(pk, depth: 5 mm)
+  sketch pj on yz(-48 mm) { p = rect(20 mm, 9.4 mm, center: [10 mm, 45 mm]) }
+  lead_step = cut(pj, depth: 2.9 mm)
+  frame seat = place(origin: [0, 2 mm, 4.6 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [-61.4 mm, 0, 45 mm], z: [-1, 0, 0], x: [0, 1, 0])
+}

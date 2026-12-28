@@ -1,0 +1,11 @@
+partdown 3
+part "Fuse holder" {
+  bought
+  designation "Inline blade fuse holder with a 3 A fuse"
+  color "#5a2420"
+  mass 12 g
+  // rough: 45 x 20 x 15 is a reserved space, not a measured part
+  sketch p on xy(21.9 mm) { b = rect(20 mm, 45 mm, center: [38.6 mm, 0], corner: 2 mm) }
+  b = extrude(p, 15 mm)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

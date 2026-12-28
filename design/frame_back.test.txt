@@ -1,0 +1,52 @@
+{
+ "title": "Frame, face pushed back",
+ "format": "5.160",
+ "target": 2,
+ "body": "frame",
+ "inputs": [
+  "screen.mass"
+ ],
+ "partMaterial": "PETG",
+ "madeFor": {
+  "loads": "source=d1tuv3sg2166136261;axis=z;parts=1y3aj,2,1 3fw3c,1,1 3iv3f,1,1 4h9r5,2,1 4w1e5,1,0 5jfcp,1,0 5rfqv,1,1 68b82,1,1 7n5jg,1,0 7w25x,1,0 7zqun,1,0 8cu45,1,0 95ms9,1,0 9eam6,1,0 9hms5,1,0 bf5kq,1,1 cie9w,1,0 dpie6,1,0 ea5cc,1,0 fh292,1,1 fhvl6,1,0 h9h11,1,0 ho8i0,1,0 j8fjx,1,0 jhkbs,1,0 kmz3l,1,0 lfana,1,0 lv3ba,1,0 mcldb,1,1 mza8f,1,1 n8fkq,1,0 npji3,1,0 pq8m1,1,1 qb1be,1,1 qjbko,1,0 rzihj,1,0 smck0,1,0 sp0ji,1,1 syq3g,1,1 taaaw,1,1 thgpi,1,0 tl2xe,1,0 tp2r7,1,0 wno8o,1,0 woi1s,1,0 xgxvq,1,1 z1fot,1,1 zgtm3,1,1;1y3aj:contact=-45.8,45.8,-1,3.1 -7,18.2,-3.5,3.5 -10.2,106.8,-10.2,3.5;3fw3c:contact=-45.8,45.8,-38,-2 -7,18.2,17.9,18.2 -10.2,106.8,66.6,84.6;3iv3f:contact=-45.8,45.8,-45.8,45.8 -7,18.2,13.5,18.2 -10.2,106.8,-10.2,106.8;4h9r5:contact=-45.8,45.8,-0.2,31 -7,18.2,-7,18.2 -10.2,106.8,-6.1,6.1;5rfqv:contact=-45.8,45.8,7.3,43.8 -7,18.2,-7,18.2 -10.2,106.8,-9,20;68b82:contact=-45.8,45.8,-45.8,-45.8 -7,18.2,-7,1.2 -10.2,106.8,30,47;bf5kq:contact=-45.8,45.8,-45.8,33.5 -7,18.2,-2.8,18.2 -10.2,106.8,-10.2,101.9;fh292:contact=-45.8,45.8,-17.3,17.3 -7,18.2,-7,14.8 -10.2,106.8,-10.2,8.5;mcldb:contact=-45.8,45.8,-40,21 -7,18.2,16.7,18.2 -10.2,106.8,59,92.4;mza8f:contact=-45.8,45.8,-36.5,18 -7,18.2,3.8,18.2 -10.2,106.8,66.7,84.5;pq8m1:contact=-45.8,45.8,43.3,45.8 -7,18.2,-7,15.5 -10.2,106.8,21.9,58.9;qb1be:contact=-45.8,45.8,-45.8,45.8 -7,18.2,-7,13.5 -10.2,106.8,-10.2,106.8;sp0ji:contact=-45.8,45.8,-22.2,42.2 -7,18.2,4,11.6 -10.2,106.8,9.8,65.2;syq3g:contact=-45.8,45.8,-42,42 -7,18.2,-7,2.5 -10.2,106.8,-4.5,79.5;taaaw:contact=-45.8,45.8,-45.5,45 -7,18.2,-7,5.4 -10.2,106.8,9.5,67;xgxvq:contact=-45.8,45.8,25.3,37.3 -7,18.2,-4.5,3.5 -10.2,106.8,67.1,91.1;z1fot:contact=-45.8,45.8,5.8,23.6 -7,18.2,-5.2,13.5 -10.2,106.8,68.8,95.2;zgtm3:contact=-45.8,45.8,-45.8,-43.3 -7,18.2,-7,15.5 -10.2,106.8,21.9,58.9;fh292:material=PETG;qb1be:material=PETG;3iv3f:material=PETG;5rfqv:material=PETG;screen.mass @ screen.mass:g1:132 @ screen.mass=132;qb1be:layout=11900,0,0,-5,48.2,91.6,25.2,117;3iv3f:layout=11900,0,0,22,48.3,91.6,25.2,117;syq3g:layout=7060,0,0,-9.5,37.5,91.6,25.2,117;5rfqv:layout=1220,0,25.5,5.2,5.5,91.6,25.2,117;bf5kq:layout=10100,0,-11,12.2,45.5,91.6,25.2,117;making=5pddvb;weighed=dgftld,qhhciq;#=9mob80",
+  "touches": "0=1;0:fh292=1;0:qb1be=1;0:syq3g=1;0:bf5kq=1;1=1;1:qb1be=0.54;1:3iv3f=0.85;1:5rfqv=1;1:bf5kq=1;2=1;2:qb1be=0.31;2:3iv3f=1;2:5rfqv=0.25;2:bf5kq=0.5",
+  "strength": "formed=",
+  "answer": "source=d1tuv3sg2166136261;axis=z;solid=797884015;strength=493624582;up=[0,0,1];asked=2909611129;seconds=6",
+  "edges": "1krvuoy=x 0~0 -34.7~43 near max0:-6 min1:14.55,y 0~0 13.5~16.7 near min:13.5 min:13.5,z 48~48 -7.2~89.7 near min0:53.5 max2:28.5|plate concave [0,-1,0] from [-10,13.5,53.5] to [-6,16.7,57.5] 0t7z-frxn-125-qeyu-x0kt-@amrt|spool_holes hole [0,1,0] from [14.55,13.5,72.55] to [17.45,16.7,75.45] 0t7z-m3x4-314-6ubc-@xeq5|plate concave [0,-1,0] from [-10,13.5,24.5] to [-6,16.7,28.5] 0t7z-ckkn-125-l065-g3vs-@deng"
+ },
+ "partBox": [
+  [-45.79,-7,-10.2],
+  [45.79,18.2,106.8]
+ ],
+ "partUp": [0,0,1],
+ "down": [0,0,-1],
+ "loadDuration": 0,
+ "clamps": [
+  {
+   "name": "Pivot",
+   "faces": [
+    "pivot hole [-1,0,0] from [-13.6,-1.45,-1.45] to [-10.2,1.45,1.45] 0t7z-lpm3-314-@t7i2"
+   ]
+  },
+  {
+   "name": "Servo mount",
+   "faces": [
+    "mount_holes hole [0,1,0] from [12.45,11.7,13.45] to [14.55,16.7,15.55] 0t7z-m3x4-314-65jc-@xfz7",
+    "mount_holes hole [0,1,0] from [28.95,11.7,13.45] to [31.05,16.7,15.55] 0t7z-s0yb-314-2uwr-@r44s"
+   ]
+  }
+ ],
+ "forces": [
+  {
+   "name": "Hand",
+   "faces": [
+    "frame_holes hole [0,1,0] from [-34.7,13.5,86.3] to [-31.3,16.7,89.7] 0t7z-w3rv-295-y823-eibo-@j7dr",
+    "frame_holes hole [0,1,0] from [39.6,13.5,74.3] to [43,16.7,77.7] 0t7z-rhkp-295-t86l-za1e-@ev88",
+    "frame_holes hole [0,1,0] from [-23.2,13.5,-7.2] to [-19.8,16.7,-3.8] 0t7z-r8c9-295-t86l-za1e-@x15p",
+    "frame_holes hole [0,1,0] from [37.9,13.5,0.3] to [41.3,16.7,3.7] 0t7z-ykrf-295-eibo-y823-@dwn2"
+   ],
+   "through": [0,0,"48 mm"],
+   "force": [0,"5 N",0]
+  }
+ ]
+}

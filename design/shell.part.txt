@@ -1,0 +1,91 @@
+partdown 3
+part "Body shell" {
+  material "PETG"
+  color "#2c2d30"
+  made by print(walls: 3, infill: 15)
+  // z is from the desk. Prints standing up. Nothing in here depends on the speaker, sound board, button or socket: those sit on small pieces.
+  sketch wall_plan on xz { wall = polygon([[62 mm, 8.7 mm], [61.833 mm, 10.81 mm], [61.622 mm, 13.009 mm], [61.369 mm, 15.286 mm], [61.072 mm, 17.63 mm], [60.733 mm, 20.03 mm], [60.352 mm, 22.476 mm], [59.929 mm, 24.958 mm], [59.464 mm, 27.464 mm], [58.958 mm, 29.983 mm], [58.411 mm, 32.506 mm], [57.823 mm, 35.02 mm], [57.195 mm, 37.517 mm], [56.526 mm, 39.984 mm], [55.818 mm, 42.411 mm], [55.071 mm, 44.788 mm], [54.284 mm, 47.103 mm], [53.458 mm, 49.347 mm], [52.593 mm, 51.507 mm], [51.691 mm, 53.575 mm], [50.75 mm, 55.538 mm], [49.772 mm, 57.387 mm], [48.756 mm, 59 mm], [46.056 mm, 59 mm], [47.676 mm, 56.217 mm], [48.606 mm, 54.46 mm], [49.508 mm, 52.577 mm], [50.379 mm, 50.583 mm], [51.217 mm, 48.487 mm], [52.021 mm, 46.303 mm], [52.789 mm, 44.042 mm], [53.521 mm, 41.715 mm], [54.216 mm, 39.334 mm], [54.873 mm, 36.91 mm], [55.491 mm, 34.455 mm], [56.07 mm, 31.978 mm], [56.609 mm, 29.493 mm], [57.108 mm, 27.009 mm], [57.566 mm, 24.537 mm], [57.983 mm, 22.09 mm], [58.359 mm, 19.677 mm], [58.694 mm, 17.311 mm], [58.986 mm, 15.002 mm], [59.235 mm, 12.761 mm], [59.442 mm, 10.601 mm], [59.606 mm, 8.531 mm]]) }
+  wall = revolve(wall_plan, axis: y)
+  sketch col_plan on xy(8.7 mm) { c = repeat(circle(d: 8.4 mm), at: [[37.477 mm, 37.477 mm], [-32.63 mm, 41.765 mm], [-32.63 mm, -41.765 mm], [37.477 mm, -37.477 mm]]) }
+  cols = extrude(col_plan, 6.3 mm)
+  sketch jack_skirt_plan on place(origin: [-18.5 mm, 0, 0], z: [1.00000, -0.00000, 0], x: [0.00000, 1.00000, 0]) { p = polygon([[46.5 mm, 50.2 mm], [46.5 mm, 26.5 mm], [59 mm, 14.5 mm], [61 mm, 50.2 mm]]) }
+  jack_skirt = extrude(jack_skirt_plan, 37 mm)
+  sketch but_skirt_plan on place(origin: [9.5 mm, 0, 0], z: [-1.00000, 0.00000, 0], x: [-0.00000, -1.00000, 0]) { p = polygon([[53.769 mm, 18.243 mm], [51.777 mm, 34.052 mm], [66 mm, 34.052 mm], [66 mm, 8.052 mm]]) }
+  but_skirt = extrude(but_skirt_plan, 19 mm)
+  sketch lug0_plan on place(origin: [-2.77 mm, 3.546 mm, 0], z: [0.61566, -0.78801, 0], x: [0.78801, 0.61566, 0]) { p = polygon([[35.4 mm, 56.6 mm], [35.4 mm, 54.1 mm], [56 mm, 33.5 mm], [56 mm, 56.6 mm]]) }
+  lug0 = extrude(lug0_plan, 9 mm)
+  sketch lug1_plan on place(origin: [-3.897 mm, -2.25 mm, 0], z: [0.86603, 0.50000, 0], x: [-0.50000, 0.86603, 0]) { p = polygon([[35.4 mm, 56.6 mm], [35.4 mm, 54.1 mm], [56 mm, 33.5 mm], [56 mm, 56.6 mm]]) }
+  lug1 = extrude(lug1_plan, 9 mm)
+  sketch lug2_plan on place(origin: [3.897 mm, -2.25 mm, 0], z: [-0.86603, 0.50000, 0], x: [-0.50000, -0.86603, 0]) { p = polygon([[35.4 mm, 56.6 mm], [35.4 mm, 54.1 mm], [56 mm, 33.5 mm], [56 mm, 56.6 mm]]) }
+  lug2 = extrude(lug2_plan, 9 mm)
+  sketch lug3_plan on place(origin: [2.77 mm, 3.546 mm, 0], z: [-0.61566, -0.78801, 0], x: [0.78801, -0.61566, 0]) { p = polygon([[35.4 mm, 56.6 mm], [35.4 mm, 54.1 mm], [56 mm, 33.5 mm], [56 mm, 56.6 mm]]) }
+  lug3 = extrude(lug3_plan, 9 mm)
+  sketch tie0_plan on place(origin: [-2.828 mm, 2.828 mm, 0], z: [0.70711, -0.70711, 0], x: [0.70711, 0.70711, 0]) { p = polygon([[53 mm, 8.7 mm], [53 mm, 15 mm], [60.5 mm, 21.5 mm], [60.5 mm, 8.7 mm]]) }
+  tie0 = extrude(tie0_plan, 8 mm)
+  sketch tie1_plan on place(origin: [-3.152 mm, -2.463 mm, 0], z: [0.78801, 0.61566, 0], x: [-0.61566, 0.78801, 0]) { p = polygon([[53 mm, 8.7 mm], [53 mm, 15 mm], [60.5 mm, 21.5 mm], [60.5 mm, 8.7 mm]]) }
+  tie1 = extrude(tie1_plan, 8 mm)
+  sketch tie2_plan on place(origin: [3.152 mm, -2.463 mm, 0], z: [-0.78801, 0.61566, 0], x: [-0.61566, -0.78801, 0]) { p = polygon([[53 mm, 8.7 mm], [53 mm, 15 mm], [60.5 mm, 21.5 mm], [60.5 mm, 8.7 mm]]) }
+  tie2 = extrude(tie2_plan, 8 mm)
+  sketch tie3_plan on place(origin: [2.828 mm, 2.828 mm, 0], z: [-0.70711, -0.70711, 0], x: [0.70711, -0.70711, 0]) { p = polygon([[53 mm, 8.7 mm], [53 mm, 15 mm], [60.5 mm, 21.5 mm], [60.5 mm, 8.7 mm]]) }
+  tie3 = extrude(tie3_plan, 8 mm)
+  sketch but_pad_plan on place(origin: [0, -49.777 mm, 34.052 mm], z: [-0.00000, -0.96992, 0.24344], x: [1.00000, -0.00000, 0]) { pad = rect(19 mm, 33 mm) }
+  but_pad = extrude(but_pad_plan, 9 mm)
+  sketch trim_plan on xz { keep = polygon([[0, 8.7 mm], [62 mm, 8.7 mm], [61.833 mm, 10.81 mm], [61.622 mm, 13.009 mm], [61.369 mm, 15.286 mm], [61.072 mm, 17.63 mm], [60.733 mm, 20.03 mm], [60.352 mm, 22.476 mm], [59.929 mm, 24.958 mm], [59.464 mm, 27.464 mm], [58.958 mm, 29.983 mm], [58.411 mm, 32.506 mm], [57.823 mm, 35.02 mm], [57.195 mm, 37.517 mm], [56.526 mm, 39.984 mm], [55.818 mm, 42.411 mm], [55.071 mm, 44.788 mm], [54.284 mm, 47.103 mm], [53.458 mm, 49.347 mm], [52.593 mm, 51.507 mm], [51.691 mm, 53.575 mm], [50.75 mm, 55.538 mm], [49.772 mm, 57.387 mm], [48.756 mm, 59 mm], [0, 59 mm]]) }
+  trim = cut(trim_plan, axis: y, outside: true)
+  // Crown screws go in from below, before the foot
+  sketch lh_plan on xy(60 mm) { h = repeat(circle(d: 3.3 mm), at: [[31.52 mm, 24.626 mm], [-20 mm, 34.641 mm], [-20 mm, -34.641 mm], [31.52 mm, -24.626 mm]]) }
+  lug_holes = cut(lh_plan, depth: 40 mm)
+  sketch ld_plan on xy(53.2 mm) { h = repeat(circle(d: 6.6 mm), at: [[31.52 mm, 24.626 mm], [-20 mm, 34.641 mm], [-20 mm, -34.641 mm], [31.52 mm, -24.626 mm]]) }
+  lug_drive = cut(ld_plan, depth: 36 mm)
+  sketch ci_plan on xy(13.4 mm) { h = repeat(circle(d: 4 mm), at: [[37.477 mm, 37.477 mm], [-32.63 mm, 41.765 mm], [-32.63 mm, -41.765 mm], [37.477 mm, -37.477 mm]]) }
+  foot_inserts = cut(ci_plan, depth: 10 mm)
+  sketch but_hole_plan on place(origin: [0, -63.356 mm, 37.461 mm], z: [-0.00000, -0.96992, 0.24344], x: [1.00000, -0.00000, 0]) { hole = circle(d: 16 mm) }
+  but_hole = cut(but_hole_plan, depth: 20 mm)
+  sketch buti_plan on place(origin: [0, -55.014 mm, 35.367 mm], z: [-0.00000, -0.96992, 0.24344], x: [1.00000, -0.00000, 0]) { h = circle(d: 4 mm, center: [0, 12.4 mm]) + circle(d: 4 mm, center: [0, -12.4 mm]) }
+  but_inserts = cut(buti_plan, depth: 9 mm)
+  sketch jack_seat_plan on xz(-51.4 mm) { seat = rect(33.6 mm, 20.6 mm, center: [0, 38 mm], corner: 3 mm) }
+  jack_seat = cut(jack_seat_plan, depth: 14 mm)
+  sketch jack_open_plan on xz(-40 mm) { hole = circle(d: 18.4 mm, center: [0, 38 mm]) + circle(d: 4 mm, center: [12.6 mm, 38 mm]) + circle(d: 4 mm, center: [-12.6 mm, 38 mm]) }
+  jack_open = cut(jack_open_plan, depth: 30 mm)
+  sketch room_plan on xy(28.4 mm) { r = rect(8.6 mm, 8 mm, center: [17.4 mm, 46.1 mm]) }
+  sound_plug_room = cut(room_plan, depth: 16 mm)
+  // The Pi's power plug and cable come in here
+  sketch pow_plan on xz(-34 mm) { p = rect(20 mm, 14 mm, center: [-13 mm, 18.8 mm], corner: 3 mm) }
+  pow_open = cut(pow_plan, depth: 31 mm)
+  sketch s0 on place(origin: [-61.194 mm, 24.724 mm, 31 mm], z: [-0.92718, 0.37461, 0], x: [-0.37461, -0.92718, 0]) { slot = rect(2 mm, 18 mm, corner: 0.8 mm) }
+  slot_0 = cut(s0, depth: 13 mm)
+  sketch s1 on place(origin: [-62.911 mm, 19.956 mm, 31 mm], z: [-0.95319, 0.30237, 0], x: [-0.30237, -0.95319, 0]) { slot = rect(2 mm, 18 mm, corner: 0.8 mm) }
+  slot_1 = cut(s1, depth: 13 mm)
+  sketch s2 on place(origin: [-64.256 mm, 15.071 mm, 31 mm], z: [-0.97358, 0.22835, 0], x: [-0.22835, -0.97358, 0]) { slot = rect(2 mm, 18 mm, corner: 0.8 mm) }
+  slot_2 = cut(s2, depth: 13 mm)
+  sketch s3 on place(origin: [-65.223 mm, 10.097 mm, 31 mm], z: [-0.98823, 0.15299, 0], x: [-0.15299, -0.98823, 0]) { slot = rect(2 mm, 18 mm, corner: 0.8 mm) }
+  slot_3 = cut(s3, depth: 13 mm)
+  sketch s4 on place(origin: [-65.805 mm, 5.063 mm, 31 mm], z: [-0.99705, 0.07672, 0], x: [-0.07672, -0.99705, 0]) { slot = rect(2 mm, 18 mm, corner: 0.8 mm) }
+  slot_4 = cut(s4, depth: 13 mm)
+  sketch s5 on place(origin: [-66 mm, 0, 31 mm], z: [-1.00000, 0.00000, 0], x: [-0.00000, -1.00000, 0]) { slot = rect(2 mm, 18 mm, corner: 0.8 mm) }
+  slot_5 = cut(s5, depth: 13 mm)
+  sketch s6 on place(origin: [-65.805 mm, -5.063 mm, 31 mm], z: [-0.99705, -0.07672, 0], x: [0.07672, -0.99705, 0]) { slot = rect(2 mm, 18 mm, corner: 0.8 mm) }
+  slot_6 = cut(s6, depth: 13 mm)
+  sketch s7 on place(origin: [-65.223 mm, -10.097 mm, 31 mm], z: [-0.98823, -0.15299, 0], x: [0.15299, -0.98823, 0]) { slot = rect(2 mm, 18 mm, corner: 0.8 mm) }
+  slot_7 = cut(s7, depth: 13 mm)
+  sketch s8 on place(origin: [-64.256 mm, -15.071 mm, 31 mm], z: [-0.97358, -0.22835, 0], x: [0.22835, -0.97358, 0]) { slot = rect(2 mm, 18 mm, corner: 0.8 mm) }
+  slot_8 = cut(s8, depth: 13 mm)
+  sketch s9 on place(origin: [-62.911 mm, -19.956 mm, 31 mm], z: [-0.95319, -0.30237, 0], x: [0.30237, -0.95319, 0]) { slot = rect(2 mm, 18 mm, corner: 0.8 mm) }
+  slot_9 = cut(s9, depth: 13 mm)
+  sketch s10 on place(origin: [-61.194 mm, -24.724 mm, 31 mm], z: [-0.92718, -0.37461, 0], x: [0.37461, -0.92718, 0]) { slot = rect(2 mm, 18 mm, corner: 0.8 mm) }
+  slot_10 = cut(s10, depth: 13 mm)
+  sketch s11 on place(origin: [58.806 mm, 29.963 mm, 28 mm], z: [0.89101, 0.45399, 0], x: [-0.45399, 0.89101, 0]) { slot = rect(2 mm, 13 mm, corner: 0.8 mm) }
+  slot_11 = cut(s11, depth: 13 mm)
+  sketch s12 on place(origin: [56.334 mm, 34.387 mm, 28 mm], z: [0.85355, 0.52101, 0], x: [-0.52101, 0.85355, 0]) { slot = rect(2 mm, 13 mm, corner: 0.8 mm) }
+  slot_12 = cut(s12, depth: 13 mm)
+  sketch s13 on place(origin: [53.53 mm, 38.607 mm, 28 mm], z: [0.81106, 0.58496, 0], x: [-0.58496, 0.81106, 0]) { slot = rect(2 mm, 13 mm, corner: 0.8 mm) }
+  slot_13 = cut(s13, depth: 13 mm)
+  sketch s14 on place(origin: [55.352 mm, -35.946 mm, 28 mm], z: [0.83867, -0.54464, 0], x: [0.54464, 0.83867, 0]) { slot = rect(2 mm, 13 mm, corner: 0.8 mm) }
+  slot_14 = cut(s14, depth: 13 mm)
+  sketch s15 on place(origin: [52.431 mm, -40.087 mm, 28 mm], z: [0.79441, -0.60738, 0], x: [0.60738, 0.79441, 0]) { slot = rect(2 mm, 13 mm, corner: 0.8 mm) }
+  slot_15 = cut(s15, depth: 13 mm)
+  sketch s16 on place(origin: [49.201 mm, -43.991 mm, 28 mm], z: [0.74548, -0.66653, 0], x: [0.66653, 0.74548, 0]) { slot = rect(2 mm, 13 mm, corner: 0.8 mm) }
+  slot_16 = cut(s16, depth: 13 mm)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [0, 0, 8.7 mm], z: [0, 0, -1], x: [1, 0, 0])
+}

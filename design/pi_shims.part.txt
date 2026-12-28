@@ -1,0 +1,10 @@
+partdown 3
+part "Pi spacers" {
+  material "PETG"
+  color "#232427"
+  made by print(walls: 4, infill: 100)
+  // Stacked from 1, 2, 3 and 5 mm rings, 0 to 11 mm in all
+  sketch p_sk on xz(-11.55 mm) { p = repeat(circle(d: 6.4 mm), at: [[39 mm, 13 mm], [39 mm, 62 mm], [-19 mm, 13 mm], [-19 mm, 62 mm]]) - repeat(circle(d: 2.9 mm), at: [[39 mm, 13 mm], [39 mm, 62 mm], [-19 mm, 13 mm], [-19 mm, 62 mm]]) }
+  p = extrude(p_sk, 7.55 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

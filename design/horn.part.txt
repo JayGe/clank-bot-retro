@@ -2,7 +2,7 @@ partdown 3
 part "Servo horn" {
   bought
   designation "Single-arm horn from the servo's bag"
-  color "#f0efe9"
+  color "#33363b"
   mass 0.5 g
   // rough: every size is a guess. Horns differ by seller.
   sketch hub_plan on xy(9.9 mm) { hub = circle(d: 7 mm) - circle(d: 5 mm) }

@@ -1,0 +1,11 @@
+partdown 3
+part "Socket plate" {
+  material "PETG"
+  color "#232427"
+  made by print(walls: 4, infill: 40)
+  // 11.4 suits the MCM 52T9559 (published hole: 11.1). For another, change only this plate, up to 13.
+  sketch plan on xz { p = rect(33 mm, 20 mm, corner: 3 mm) - circle(d: 11.4 mm) - circle(d: 2.9 mm, center: [12.6 mm, 0]) - circle(d: 2.9 mm, center: [-12.6 mm, 0]) }
+  plate = extrude(plan, 2.4 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [0, 0, 0], z: [0, 1, 0], x: [1, 0, 0])
+}

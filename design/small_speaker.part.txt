@@ -1,0 +1,11 @@
+partdown 3
+part "Speaker" {
+  bought
+  designation "Enclosed speaker, 4 ohm 3 W, SPKR-012"
+  color "#4a4038"
+  mass 26 g
+  // Drawn at 70 x 31 x 17. The clamp takes 28-72 wide, 20-32 tall, 10-20 deep.
+  sketch b on yz(-35.2 mm) { b = rect(70 mm, 30.6 mm, center: [0, 31 mm], corner: 2 mm) }
+  box = extrude(b, 16.2 mm)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

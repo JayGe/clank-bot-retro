@@ -1,0 +1,11 @@
+partdown 3
+part "Sound board plugs" {
+  bought
+  designation "Placeholder: right-angle USB-C, and the speaker's JST plug"
+  color "#4a4038"
+  mass 5 g
+  // rough: 12 x 7 x 12 for the USB-C plug and 6 for the speaker plug are guesses
+  sketch p on xy(15.9 mm) { b = rect(7 mm, 12 mm, center: [17.4 mm, 43.6 mm]) }
+  b = extrude(p, 12 mm)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,20 @@
+partdown 3
+part "Speaker bracket" {
+  material "PETG"
+  color "#232427"
+  made by print(walls: 4, infill: 40)
+  // Change only this piece and the hood when the speaker has been measured
+  sketch p on yz(-33 mm) { b = rect(70 mm, 31.5 mm, center: [0, 31.25 mm], corner: 1 mm) - rect(53 mm, 35 mm, center: [0, 32.5 mm]) }
+  ends = extrude(p, 2.8 mm)
+  sketch f on xy(15.5 mm) { f = rect(18 mm, 8.5 mm, center: [-24 mm, 30.75 mm]) + rect(18 mm, 8.5 mm, center: [-24 mm, -30.75 mm]) }
+  feet = extrude(f, 2.8 mm)
+  // Behind the speaker's box, joins the two ends
+  sketch t on xy(15.5 mm) { t = rect(2.8 mm, 70 mm, center: [-16.4 mm, 0]) + rect(5 mm, 8.5 mm, center: [-17.5 mm, 30.75 mm]) + rect(5 mm, 8.5 mm, center: [-17.5 mm, -30.75 mm]) }
+  tie = extrude(t, 6 mm)
+  sketch h on yz(-16 mm) { h = repeat(circle(d: 2.4 mm), at: [[31.5 mm, 43.5 mm], [31.5 mm, 19.5 mm], [-31.5 mm, 43.5 mm], [-31.5 mm, 19.5 mm]]) }
+  speaker_screws = cut(h, depth: 30 mm)
+  sketch fh on xy(20 mm) { c = repeat(circle(d: 2.9 mm), at: [[-30 mm, 31 mm], [-30 mm, -31 mm]]) }
+  screws = cut(fh)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [0, 0, 15.5 mm], z: [0, 0, -1], x: [1, 0, 0])
+}

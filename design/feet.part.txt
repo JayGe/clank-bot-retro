@@ -1,0 +1,10 @@
+partdown 3
+part "Rubber feet" {
+  bought
+  designation "Eight stick-on rubber feet, 10 mm across, 2.5 mm high"
+  color "#101113"
+  mass 3 g
+  sketch plan on xy { f = repeat(circle(d: 10 mm), at: [[48.319 mm, 20.014 mm], [20.014 mm, 48.319 mm], [-20.014 mm, 48.319 mm], [-48.319 mm, 20.014 mm], [-48.319 mm, -20.014 mm], [-20.014 mm, -48.319 mm], [20.014 mm, -48.319 mm], [48.319 mm, -20.014 mm]]) }
+  f = extrude(plan, 2.5 mm)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

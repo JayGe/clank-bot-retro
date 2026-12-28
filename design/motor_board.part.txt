@@ -1,0 +1,16 @@
+partdown 3
+part "Motor board" {
+  bought
+  designation "Adafruit ItsyBitsy RP2040, 4888, header pins soldered on"
+  color "#1b1d22"
+  mass 6 g
+  // 36 x 18 x 4 bare is the maker's. rough: row places, connector place, weight. Pins point to the front of the head.
+  sketch b on xz(-22 mm) { b = rect(36 mm, 18 mm, center: [-20 mm, 75.6 mm], corner: 1 mm) }
+  board = extrude(b, 1.6 mm)
+  sketch t on xz(-24.4 mm) { b = rect(30 mm, 12 mm, center: [-19 mm, 75.6 mm]) }
+  parts = extrude(t, 2.5 mm)
+  sketch h on xz(-20.5 mm) { h = rect(32 mm, 2.5 mm, center: [-20.5 mm, 83.2 mm]) + rect(32 mm, 2.5 mm, center: [-20.5 mm, 68 mm]) }
+  header = extrude(h, 2.6 mm)
+  color header "#0c0d0f"
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

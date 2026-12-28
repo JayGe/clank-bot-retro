@@ -1,29 +1,34 @@
 partdown 3
-part "Lid" {
+part "Crown" {
   material "PETG"
-  color "#c8623a"
-  made by print(walls: 3, infill: 30)
-  // MODULE JOINT for the neck: M2.5 inserts at (x, y) = (±11, ±14)
-  use body = part("body.part")
-  let base = 83 mm
-  sketch plan on xy(base) { outline = rect(body.wide, body.deep) }
-  lid = extrude(plan, 3 mm)
-  corners = chamfer(edges(lid.sides, lid.sides), 4 mm)
-  edge = chamfer(edges(lid.top, lid.sides), 1 mm)
-  screws = hole(lid.top, at: [[-54 mm, -35 mm], [54 mm, -35 mm], [-54 mm, 35 mm], [54 mm, 35 mm]], d: 2.9 mm)
-  // Thicker below the neck, for its inserts
-  sketch pad_plan on xy(base) { pads = rect(8.5 mm, 38 mm, center: [11.25 mm, 0]) + rect(8.5 mm, 38 mm, center: [-11.25 mm, 0]) }
-  pads = extrude(pad_plan, 4 mm, down: true)
-  neck_inserts = hole(lid.top, at: grid(center: [0, 0], count: [2, 2], step: [22 mm, 28 mm]), d: 4 mm)
-  // The turning servo comes up from below. rough: its two screw places are from memory.
-  sketch servo_plan on lid.top { servo = rect(12.8 mm, 23.4 mm, center: [0, -5.5 mm]) }
-  servo_opening = cut(servo_plan)
-  sketch pilot_plan on lid.top { pilots = circle(d: 1.7 mm, center: [0, -19.4 mm]) + circle(d: 1.7 mm, center: [0, 8.4 mm]) }
-  servo_pilots = cut(pilot_plan)
-  // Both ribbons, the screen's power lead and the tilt servo's lead come up here
-  sketch cable_plan on lid.top { cables = rect(19 mm, 5.6 mm, center: [0, 21 mm]) }
+  color "#232427"
+  made by print(walls: 4, infill: 20)
+  // Origin: turning axis. The post stands on the raised disc in the well, so the servo carries no weight.
+  let ledge = 4.2 mm
+  sketch plan on xz { outline = polygon([[0, -4 mm], [31 mm, -4 mm], [31 mm, 7.8 mm], [36 mm, 7.8 mm], [46.056 mm, 4.2 mm], [48.756 mm, 4.2 mm], [48.33 mm, 4.775 mm], [47.898 mm, 5.416 mm], [47.461 mm, 6.034 mm], [47.016 mm, 6.626 mm], [46.566 mm, 7.193 mm], [46.11 mm, 7.734 mm], [45.648 mm, 8.247 mm], [45.18 mm, 8.733 mm], [44.705 mm, 9.19 mm], [44.225 mm, 9.618 mm], [43.739 mm, 10.015 mm], [43.246 mm, 10.382 mm], [42.748 mm, 10.718 mm], [42.244 mm, 11.021 mm], [41.734 mm, 11.292 mm], [41.218 mm, 11.528 mm], [40.696 mm, 11.73 mm], [40.168 mm, 11.898 mm], [39.635 mm, 12.029 mm], [39.096 mm, 12.123 mm], [38.551 mm, 12.181 mm], [38 mm, 12.2 mm], [30.2 mm, 12.2 mm], [30.2 mm, 10.4 mm], [27 mm, 10.4 mm], [27 mm, 4.2 mm], [0, 4.2 mm]]) }
+  crown = revolve(plan, axis: y)
+  sketch boss_plan on xy(1.8 mm) { b = repeat(circle(d: 8 mm), at: [[31.52 mm, 24.626 mm], [-20 mm, 34.641 mm], [-20 mm, -34.641 mm], [31.52 mm, -24.626 mm]]) }
+  bosses = extrude(boss_plan, 7 mm)
+  sketch bi_plan on xy(7.8 mm) { b = repeat(circle(d: 4 mm), at: [[31.52 mm, 24.626 mm], [-20 mm, 34.641 mm], [-20 mm, -34.641 mm], [31.52 mm, -24.626 mm]]) }
+  crown_inserts = cut(bi_plan, depth: 20 mm)
+  sketch claw_plan on xz { claw = polygon([[17.7 mm, 4 mm], [21.4 mm, 4 mm], [21.4 mm, 9.9 mm], [15.2 mm, 9.9 mm], [15.2 mm, 8.1 mm], [17.7 mm, 5.6 mm]]) }
+  claws = revolve(claw_plan, axis: y)
+  sketch gap_plan on xy(12 mm) { gaps = (rect(50 mm, 20 mm, center: [0, 16 mm]) + rect(50 mm, 20 mm, center: [0, -16 mm])) & circle(d: 46 mm) }
+  gaps = cut(gap_plan, depth: 12 mm - ledge)
+  // The turning servo hangs in its own small carrier, so another servo size only changes that piece
+  sketch seat_plan on xy(-3 mm) { seat = rect(14.4 mm, 34.6 mm, center: [0, -5.5 mm]) }
+  servo_room = cut(seat_plan, depth: 4 mm)
+  sketch body_plan on xy(3 mm) { seat = rect(13.4 mm, 23.8 mm, center: [0, -5.5 mm]) }
+  servo_top_room = cut(body_plan, depth: 9 mm)
+  sketch cari_plan on xy(0.2 mm) { h = repeat(circle(d: 4 mm), at: [[10.2 mm, 10 mm], [-10.2 mm, 10 mm], [10.2 mm, -24.6 mm], [-10.2 mm, -24.6 mm], [-23 mm, -11 mm], [-23 mm, 9 mm]]) }
+  carrier_inserts = cut(cari_plan, depth: 8 mm)
+  sketch nose_plan on xy { nose = circle(d: 13.4 mm) + rect(8 mm, 17.4 mm, center: [0, -8.7 mm]) }
+  nose = cut(nose_plan, depth: 20 mm, both: true)
+  sketch stop_plan on xy(ledge) { arc_slot = stroke([-10.6 mm, 5.63 mm], arc([10.6 mm, 5.63 mm], through: [0, 12 mm]), width: 3.2 mm) }
+  stop_slot = cut(stop_plan, depth: 3 mm)
+  sketch cable_plan on xy(6 mm) { cables = stroke([-15.8 mm, 13.2 mm], arc([15.8 mm, 13.2 mm], through: [0, 20.6 mm]), width: 5.4 mm) + rect(16 mm, 8.6 mm, center: [0, 21.6 mm], corner: 2 mm) }
   cables = cut(cable_plan)
-  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
-  frame neck_seat = place(origin: [0, 0, base + 3 mm], z: [0, 0, 1], x: [1, 0, 0])
-  frame print_bed = place(lid.top, at: [0, -36 mm])
+  frame origin = place(origin: [0, 0, -55 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame neck_seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [0, 0, -4 mm], z: [0, 0, -1], x: [1, 0, 0])
 }

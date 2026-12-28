@@ -1,0 +1,13 @@
+partdown 3
+part "Joint cover" {
+  material "PETG"
+  color "#232427"
+  made by print(walls: 4, infill: 100)
+  // Presses into the crown, level with it. The leads pass through the slot at the back.
+  sketch plan on xz { c = polygon([[15.4 mm, 10.6 mm], [25 mm, 10.6 mm], [25 mm, 8.6 mm], [26.8 mm, 8.6 mm], [26.8 mm, 10.5 mm], [29.9 mm, 10.5 mm], [29.9 mm, 12.2 mm], [15.9 mm, 12.2 mm], [15.4 mm, 11.7 mm]]) }
+  c = revolve(plan, axis: y)
+  sketch s_sk on xy(20 mm) { s = stroke([-10.8 mm, 18.7 mm], arc([10.8 mm, 18.7 mm], through: [0, 21.6 mm]), width: 8 mm) }
+  s = cut(s_sk, depth: 14 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [0, 0, 12.2 mm], z: [0, 0, 1], x: [1, 0, 0])
+}
