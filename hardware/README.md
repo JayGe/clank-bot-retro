@@ -1,13 +1,13 @@
 # Build the robot
 
 Everything needed to build one Clank, as of 28 December 2026. **Nobody has built this version yet.** It has been checked
-in a computer model only, so start with the fit test and measure the real parts.
+in a computer model only, so start with the small parts and measure the real ones.
 
 About 124 mm wide and 185 mm tall. Black, with thin white trim.
 
 1. [Buy the parts](#main-parts)
 2. [Try the software on the table](#try-it-on-the-table-first)
-3. [Print the fit test, then the robot](#print)
+3. [Print the small parts, then the robot](#print)
 4. [Wire it](#wiring) and [put it together](#put-it-together)
 
 ## Main parts
@@ -76,7 +76,7 @@ Screw lengths come from the computer model. Buy a small assortment, because the 
 | What | For |
 |---|---|
 | 3D printer with a 256 x 256 mm bed | Made for a Bambu P1S |
-| Black PETG, one 1 kg roll | The model needs under 510 g, fit test included |
+| Black PETG, one 1 kg roll | The robot needs about 350 g, the test pieces about 95 g more |
 | White PETG, a few grams | The thin lines |
 | Soldering iron and solder | Motor board pins, power wires, and melting in the inserts |
 | Multimeter | **Not optional.** You check the motor power before you plug anything in |
@@ -118,10 +118,15 @@ Servo wire colors differ between makers. Check yours before connecting them.
 
 For a Bambu P1S with a 0.4 mm nozzle, in PETG. Any printer with a bed that large can use the same files.
 
-1. **Now:** both plates in `print/1-fit-test/`.
-2. **After the parts fit:** the five plates in `print/2-robot/`.
+1. **First:** the plate in `print/0-start-here/`, in black. Under two hours and 34 g. These nine small parts belong in the
+   robot, so nothing is wasted if they fit. Try the servos, the motor board, the sound board, the speaker, the button and the
+   power socket in them.
+2. **After you have measured the parts:** the five plates in `print/2-robot/`. About 14 hours and 350 g together. Delete
+   the small parts you already have from plates 2, 3 and 4.
 
-Measure these before step 2:
+Rather not risk a big part? `print/1-fit-test/` has cheap test pieces of the screen window, the neck and the openings.
+
+Measure these before the big plates:
 
 | Measure | Because |
 |---|---|
