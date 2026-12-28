@@ -29,7 +29,7 @@ He also holds a grudge against every smart speaker in your house.
 
 | | |
 |---|---|
-| **Parts** | About $300 for the main ones: a Raspberry Pi 5, a square touchscreen, a camera and two motors. [Full list](hardware/README.md#main-parts) |
+| **Parts** | About $340 for the electronics: a Raspberry Pi 5, a square touchscreen, a camera, two motors and the sound board. [Full list](hardware/README.md#main-parts) |
 | **Tools** | A 3D printer, a soldering iron and a multimeter |
 | **Size** | 124 mm wide and 185 mm tall |
 | **AI** | A key for Grok, ChatGPT or Claude. Their makers charge you for what you use |

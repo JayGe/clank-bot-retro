@@ -17,40 +17,48 @@ About 124 mm wide and 185 mm tall. Black, with thin white trim.
 | [Raspberry Pi 5](https://www.raspberrypi.com/products/raspberry-pi-5/), 4 GB | 1 | |
 | [Raspberry Pi 27 W USB-C power supply](https://www.raspberrypi.com/products/27w-power-supply/) | 1 | |
 | [Raspberry Pi 5 Active Cooler](https://www.raspberrypi.com/products/active-cooler/) | 1 | |
-| MicroSD card, 32 GB or more | 1 | |
-| [Pimoroni HyperPixel 4.0 Square Touch](https://shop.pimoroni.com/products/hyperpixel-4-square), PIM470 | 1 | **"XP" on the back.** It uses every pin on the Pi, so everything else is USB |
+| MicroSD card, 32 GB or more | 1 | You also need a way to plug it into your computer |
+| [Pimoroni HyperPixel 4.0 Square Touch](https://shop.pimoroni.com/products/hyperpixel-4-square), PIM470 | 1 | **"XP" on the back.** It uses every pin on the Pi, so no sound board or other add-on called a "HAT" fits. Not the smaller non-touch PIM475 |
 | [Raspberry Pi Camera Module 3](https://www.raspberrypi.com/products/camera-module-3/) **Wide** | 1 | |
-| [Raspberry Pi 5 camera cable](https://www.raspberrypi.com/products/camera-cable/), 300 mm | 1 | "Standard–Mini" |
+| [Raspberry Pi 5 camera cable](https://www.raspberrypi.com/products/camera-cable/), 300 mm | 1 | "Standard–Mini". The cable in the camera's box doesn't fit a Pi 5 |
 | [Adafruit ItsyBitsy RP2040](https://www.adafruit.com/product/4888), 4888 | 1 | Runs the motors and button. Solder its pins on |
 | USB-A to Micro USB **data** cable | 1 | For the ItsyBitsy |
-| [Hiwonder LFD-01M servo](https://www.hiwonder.com/products/lfd-01m) | 2 | 180 degrees |
+| [Hiwonder LFD-01M servo](https://www.hiwonder.com/products/lfd-01m) | 2 | 180 degrees, metal gears. Some boxes say LFD-01, without the M: look for a metal shaft, not white plastic |
 | [Hiwonder 6 V 5 A adapter](https://www.hiwonder.com/products/power-adapter-6v-5a) | 1 | 5.5 x 2.1 mm plug. **Measure it first: under 6.3 V, center positive** |
 | Panel power socket, 5.5 x 2.1 mm, MCM 52T9559 | 1 | 11.1 mm hole |
 | Small 4 ohm 3 W speaker with a PH2.0 plug | 1 | |
-| [reSpeaker Lite](https://www.seeedstudio.com/ReSpeaker-Lite-p-5928.html), 107990273 | 1 | **The USB version, without the XIAO ESP32S3** |
+| [reSpeaker Lite](https://www.seeedstudio.com/ReSpeaker-Lite-p-5928.html), 107990273 | 1 | **The USB version, without the XIAO ESP32S3.** Not the "2-Mics Pi HAT" |
 | USB-A to right-angle USB-C **data** cable | 1 | For the reSpeaker |
 | [Inline fuse holder with a 3 A fuse](https://www.amazon.com/MGI-SpeedWare-Inline-Holder-Harness/dp/B0F3MF4JH1) | 1 | **Fit it before the motors ever run** |
-| Momentary push button for a 7 mm hole, orange | 1 | **Normally open.** Up to 19 mm deep |
+| Momentary push button for a 7 mm hole, any color | 1 | **Normally open**, also written N/O or OFF-(ON). Not "On-Off". Up to 19 mm deep |
 
 A USB microphone and any speaker are enough to talk to Clank until the reSpeaker arrives.
 
 ### What it costs
 
-**About $231 plus £55 for the parts below**, before shipping and tax. Prices from the shops on 28 December 2026.
+**About $338 for the parts below**, before shipping and tax. Prices seen on 28 December 2026. The store is Micro Center,
+where the number is its SKU. Its website said the screen, the camera and the servos were sold out or short, and they were on
+the shelf, so go and look.
 
-| Part | Price |
-|---|---|
-| Raspberry Pi 5, 4 GB | [$130.00](https://www.adafruit.com/product/5812) |
-| Power supply | [$14.04](https://www.adafruit.com/product/5814) |
-| Active Cooler | [$13.50](https://www.adafruit.com/product/5815) |
-| Camera Module 3 Wide | [$38.50](https://www.adafruit.com/product/5658) |
-| Camera cable, 300 mm | [$3.16](https://www.adafruit.com/product/5819) |
-| ItsyBitsy RP2040 | [$9.95](https://www.adafruit.com/product/4888) |
-| Two LFD-01M servos | [$13.98](https://www.hiwonder.com/products/lfd-01m) |
-| 6 V adapter | [$7.99](https://www.hiwonder.com/products/power-adapter-6v-5a) |
-| HyperPixel 4.0 Square Touch | [£55.00](https://shop.pimoroni.com/products/hyperpixel-4-square), **sold out that day**. Other shops carry it too |
+| Part | In the store | Online |
+|---|---|---|
+| Raspberry Pi 5, 4 GB | $109.99, 635656 | [$130.00](https://www.adafruit.com/product/5812) |
+| HyperPixel 4.0 Square Touch | $77.99, 208686 | [$78.95](https://www.adafruit.com/product/4499) |
+| Camera Module 3 Wide | $34.99, 531913 | [$38.50](https://www.pishop.us/product/raspberry-pi-camera-module-3-wide/) |
+| Two servos | $9.98, 010744 | [$13.98](https://www.hiwonder.com/products/lfd-01m) |
+| Power supply | $11.99, 620344 | [$14.04](https://www.adafruit.com/product/5814) |
+| Active Cooler | $9.99, 620310 | [$13.50](https://www.adafruit.com/product/5815) |
+| Camera cable, 300 mm | $2.99, 619916 | [$3.16](https://www.adafruit.com/product/5819) |
+| ItsyBitsy RP2040 | $9.99, 269738 | [$9.95](https://www.adafruit.com/product/4888) |
+| 6 V adapter | $8.99, 010918 | [$7.99](https://www.hiwonder.com/products/power-adapter-6v-5a) |
+| MicroSD card, 64 GB | $12.99, 489922 | |
+| Micro USB cable | $2.99, 422618 | |
+| Speaker | $7.99, 714832 | |
+| Power socket | $5.99, 764829 | |
+| 22 gauge stranded wire | $5.99, 798009 | |
+| reSpeaker Lite, USB version | | [$24.90](https://www.digikey.com/en/products/detail/seeed-technology-co-ltd/107990273/24814468) |
 
-Not counted: the reSpeaker, memory card, speaker, power socket, fuse holder, button, USB cables, small parts and filament.
+Not counted: the fuse holder, button, right-angle USB cable, small parts, tools and filament.
 
 ## Small parts
 
@@ -69,7 +77,8 @@ Screw lengths come from the computer model. Buy a small assortment, because the 
 | Rubber feet, 10 x 2.5 mm | 8 | Under the base |
 | Foam, 1 mm | 1 sheet | Speaker, motor board, over the steel |
 | Zip ties, up to 3.5 mm wide | 2 | Fuse |
-| Thin wire and heat-shrink tubing | | Motor power, neck and button |
+| 22 gauge **stranded** wire, about 25 ft | 1 roll | Motor power, neck and button. Solid wire can break where the head moves |
+| Heat-shrink tubing, 1/8 and 3/16 inch | 1 pack each | Every joint. With one color of wire, mark minus with black |
 
 ## Tools and filament
 
@@ -116,7 +125,8 @@ Servo wire colors differ between makers. Check yours before connecting them.
 
 ## Print
 
-For a Bambu P1S with a 0.4 mm nozzle, in PETG. Any printer with a bed that large can use the same files.
+For a Bambu P1S with a 0.4 mm nozzle, in PETG. PLA is fine for trying the fit, but it can soften near the warm Pi and
+motors, so don't build the robot from it. Any printer with a bed that large can use the same files.
 
 1. **First:** the plate in `print/0-start-here/`, in black. Under two hours and 34 g. These nine small parts belong in the
    robot, so nothing is wasted if they fit. Try the servos, the motor board, the sound board, the speaker, the button and the
