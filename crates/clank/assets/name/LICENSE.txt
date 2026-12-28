@@ -1,0 +1,3 @@
+Keyword spotting model: sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01, by the k2-fsa project.
+https://github.com/k2-fsa/sherpa-onnx/releases/tag/kws-models
+Under the Apache License 2.0, the same license as this repository.

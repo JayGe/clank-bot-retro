@@ -19,7 +19,7 @@ if ! grep -qx "$screen" "$settings"; then
   printf '\n[all]\n%s\n' "$screen" | sudo tee -a "$settings" >/dev/null
 fi
 
-card="$(sed -n 's/^ *[0-9]* \[\([^ ]*\) *\]: USB-Audio.*/\1/p' /proc/asound/cards | head -n 1)"
+card="$(sed -n 's/^ *[0-9]* \[\([^ ]*\) *\]: USB-Audio.*/\1/p' /proc/asound/cards 2>/dev/null | head -n 1 || true)"
 if [ -n "$card" ]; then
   [ ! -f /etc/asound.conf ] || [ -f /etc/asound.conf.before-clank ] || sudo cp /etc/asound.conf /etc/asound.conf.before-clank
   printf 'pcm.!default {\n  type plug\n  slave.pcm "hw:CARD=%s"\n}\nctl.!default {\n  type hw\n  card %s\n}\n' "$card" "$card" |
@@ -28,6 +28,12 @@ else
   echo "No USB sound board found. Plug it in, then run this again."
 fi
 sudo usermod -aG audio,video,render,input,dialout "$USER"
+
+may_turn_off="$(mktemp)"
+printf '%s ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff\n' "$USER" >"$may_turn_off"
+sudo visudo -cqf "$may_turn_off"
+sudo install -m 0440 "$may_turn_off" /etc/sudoers.d/clank
+rm -f "$may_turn_off"
 
 command -v cargo >/dev/null || [ -x "$HOME/.cargo/bin/cargo" ] ||
   curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal

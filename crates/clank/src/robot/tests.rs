@@ -1,7 +1,11 @@
 use super::*;
+use crate::audio::sound::Meter;
+use crate::bots::Status;
 use crate::bots::tests::{Fake, bots};
 use crate::brain::Ai;
-use crate::brain::memory::{Memory, Turn};
+use crate::brain::memory::Turn;
+use crate::character::Character;
+use std::sync::Mutex;
 use std::sync::mpsc::channel;
 
 struct Said(&'static str);
@@ -10,7 +14,11 @@ impl Ears for Said {
     fn load(&mut self) -> Result<()> {
         Ok(())
     }
-    fn record(&mut self, _: &AtomicBool, _: &Meter) -> Result<Vec<f32>> {
+    fn hears_name(&mut self) -> Result<bool> {
+        Ok(false)
+    }
+    fn rest(&mut self) {}
+    fn record(&mut self, _: f32, _: &AtomicBool, _: &Meter) -> Result<Vec<f32>> {
         Ok(vec![0.1; 16000])
     }
     fn transcribe(&mut self, _: &[f32]) -> Result<String> {
@@ -23,7 +31,7 @@ type Heard = Arc<Mutex<Vec<String>>>;
 struct Loud(Heard);
 
 impl Voice for Loud {
-    fn say(&mut self, spoken: &str, _: &AtomicBool, _: &Arc<Meter>) -> Result<()> {
+    fn say(&mut self, spoken: &str, _: f32, _: &AtomicBool, _: &Arc<Meter>) -> Result<()> {
         lock(&self.0).push(spoken.into());
         Ok(())
     }
@@ -59,6 +67,9 @@ impl Ai for Echo {
             ("fail", _) => anyhow::bail!("secret details"),
             ("look", None) => Ok("[look]".into()),
             (_, Some(_)) => Ok("[surprised] A mug.".into()),
+            ("humor", _) => Ok("[smug] Fine. [set: humor | 60] [timer: 10m | tea]".into()),
+            ("off", _) => Ok("[sad] If I must. [off]".into()),
+            ("night", _) => Ok("[sleepy] Good night. [sleep]".into()),
             ("mail", _) => Ok("[smug] My staff will do it. [bot: inbox | check mail]".into()),
             _ => Ok("[smug] [sigh] Indeed.".into()),
         }
@@ -70,8 +81,15 @@ pub fn robot(folder: &tempfile::TempDir, said: &'static str) -> (Robot, Receiver
     let (sender, events) = channel();
     let staff = Arc::new(staff);
     let shared = Arc::new(Shared::new(staff.clone(), sender));
-    let memory = Memory::open(folder.path().join("memory.json")).unwrap();
-    let brain = Brain { ai: Box::new(Echo), memory, bots: staff, character: String::new() };
+    let character = Character::read(
+        "name: Clank
+voice: x
+color: #000000
+
+x",
+    )
+    .unwrap();
+    let brain = Brain::new(Box::new(Echo), staff, character, folder.path()).unwrap();
     let heard = Heard::default();
     let voice = Box::new(Loud(heard.clone()));
     (
@@ -83,6 +101,11 @@ pub fn robot(folder: &tempfile::TempDir, said: &'static str) -> (Robot, Receiver
             shared,
             chimes: false,
             follow: false,
+            wake: false,
+            chat: false,
+            quiet: None,
+            power_off: Box::new(|| Ok(())),
+            mind: Mind::default(),
         },
         events,
         heard,
@@ -125,16 +148,6 @@ fn a_bot_job_goes_out_and_its_question_and_answer_come_back() {
     assert_eq!(lock(&heard)[1..], ["Inbox asks. Work or home?", "Inbox. Nothing urgent."]);
     assert!(!clank.shared.job_changed(&id, Status::Done("Again.".into())).unwrap());
     assert!(events.try_recv().is_err() && clank.shared.view().staff.is_empty());
-}
-
-#[test]
-fn only_a_real_goodbye_ends_a_call() {
-    for said in ["Goodbye.", "Okay, bye!", "Hang up.", "Back to Clank, please.", "Thanks, goodbye."] {
-        assert!(is_goodbye(said), "{said} did not hang up");
-    }
-    for said in ["Did they say goodbye to the old plan?", "Buy milk.", "Should I hang up the picture?", ""] {
-        assert!(!is_goodbye(said), "{said} hung up");
-    }
 }
 
 #[test]
@@ -182,7 +195,11 @@ impl Ears for Heavy {
     fn load(&mut self) -> Result<()> {
         Ok(())
     }
-    fn record(&mut self, _: &AtomicBool, _: &Meter) -> Result<Vec<f32>> {
+    fn hears_name(&mut self) -> Result<bool> {
+        Ok(false)
+    }
+    fn rest(&mut self) {}
+    fn record(&mut self, _: f32, _: &AtomicBool, _: &Meter) -> Result<Vec<f32>> {
         Ok(Vec::new())
     }
     fn transcribe(&mut self, _: &[f32]) -> Result<String> {
@@ -230,4 +247,117 @@ fn a_touch_puts_a_card_away_before_it_starts_a_talk() {
     assert!(clank.shared.view().card.is_none() && events.try_recv().is_err());
     clank.shared.touch();
     assert!(matches!(events.try_recv(), Ok(Event::Talk)));
+}
+
+struct Scripted {
+    lines: Vec<&'static str>,
+    calls: usize,
+}
+
+impl Ears for Scripted {
+    fn load(&mut self) -> Result<()> {
+        Ok(())
+    }
+    fn hears_name(&mut self) -> Result<bool> {
+        self.calls = self.calls.saturating_sub(1);
+        Ok(self.calls == 1)
+    }
+    fn rest(&mut self) {}
+    fn record(&mut self, _: f32, _: &AtomicBool, _: &Meter) -> Result<Vec<f32>> {
+        Ok(vec![0.1; if self.lines.is_empty() { 0 } else { 16000 }])
+    }
+    fn transcribe(&mut self, _: &[f32]) -> Result<String> {
+        Ok(self.lines.remove(0).into())
+    }
+}
+
+fn talkative(folder: &tempfile::TempDir, lines: &[&'static str]) -> (Robot, Receiver<Event>, Heard) {
+    let (mut clank, events, heard, _) = robot(folder, "");
+    clank.ears = Box::new(Scripted { lines: lines.to_vec(), calls: 0 });
+    clank.chat = true;
+    (clank, events, heard)
+}
+
+#[test]
+fn he_keeps_listening_after_an_answer_until_the_person_is_done() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _, heard) = talkative(&folder, &["Hey Clank, hello", "hello again", "Thank you.", "never heard"]);
+    clank.handle(Event::Called);
+    assert_eq!(*lock(&heard), ["[sigh] Indeed.", "[sigh] Indeed."]);
+    let said: Vec<_> = clank.brain.memory.turns().iter().step_by(2).map(|turn| turn.content.clone()).collect();
+    assert_eq!(said, ["hello", "hello again"]);
+}
+
+struct Rambling(Heard);
+
+impl Voice for Rambling {
+    fn say(&mut self, spoken: &str, _: f32, stop: &AtomicBool, _: &Arc<Meter>) -> Result<()> {
+        lock(&self.0).push(spoken.into());
+        let began = Instant::now();
+        while lock(&self.0).len() == 1 && !stop.load(Ordering::Relaxed) {
+            assert!(began.elapsed() < Duration::from_secs(5), "nobody could interrupt him");
+            std::thread::yield_now();
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn saying_his_name_interrupts_him_and_he_takes_the_new_question() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _, heard) = talkative(&folder, &["hello", "Indeed. Hey Clank, look", "stop"]);
+    clank.ears = Box::new(Scripted { lines: vec!["hello", "Indeed. Hey Clank, look", "stop"], calls: 3 });
+    (clank.voice, clank.wake) = (Box::new(Rambling(heard.clone())), true);
+    clank.handle(Event::Talk);
+    assert_eq!(*lock(&heard), ["[sigh] Indeed.", "A mug."]);
+}
+
+#[test]
+fn a_dial_and_a_timer_can_be_set_by_talking_and_the_timer_rings_aloud() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _, heard) = talkative(&folder, &["humor"]);
+    clank.handle(Event::Talk);
+    assert!(clank.brain.dials.report().contains("humor 60"));
+    let later = ZonedDateTime::now().checked_add(jiff::Span::new().minutes(11)).unwrap();
+    let words = clank.brain.timers.due(&later).unwrap().unwrap();
+    clank.handle(Event::Ring(words));
+    assert_eq!(lock(&heard)[1..], ["Time's up: tea.", "Time's up: tea.", "Time's up: tea."]);
+}
+
+#[test]
+fn asleep_he_holds_messages_until_someone_wakes_him() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, events, heard) = talkative(&folder, &["night", "hello", "thanks"]);
+    clank.handle(Event::Talk);
+    assert_eq!(clank.shared.view().rest, Rest::Asked);
+    clank.handle(Event::Card { title: "Finance".into(), text: "Paid.".into(), aloud: true });
+    clank.handle(Event::Rival("Apple HomePod"));
+    assert_eq!(*lock(&heard), ["Good night."]);
+    clank.handle(Event::Called);
+    clank.handle(events.try_recv().unwrap());
+    assert_eq!(lock(&heard)[1..], ["[sigh] Indeed.", "Finance. Paid."]);
+}
+
+#[test]
+fn he_turns_off_only_after_a_yes() {
+    for (answer, turned_off) in [("Yes.", true), ("No, wait.", false)] {
+        let folder = tempfile::tempdir().unwrap();
+        let (mut clank, _, _) = talkative(&folder, &["off", answer, "thanks"]);
+        let off = Arc::new(AtomicBool::new(false));
+        let switch = off.clone();
+        clank.power_off = Box::new(move || {
+            switch.store(true, Ordering::Relaxed);
+            Ok(())
+        });
+        clank.handle(Event::Talk);
+        assert_eq!(off.load(Ordering::Relaxed), turned_off, "{answer}");
+    }
+}
+
+#[test]
+fn night_can_run_past_midnight() {
+    let at = |words: &str| words.parse::<Time>().unwrap();
+    let night = Some((at("22:30"), at("07:00")));
+    assert!(is_night(night, at("23:00")) && is_night(night, at("06:59")));
+    assert!(!is_night(night, at("07:00")) && !is_night(night, at("12:00")) && !is_night(None, at("23:00")));
 }

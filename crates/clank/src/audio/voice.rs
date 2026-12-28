@@ -12,7 +12,7 @@ use std::time::Duration;
 const RATE: u32 = 24000;
 
 pub trait Voice: Send {
-    fn say(&mut self, spoken: &str, stop: &AtomicBool, meter: &Arc<Meter>) -> Result<()>;
+    fn say(&mut self, spoken: &str, volume: f32, stop: &AtomicBool, meter: &Arc<Meter>) -> Result<()>;
 }
 
 type Pieces = Box<dyn Iterator<Item = Result<Vec<f32>>>>;
@@ -98,9 +98,9 @@ pub struct Speaker {
 }
 
 impl Speaker {
-    pub fn new(config: &Config) -> Self {
-        let key = config.grok_key.clone().filter(|_| config.voice != "local");
-        Self { grok: key.map(|key| Grok { key, name: config.voice.clone() }) }
+    pub fn new(config: &Config, voice: &str) -> Self {
+        let key = config.grok_key.clone().filter(|_| voice != "local");
+        Self { grok: key.map(|key| Grok { key, name: voice.into() }) }
     }
 }
 
@@ -124,10 +124,10 @@ pub fn best(
 }
 
 impl Voice for Speaker {
-    fn say(&mut self, spoken: &str, stop: &AtomicBool, meter: &Arc<Meter>) -> Result<()> {
+    fn say(&mut self, spoken: &str, volume: f32, stop: &AtomicBool, meter: &Arc<Meter>) -> Result<()> {
         let preferred = self.grok.as_ref().map(|grok| grok.pieces(spoken));
         let (pieces, rate) = best(preferred, || Computer::pieces(&plain(spoken)))?;
-        let mut playback = Playback::open(rate, meter.clone())?;
+        let mut playback = Playback::open(rate, volume, meter.clone())?;
         for piece in pieces {
             playback.feed(&piece?, stop)?;
             if stop.load(Ordering::Relaxed) {
@@ -183,7 +183,7 @@ mod tests {
     #[ignore = "uses the owner's Grok key"]
     fn both_real_voices_and_the_speaker_work() {
         let config = Config::load(crate::config::HOME.as_ref());
-        let grok = Grok { key: config.grok_key.unwrap(), name: config.voice };
+        let grok = Grok { key: config.grok_key.unwrap(), name: "cosmo".into() };
         let asked = std::time::Instant::now();
         let pieces = started(grok.pieces("[sigh] A HomePod. <whisper>How sad.</whisper>").unwrap()).unwrap();
         println!("first sound after {:.2}s", asked.elapsed().as_secs_f32());
@@ -191,7 +191,7 @@ mod tests {
         let seconds = sound.len() as f32 / RATE as f32;
         assert!((1.0..12.0).contains(&seconds) && crate::audio::sound::loudness(&sound) > 0.02);
         let (stop, playing) = (AtomicBool::new(false), std::time::Instant::now());
-        let mut playback = Playback::open(RATE, Arc::default()).unwrap();
+        let mut playback = Playback::open(RATE, 0.0, Arc::default()).unwrap();
         playback.feed(&vec![0.0; sound.len()], &stop).unwrap();
         playback.finish(&stop).unwrap();
         let took = playing.elapsed().as_secs_f32();

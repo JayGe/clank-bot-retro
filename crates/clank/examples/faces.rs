@@ -1,36 +1,48 @@
-use clank::face::{Canvas, DESK, Face, SCREEN, draw_desk};
-use clank::neck::Neck;
+use clank::character::Character;
+use clank::config::{Config, HOME, Settings};
+use clank::face::{Canvas, Face, SCREEN};
 use clank::state::{Mood, Phase, View};
-use std::path::Path;
-use std::time::Instant;
+use std::io::Cursor;
+
+const ACROSS: u32 = 3;
+const SIZE: u32 = 480;
+const GAP: u32 = 16;
+
+fn views() -> [(&'static str, View); 6] {
+    let card = |title: &str, text: &str| Some((title.to_owned(), text.to_owned()));
+    [
+        ("clank", View { mood: Mood::Offended, caption: "A HomePod. On MY desk.".into(), ..View::default() }),
+        (
+            "clank",
+            View { mood: Mood::Curious, card: card("Finance asks", "Lunch is $64. Noon or one?"), ..View::default() },
+        ),
+        ("clank", View { mood: Mood::Smug, phase: Phase::Speaking, loudness: 0.5, ..View::default() }),
+        ("juno", View { mood: Mood::Happy, card: card("Inbox", "Two emails. Neither is urgent."), ..View::default() }),
+        ("pip", View { mood: Mood::Surprised, caption: "Is that a NEW stapler?".into(), ..View::default() }),
+        ("pip", View { mood: Mood::Love, caption: "You finished it!".into(), ..View::default() }),
+    ]
+}
 
 fn main() -> anyhow::Result<()> {
-    let folder = std::env::args().nth(1).unwrap_or_else(|| ".".into());
-    let card = Some(("Finance asks".into(), "Lunch for two is $64. Book it for noon or one?".into()));
-    let views = [
-        ("offended", View { mood: Mood::Offended, caption: "A HomePod. On MY desk.".into(), ..View::default() }),
-        ("card", View { mood: Mood::Curious, card, staff: "Finance needs you".into(), ..View::default() }),
-        ("notice", View { mood: Mood::Happy, card: Some(("Inbox".into(), "Two urgent emails.".into())), ..View::default() }),
-        ("long", View { mood: Mood::Smug, card: Some(("Finance".into(), "You spent $412 this week, $96 more than last week. Most of it was two restaurant bills and the printer filament. Rent goes out on Friday, and after that you still have about $1,830 until the end of the month.".into())), ..View::default() }),
-        ("work", View { phase: Phase::Listening, loudness: 0.6, staff: "Finance: reading receipts".into(), ..View::default() }),
-        ("speaking", View { mood: Mood::Smug, phase: Phase::Speaking, loudness: 0.5, ..View::default() }),
-    ];
-    let (mut screen, mut desk) = (Canvas::new(SCREEN, 2.0)?, Canvas::new(DESK, 2.0)?);
-    for (index, (name, view)) in views.iter().enumerate() {
-        Face::default().draw(&mut screen, view, 9.0);
-        screen.save(&Path::new(&folder).join(format!("{name}.png")))?;
-        let mut neck = Neck::default();
-        neck.face(index as f32 * 5.0, 10.0);
-        neck.step(9.0);
-        draw_desk(&mut desk, &screen, &neck);
+    let target = std::env::args().nth(1).unwrap_or_else(|| "faces.png".into());
+    let views = views();
+    let down = (views.len() as u32).div_ceil(ACROSS);
+    let mut sheet =
+        image::RgbImage::from_pixel(ACROSS * (SIZE + GAP) - GAP, down * (SIZE + GAP) - GAP, [255; 3].into());
+    let mut screen = Canvas::new(SCREEN, SIZE as f32 / SCREEN.0)?;
+    for (index, (character, view)) in views.iter().enumerate() {
+        let chosen = Settings::parse(&format!("CLANK_CHARACTER={character}"));
+        let character = Character::load(&Config::from_settings(HOME.as_ref(), &chosen))?;
+        Face::new(character.color).draw(&mut screen, view, 9.0);
+        let (left, top) = (index as u32 % ACROSS * (SIZE + GAP), index as u32 / ACROSS * (SIZE + GAP));
+        for (place, pixel) in screen.pixels().enumerate() {
+            let [_, red, green, blue] = pixel.to_be_bytes();
+            sheet.put_pixel(left + place as u32 % SIZE, top + place as u32 / SIZE, [red, green, blue].into());
+        }
     }
-    desk.save(&Path::new(&folder).join("desk.png"))?;
-    let (started, mut face) = (Instant::now(), Face::default());
-    for frame in 0..60 {
-        face.draw(&mut screen, &views[1].1, frame as f32 / 30.0);
-        draw_desk(&mut desk, &screen, &Neck::default());
-        std::hint::black_box(desk.pixels().sum::<u32>());
-    }
-    println!("one frame takes {:.1} ms", started.elapsed().as_secs_f32() * 1000.0 / 60.0);
+    let mut png = Cursor::new(Vec::new());
+    sheet.write_to(&mut png, image::ImageFormat::Png)?;
+    std::fs::write(&target, png.into_inner())?;
+    println!("Drew {target}");
     Ok(())
 }

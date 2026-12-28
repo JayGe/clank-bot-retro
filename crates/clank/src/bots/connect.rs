@@ -136,7 +136,7 @@ pub fn explain_connector(config: &Config, address: &Address) -> Result<()> {
     } else {
         "the word Bearer, a space, then the key in data/link-key.txt"
     };
-    println!("\nIn the Grok Bot desktop app: Connect apps, Add a custom connector, Remote HTTPS.\n");
+    println!("\nOn grok.com or in the desktop app: Connect apps, Add a custom connector, Remote HTTPS.\n");
     println!("  Name          clank\n  Server URL    {}/mcp", address.url);
     println!("  HTTP header   Authorization\n  Its value     {value}\n");
     println!(
@@ -193,7 +193,9 @@ pub fn guide(config: &Config, bots: &Bots, name: &str) -> Result<()> {
     explain_connector(config, &address)?;
     ask("Press Return when it is added.", false)?;
     let copied = if copy(ROUTINE) { "It is on your clipboard. Paste it to" } else { "Send this to" };
-    println!("\nStep 2 of 3. {copied} your Bot {name}:\n\n  {ROUTINE}\n");
+    println!(
+        "\nStep 2 of 3. Skip this if the Bot has a routine called Clank already. {copied} your Bot {name}:\n\n  {ROUTINE}\n"
+    );
     ask("Press Return when the Bot says it is ready.", false)?;
     println!("\nStep 3 of 3. In Grok, open that routine and find Webhook. Copy its URL, then its key.\n");
     let link = NewLink::read(name, &ask("URL:", false)?, &ask("Key (stays hidden):", true)?)?;

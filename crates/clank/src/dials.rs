@@ -1,0 +1,81 @@
+use crate::character::Character;
+use crate::{Plain, store};
+use anyhow::Result;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+const VOLUME: &str = "volume";
+const QUIETEST: u8 = 10;
+
+pub struct Dials {
+    path: PathBuf,
+    name: String,
+    usual: [(&'static str, u8); 3],
+    changed: BTreeMap<String, u8>,
+}
+
+impl Dials {
+    pub fn open(path: PathBuf, character: &Character) -> Result<Self> {
+        let usual = [(VOLUME, 100), ("humor", character.humor), ("honesty", character.honesty)];
+        Ok(Self { changed: store::load(&path)?, path, name: character.name.clone(), usual })
+    }
+
+    fn place(&self, dial: &str) -> String {
+        if dial == VOLUME { dial.into() } else { format!("{} {dial}", self.name) }
+    }
+
+    fn value(&self, dial: &str, usual: u8) -> u8 {
+        self.changed.get(&self.place(dial)).copied().unwrap_or(usual).min(100)
+    }
+
+    pub fn volume(&self) -> f32 {
+        (f32::from(self.value(VOLUME, 100).max(QUIETEST)) / 100.0).powi(2)
+    }
+
+    pub fn set(&mut self, dial: &str, value: &str) -> Result<()> {
+        let dial = dial.trim().to_lowercase();
+        let value = value.trim().trim_end_matches('%').parse::<u8>().ok().filter(|value| *value <= 100);
+        let (true, Some(value)) = (self.usual.iter().any(|(name, _)| *name == dial), value) else {
+            return Err(Plain::error("I can set my volume, humor and honesty, from 0 to 100."));
+        };
+        let place = self.place(&dial);
+        store::update(&self.path, &mut self.changed, |changed| changed.insert(place, value)).map(drop)
+    }
+
+    pub fn report(&self) -> String {
+        let shown = self.usual.iter().map(|(name, usual)| format!("{name} {}", self.value(name, *usual)));
+        shown.collect::<Vec<_>>().join(", ")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn character(name: &str) -> Character {
+        Character::read(&format!("name: {name}\nvoice: x\ncolor: #000000\nhumor: 60\n\nx")).unwrap()
+    }
+
+    #[test]
+    fn a_dial_stays_where_it_was_put_and_belongs_to_one_character() {
+        let folder = tempfile::tempdir().unwrap();
+        let open = |name: &str| Dials::open(folder.path().join("dials.json"), &character(name)).unwrap();
+        let mut dials = open("Clank");
+        assert_eq!(dials.report(), "volume 100, humor 60, honesty 90");
+        dials.set("Humor", "75%").unwrap();
+        dials.set("volume", "50").unwrap();
+        assert_eq!(open("Clank").report(), "volume 50, humor 75, honesty 90");
+        assert_eq!(open("Juno").report(), "volume 50, humor 60, honesty 90");
+    }
+
+    #[test]
+    fn a_wrong_dial_changes_nothing_and_he_never_goes_silent() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut dials = Dials::open(folder.path().join("dials.json"), &character("Clank")).unwrap();
+        for (dial, value) in [("speed", "50"), ("humor", "101"), ("humor", "lots"), ("", "")] {
+            assert!(dials.set(dial, value).is_err(), "{dial} {value}");
+        }
+        dials.set("volume", "0").unwrap();
+        assert!(dials.volume() > 0.0 && dials.volume() < 0.05);
+    }
+}

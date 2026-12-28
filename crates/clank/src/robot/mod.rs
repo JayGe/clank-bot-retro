@@ -1,162 +1,42 @@
+mod phrases;
+pub mod shared;
+
 use crate::audio::ears::Ears;
-use crate::audio::sound::{Meter, chime};
+use crate::audio::name::without_name;
+use crate::audio::sound::chime;
 use crate::audio::voice::Voice;
-use crate::bots::{Bots, Job, Status};
 use crate::brain::Brain;
+use crate::robot::phrases::{is_enough, is_goodbye, is_yes};
+use crate::robot::shared::title;
+pub use crate::robot::shared::{Event, Shared};
 use crate::sight::camera::{Camera, to_jpeg};
 use crate::sight::follow::Follower;
-use crate::state::{Mood, Phase, View};
+use crate::state::{Mood, Phase, Rest, View};
 use crate::{Plain, lock};
 use anyhow::Result;
+use jiff::ZonedDateTime;
+use jiff::civil::Time;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, Sender};
-use std::sync::{Arc, Mutex};
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::time::{Duration, Instant};
 use tiny_skia::{Pixmap, PremultipliedColorU8};
 
+const PATIENCE: f32 = 6.0;
+const CHAT_PATIENCE: f32 = 4.0;
+const TRY_MICROPHONE_AGAIN: Duration = Duration::from_secs(10);
+const LOOK_AROUND: Duration = Duration::from_millis(300);
+const RINGS: usize = 3;
 const BACK_AGAIN: &str = "It's me again.";
+const REALLY_OFF: &str = "Shall I really turn myself off? Say yes.";
+const TURNING_OFF: &str = "Good night. Wait until my screen is dark before you unplug me.";
 
-pub enum Event {
-    Talk,
-    Rival(&'static str),
-    Card { title: String, text: String, aloud: bool },
-    Quit,
-}
-
-impl From<&'static str> for Event {
-    fn from(rival: &'static str) -> Self {
-        Self::Rival(rival)
-    }
-}
-
-pub struct Shared {
-    pub bots: Arc<Bots>,
-    pub meter: Arc<Meter>,
-    events: Sender<Event>,
-    view: Mutex<View>,
-    stop: AtomicBool,
-    leaving: AtomicBool,
-    person: Mutex<Option<(f32, f32)>>,
-}
-
-fn title(name: &str) -> String {
-    let mut letters = name.chars();
-    letters.next().map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
-}
-
-fn short(text: &str, most: usize) -> String {
-    text.chars().take(most).collect()
-}
-
-impl Shared {
-    pub fn new(bots: Arc<Bots>, events: Sender<Event>) -> Self {
-        Self {
-            bots,
-            meter: Arc::default(),
-            events,
-            view: Mutex::default(),
-            stop: AtomicBool::new(false),
-            leaving: AtomicBool::new(false),
-            person: Mutex::default(),
-        }
-    }
-
-    pub fn change(&self, change: impl FnOnce(&mut View)) {
-        change(&mut lock(&self.view));
-    }
-
-    pub fn view(&self) -> View {
-        let mut view = lock(&self.view).clone();
-        view.loudness = self.meter.get();
-        let staff = self.bots.open_jobs();
-        view.staff = match &view.line {
-            Some(bot) if staff.is_empty() => format!("You're talking to {}", title(bot)),
-            _ => staff.iter().map(staff_line).collect::<Vec<_>>().join(", "),
-        };
-        view
-    }
-
-    pub fn person(&self) -> Option<(f32, f32)> {
-        lock(&self.person).take()
-    }
-
-    pub fn clear(&self) {
-        self.change(|view| (view.card, view.photo, view.caption) = (None, None, String::new()));
-    }
-
-    pub fn touch(&self) {
-        let covered = {
-            let view = lock(&self.view);
-            view.phase == Phase::Idle && (view.card.is_some() || view.photo.is_some())
-        };
-        if covered { self.clear() } else { self.press_talk() }
-    }
-
-    pub fn press_talk(&self) {
-        let (phase, muted) = {
-            let view = lock(&self.view);
-            (view.phase, view.muted)
-        };
-        match phase {
-            Phase::Speaking | Phase::Listening => self.stop.store(true, Ordering::Relaxed),
-            Phase::Idle if !muted => self.tell(Event::Talk),
-            _ => {}
-        }
-    }
-
-    pub fn toggle_mute(&self) {
-        let mut view = lock(&self.view);
-        view.muted = !view.muted;
-        if view.muted && view.phase == Phase::Listening {
-            self.stop.store(true, Ordering::Relaxed);
-        }
-    }
-
-    pub fn quit(&self) {
-        self.leaving.store(true, Ordering::Relaxed);
-        self.stop.store(true, Ordering::Relaxed);
-        self.tell(Event::Quit);
-    }
-
-    fn leaving(&self) -> bool {
-        self.leaving.load(Ordering::Relaxed)
-    }
-
-    fn tell(&self, event: Event) {
-        if self.events.send(event).is_err() {
-            eprintln!("Clank has stopped listening to events.");
-        }
-    }
-
-    pub fn card(&self, title: &str, text: &str, aloud: bool) {
-        self.tell(Event::Card { title: short(title, 60), text: short(text, 600), aloud });
-    }
-
-    pub fn job_changed(&self, id: &str, status: Status) -> Result<bool> {
-        let Some(job) = self.bots.set(id, status)? else { return Ok(false) };
-        match &job.status {
-            Status::Working(_) => {}
-            Status::Asking(question) => self.card(&format!("{} asks", title(&job.bot)), question, true),
-            Status::Done(answer) => self.card(&title(&job.bot), answer, true),
-        }
-        Ok(true)
-    }
-}
-
-fn is_goodbye(said: &str) -> bool {
-    let kept =
-        said.chars().filter(|letter| letter.is_alphabetic() || *letter == ' ').collect::<String>().to_lowercase();
-    let words: Vec<_> = kept.split_whitespace().collect();
-    let short = words.len() <= 4 && words.iter().any(|word| matches!(*word, "goodbye" | "bye"));
-    short || matches!(words.as_slice(), ["hang", "up", ..] | ["back", "to", "clank", ..])
-}
-
-fn staff_line(job: &Job) -> String {
-    let name = title(&job.bot);
-    match &job.status {
-        Status::Asking(_) => format!("{name} needs you"),
-        Status::Working(note) if !note.is_empty() => format!("{name}: {}", short(note, 24)),
-        _ => format!("{name} is working"),
-    }
+#[derive(Clone, Copy)]
+enum Start {
+    Pressed,
+    Called,
+    OnlyName,
+    Chat,
 }
 
 fn picture(photo: &image::RgbImage) -> Option<Pixmap> {
@@ -193,7 +73,23 @@ pub struct Robot {
     pub camera: Box<dyn Camera>,
     pub shared: Arc<Shared>,
     pub chimes: bool,
+    pub wake: bool,
+    pub chat: bool,
     pub follow: bool,
+    pub quiet: Option<(Time, Time)>,
+    pub power_off: Box<dyn FnMut() -> Result<()> + Send>,
+    pub mind: Mind,
+}
+
+#[derive(Default)]
+pub struct Mind {
+    held: Vec<Event>,
+    interrupted: bool,
+    asked_to_turn_off: bool,
+}
+
+fn is_night(quiet: Option<(Time, Time)>, now: Time) -> bool {
+    quiet.is_some_and(|(from, to)| if from <= to { from <= now && now < to } else { from <= now || now < to })
 }
 
 impl Robot {
@@ -202,61 +98,213 @@ impl Robot {
         let awake = self.ears.load();
         self.shared.change(|view| (view.caption.clear(), view.mood = Mood::Happy).1);
         self.excuse(awake);
-        while let Ok(event) = events.recv()
+        while let Some(event) = self.next(events)
             && !self.shared.leaving()
         {
+            if !matches!(event, Event::Called) {
+                self.ears.rest();
+            }
             self.handle(event);
+        }
+    }
+
+    fn next(&mut self, events: &Receiver<Event>) -> Option<Event> {
+        let mut deaf: Option<Instant> = None;
+        loop {
+            if let Some(ring) = self.keep_time() {
+                return Some(ring);
+            }
+            let listening = self.wake && !lock(&self.shared.view).muted;
+            if !listening {
+                self.ears.rest();
+            }
+            let listening = listening && deaf.is_none_or(|since| since.elapsed() > TRY_MICROPHONE_AGAIN);
+            let pause = if listening { Duration::ZERO } else { LOOK_AROUND };
+            match events.recv_timeout(pause) {
+                Ok(event) => return Some(event),
+                Err(RecvTimeoutError::Disconnected) => return None,
+                Err(RecvTimeoutError::Timeout) if !listening => continue,
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+            match self.ears.hears_name() {
+                Ok(true) => return Some(Event::Called),
+                Ok(false) => deaf = None,
+                Err(problem) => {
+                    if deaf.replace(Instant::now()).is_none() {
+                        eprintln!("Clank can't listen for his name: {problem:#}");
+                    }
+                }
+            }
+        }
+    }
+
+    fn keep_time(&mut self) -> Option<Event> {
+        let now = ZonedDateTime::now();
+        let night = is_night(self.quiet, now.time());
+        let (rest, busy) = {
+            let view = lock(&self.shared.view);
+            (view.rest, view.card.is_some() || view.photo.is_some())
+        };
+        match rest {
+            Rest::Awake if night && !busy => self.shared.change(|view| view.rest = Rest::Night),
+            Rest::Night if !night => self.wake_up(),
+            _ => {}
+        }
+        match self.brain.timers.due(&now) {
+            Ok(ring) => ring.map(Event::Ring),
+            Err(problem) => {
+                eprintln!("timers: {problem:#}");
+                None
+            }
+        }
+    }
+
+    fn wake_up(&mut self) {
+        self.shared.change(|view| view.rest = Rest::Awake);
+        for event in self.mind.held.drain(..) {
+            self.shared.tell(event);
         }
     }
 
     pub fn handle(&mut self, event: Event) {
         self.shared.stop.store(self.shared.leaving(), Ordering::Relaxed);
+        let resting = lock(&self.shared.view).rest != Rest::Awake;
         let done = match event {
-            Event::Quit => Ok(()),
-            Event::Talk => self.converse(),
-            Event::Rival(rival) => self.resent(rival),
-            Event::Card { title, text, aloud } => self.show_card(title, text, aloud),
+            Event::Card { .. } if resting => {
+                self.mind.held.push(event);
+                Ok(())
+            }
+            Event::Rival(_) if resting => Ok(()),
+            event => {
+                self.wake_up();
+                self.act(event)
+            }
         };
         self.excuse(done);
+        while std::mem::take(&mut self.mind.interrupted) && !self.shared.leaving() {
+            self.shared.stop.store(false, Ordering::Relaxed);
+            let done = self.converse(Start::Called);
+            self.excuse(done);
+        }
         self.shared.change(|view| view.phase = Phase::Idle);
     }
 
-    fn excuse(&self, done: Result<()>) {
+    fn act(&mut self, event: Event) -> Result<()> {
+        match event {
+            Event::Quit => Ok(()),
+            Event::Talk => self.converse(Start::Pressed),
+            Event::Called => self.converse(Start::Called),
+            Event::Ring(words) => self.ring(&words),
+            Event::Rival(rival) => self.resent(rival),
+            Event::Card { title, text, aloud } => self.show_card(title, text, aloud),
+        }
+    }
+
+    fn ring(&mut self, words: &str) -> Result<()> {
+        self.shared.change(|view| {
+            (view.card, view.photo, view.mood) = (Some((words.into(), String::new())), None, Mood::Surprised);
+            view.caption.clear();
+        });
+        for _ in 0..RINGS {
+            if self.shared.stop.load(Ordering::Relaxed) {
+                break;
+            }
+            self.chime(true)?;
+            self.speak("", words)?;
+        }
+        Ok(())
+    }
+
+    fn excuse(&mut self, done: Result<()>) {
         let Err(problem) = done else { return };
         eprintln!("Clank had a problem: {problem:#}");
         let words = problem.downcast_ref::<Plain>().map(Plain::to_string);
         let words = words.unwrap_or_else(|| "Something went wrong. Please try again.".into());
-        self.shared.change(|view| (view.caption, view.mood) = (words, Mood::Sad));
+        self.shared.change(|view| (view.caption, view.mood) = (words.clone(), Mood::Sad));
+        if let Err(problem) = self.speak(&words, &words) {
+            eprintln!("Clank couldn't say so either: {problem:#}");
+        }
     }
 
-    fn converse(&mut self) -> Result<()> {
-        self.shared.change(|view| {
-            *view = View { phase: Phase::Listening, muted: view.muted, line: view.line.take(), ..View::default() };
+    fn converse(&mut self, start: Start) -> Result<()> {
+        let mut start = start;
+        while let Some(next) = self.exchange(start)? {
+            start = next;
+        }
+        Ok(())
+    }
+
+    fn exchange(&mut self, start: Start) -> Result<Option<Start>> {
+        self.shared.change(|view| match start {
+            Start::Chat => view.phase = Phase::Listening,
+            Start::Pressed | Start::Called | Start::OnlyName => {
+                *view = View {
+                    phase: Phase::Listening,
+                    muted: view.muted,
+                    line: view.line.take(),
+                    wake: view.wake.take(),
+                    ..View::default()
+                };
+            }
         });
-        self.chime(true)?;
+        if matches!(start, Start::Pressed | Start::OnlyName) {
+            self.chime(true)?;
+        }
+        let patience = if matches!(start, Start::Chat) { CHAT_PATIENCE } else { PATIENCE };
         let mut watching = self.watch();
-        let sound = self.ears.record(&self.shared.stop, &self.shared.meter)?;
-        if lock(&self.shared.view).muted {
-            return Ok(());
+        let sound = self.ears.record(patience, &self.shared.stop, &self.shared.meter)?;
+        if lock(&self.shared.view).muted || self.shared.leaving() {
+            return Ok(None);
+        }
+        if matches!(start, Start::Chat) && (sound.is_empty() || self.shared.stop.load(Ordering::Relaxed)) {
+            return Ok(None);
         }
         self.shared.stop.store(false, Ordering::Relaxed);
         self.shared.change(|view| view.phase = Phase::Thinking);
-        self.chime(false)?;
-        let said = self.ears.transcribe(&sound)?;
+        let began = Instant::now();
+        let heard = self.ears.transcribe(&sound)?;
+        println!("heard in {:.1}s", began.elapsed().as_secs_f32());
+        let name = &self.brain.character.name;
+        let said = if matches!(start, Start::Called) { without_name(&heard, name) } else { heard.as_str() };
+        match start {
+            Start::Called if said.is_empty() => return Ok(Some(Start::OnlyName)),
+            Start::Chat if said.is_empty() => return Ok(None),
+            Start::Chat | Start::Called if is_enough(said) => return Ok(None),
+            _ => {}
+        }
         if said.is_empty() {
             self.shared.change(|view| (view.caption, view.mood) = ("I didn't catch that.".into(), Mood::Curious));
-            return Ok(());
+            return Ok(None);
         }
-        self.shared.change(|view| view.caption = format!("You: {said}"));
+        self.shared.change(|view| {
+            view.caption = format!("You: {said}");
+            (view.card, view.photo) = (None, None);
+        });
+        if std::mem::take(&mut self.mind.asked_to_turn_off) && is_yes(said) {
+            self.speak(TURNING_OFF, TURNING_OFF)?;
+            (self.power_off)()?;
+            return Ok(None);
+        }
         let line = lock(&self.shared.view).line.clone();
         match line {
-            Some(_) if is_goodbye(&said) => {
+            Some(_) if is_goodbye(said, &self.brain.character.name) => {
                 self.shared.change(|view| (view.line, view.mood) = (None, Mood::Happy));
-                self.speak(BACK_AGAIN, BACK_AGAIN)
+                self.speak(BACK_AGAIN, BACK_AGAIN)?;
             }
-            Some(bot) => self.brain.bots.talk(&bot, &said),
-            None => self.respond(&said, None, &mut watching),
+            Some(bot) => {
+                self.brain.bots.talk(&bot, said)?;
+                return Ok(None);
+            }
+            None => self.respond(said, None, &mut watching)?,
         }
+        Ok(self.may_chat().then_some(Start::Chat))
+    }
+
+    fn may_chat(&self) -> bool {
+        (self.chat || self.mind.asked_to_turn_off)
+            && lock(&self.shared.view).rest == Rest::Awake
+            && !self.shared.stop.load(Ordering::Relaxed)
+            && !lock(&self.shared.view).muted
     }
 
     fn watch(&mut self) -> Option<Watching> {
@@ -275,11 +323,11 @@ impl Robot {
     }
 
     fn chime(&self, rising: bool) -> Result<()> {
-        if self.chimes { chime(rising) } else { Ok(()) }
+        if self.chimes { chime(rising, self.brain.dials.volume()) } else { Ok(()) }
     }
 
     fn respond(&mut self, said: &str, mood: Option<Mood>, watching: &mut Option<Watching>) -> Result<()> {
-        let (camera, shared) = (&mut self.camera, &self.shared);
+        let (camera, shared, began) = (&mut self.camera, &self.shared, Instant::now());
         let reply = self.brain.answer(said, || {
             drop(watching.take());
             shared.change(|view| view.phase = Phase::Looking);
@@ -288,11 +336,22 @@ impl Robot {
             shared.change(|view| (view.phase, view.photo) = (Phase::Thinking, shown));
             to_jpeg(&photo)
         })?;
+        println!("answered in {:.1}s", began.elapsed().as_secs_f32());
         self.shared.change(|view| {
             view.mood = mood.unwrap_or(reply.mood);
             view.line = reply.call.or(view.line.take());
         });
-        self.speak(&reply.text, &reply.spoken)
+        self.speak(&reply.text, &reply.spoken)?;
+        if reply.off {
+            self.mind.asked_to_turn_off = true;
+            self.speak(REALLY_OFF, REALLY_OFF)?;
+        }
+        if reply.sleep {
+            self.shared.change(|view| {
+                *view = View { rest: Rest::Asked, muted: view.muted, wake: view.wake.take(), ..View::default() };
+            });
+        }
+        Ok(())
     }
 
     fn resent(&mut self, rival: &str) -> Result<()> {
@@ -310,7 +369,10 @@ impl Robot {
             (view.card, view.photo, view.mood) = (Some((title, text)), None, Mood::Curious);
             view.caption.clear();
         });
-        if aloud { self.speak("", &crate::speech::plain(&words)) } else { Ok(()) }
+        if aloud {
+            self.speak("", &crate::speech::plain(&words))?;
+        }
+        if aloud && on_the_line && self.may_chat() { self.converse(Start::Chat) } else { Ok(()) }
     }
 
     fn speak(&mut self, shown: &str, spoken: &str) -> Result<()> {
@@ -318,7 +380,35 @@ impl Robot {
             return Ok(());
         }
         self.shared.change(|view| (view.phase, view.caption) = (Phase::Speaking, shown.into()));
-        self.voice.say(spoken, &self.shared.stop, &self.shared.meter)
+        let (volume, stop, meter) = (self.brain.dials.volume(), &self.shared.stop, &self.shared.meter);
+        if !self.wake || lock(&self.shared.view).muted {
+            return self.voice.say(spoken, volume, stop, meter);
+        }
+        let (ears, voice, finished) = (&mut self.ears, &mut self.voice, AtomicBool::new(false));
+        ears.rest();
+        let (said, called) = std::thread::scope(|scope| {
+            let listening = scope.spawn(|| {
+                while !finished.load(Ordering::Relaxed) {
+                    match ears.hears_name() {
+                        Ok(true) => {
+                            stop.store(true, Ordering::Relaxed);
+                            return true;
+                        }
+                        Ok(false) => {}
+                        Err(_) => return false,
+                    }
+                }
+                false
+            });
+            let said = voice.say(spoken, volume, stop, meter);
+            finished.store(true, Ordering::Relaxed);
+            (said, listening.join().unwrap_or(false))
+        });
+        self.mind.interrupted = called;
+        if !called {
+            self.ears.rest();
+        }
+        said
     }
 }
 

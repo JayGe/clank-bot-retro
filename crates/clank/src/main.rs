@@ -4,15 +4,16 @@ use clank::audio::voice::Speaker;
 use clank::bots::connect;
 use clank::bots::link::{self, Card};
 use clank::bots::{Bots, Web};
-use clank::brain::memory::Memory;
 use clank::brain::{self, Brain};
+use clank::character::Character;
 use clank::config::{Config, HOME};
 use clank::face::window;
 use clank::neck::motors;
-use clank::robot::{Robot, Shared};
+use clank::robot::{Mind, Robot, Shared};
 use clank::sight::camera::{Camera, Lens, to_jpeg};
 use clank::{checkup, rivals, store};
 use std::path::PathBuf;
+use std::process::Command;
 use std::sync::{Arc, mpsc::channel};
 
 const HELP: &str = "clank                           start Clank in a window
@@ -34,8 +35,8 @@ fn bots(config: &Config) -> Result<Arc<Bots>> {
 }
 
 fn brain(config: &Config, bots: Arc<Bots>) -> Result<Brain> {
-    let character = std::fs::read_to_string(config.home.join("character.md")).context("character.md is missing")?;
-    Ok(Brain { ai: brain::choose(config), memory: Memory::open(config.data("memory.json"))?, bots, character })
+    let character = Character::load(config)?;
+    Brain::new(brain::choose(config), bots, character, &config.data(""))
 }
 
 fn lens(config: &Config) -> Lens {
@@ -46,7 +47,8 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
     let (events, waiting) = channel();
     let bots = bots(config)?;
     let brain = brain(config, bots.clone())?;
-    println!("Clank is using {}. Grok Bots: {}.", brain.ai.model(), listed(&bots));
+    let character = brain.character.clone();
+    println!("{} is using {}. Grok Bots: {}.", character.name, brain.ai.model(), listed(&bots));
     let shared = Arc::new(Shared::new(bots, events.clone()));
     let key = store::secret(&config.data("link-key.txt"))?;
     let _doors = link::serve(vec![
@@ -54,20 +56,38 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
         (config.link_port, link::for_bots(shared.clone(), &key)),
     ])?;
     let _lookout = if config.rivals { Some(rivals::watch(&events)?) } else { None };
+    if config.wake {
+        shared.change(|view| view.wake = Some(character.name.clone()));
+    }
+    let leaving = shared.clone();
     let robot = Robot {
         brain,
-        ears: Box::new(Whisper::new(config)),
-        voice: Box::new(Speaker::new(config)),
+        ears: Box::new(Whisper::new(config, &character.name)),
+        voice: Box::new(Speaker::new(config, &character.voice)),
         camera: Box::new(lens(config)),
         shared: shared.clone(),
         chimes: true,
+        wake: config.wake,
+        chat: config.chat,
         follow: config.follow,
+        quiet: config.quiet,
+        power_off: Box::new(move || turn_off(&leaving)),
+        mind: Mind::default(),
     };
     let working = std::thread::spawn(move || robot.run(&waiting));
-    let shown = window::show(&shared, config, whole_robot, || !working.is_finished());
+    let shown = window::show(&shared, config, &character, whole_robot, || !working.is_finished());
     shared.quit();
     working.join().map_err(|_| anyhow::anyhow!("Clank stopped unexpectedly"))?;
     shown
+}
+
+fn turn_off(shared: &Shared) -> Result<()> {
+    if cfg!(target_os = "linux") {
+        let done = Command::new("sudo").args(["-n", "/usr/bin/systemctl", "poweroff"]).status()?;
+        anyhow::ensure!(done.success(), "the Raspberry Pi refused to turn off");
+    }
+    shared.quit();
+    Ok(())
 }
 
 fn listed(bots: &Bots) -> String {
@@ -115,8 +135,8 @@ fn main() -> Result<()> {
             checkup::run(&config);
             Ok(())
         }
-        ["motors", "try"] => motors::exercise(config.neck),
-        ["motors", "update"] => motors::prepare_update(),
+        ["motors", "try"] => motors::exercise(config.motors_port.as_deref(), config.neck),
+        ["motors", "update"] => motors::prepare_update(config.motors_port.as_deref()),
         ["bots"] => show_bots(&config),
         ["bots", "try", name @ ..] if !name.is_empty() => connect::try_bot(&*bots(&config)?, &name.join(" ")),
         ["connect", name @ ..] if !name.is_empty() => connect::guide(&config, &*bots(&config)?, &name.join(" ")),

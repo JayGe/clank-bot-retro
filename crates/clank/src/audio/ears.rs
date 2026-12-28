@@ -1,3 +1,4 @@
+use crate::audio::name::Spotter;
 use crate::audio::sound::{Meter, Microphone, loudness, shrink};
 use crate::config::Config;
 use anyhow::{Context, Result};
@@ -8,17 +9,19 @@ use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextPar
 const RATE: u32 = 16000;
 const TICK: f32 = 0.1;
 const SILENCE_ENDS: f32 = 1.0;
-const PATIENCE: f32 = 6.0;
+const KEPT_BEFORE: f32 = 1.5;
 const LONGEST: f32 = 20.0;
 
 pub trait Ears: Send {
     fn load(&mut self) -> Result<()>;
-    fn record(&mut self, stop: &AtomicBool, meter: &Meter) -> Result<Vec<f32>>;
+    fn hears_name(&mut self) -> Result<bool>;
+    fn rest(&mut self);
+    fn record(&mut self, patience: f32, stop: &AtomicBool, meter: &Meter) -> Result<Vec<f32>>;
     fn transcribe(&mut self, sound: &[f32]) -> Result<String>;
 }
 
-#[derive(Default)]
 struct Endpoint {
+    patience: f32,
     time: f32,
     quiet: f32,
     floor: Option<f32>,
@@ -26,6 +29,10 @@ struct Endpoint {
 }
 
 impl Endpoint {
+    fn new(patience: f32) -> Self {
+        Self { patience, time: 0.0, quiet: 0.0, floor: None, heard: false }
+    }
+
     fn finished(&mut self, level: f32) -> bool {
         self.time += TICK;
         let floor = self.floor.map_or(level, |floor| (floor * 1.02).min(level));
@@ -35,18 +42,27 @@ impl Endpoint {
         } else {
             self.quiet += TICK;
         }
-        self.time >= LONGEST || self.quiet >= if self.heard { SILENCE_ENDS } else { PATIENCE }
+        self.time >= LONGEST || self.quiet >= if self.heard { SILENCE_ENDS } else { self.patience }
     }
 }
 
 pub struct Whisper {
     path: PathBuf,
     model: Option<WhisperContext>,
+    name: String,
+    spotter: Option<Spotter>,
+    open: Option<(Microphone, Vec<f32>)>,
 }
 
 impl Whisper {
-    pub fn new(config: &Config) -> Self {
-        Self { path: config.data("models").join(format!("ggml-{}.bin", config.whisper)), model: None }
+    pub fn new(config: &Config, name: &str) -> Self {
+        Self {
+            path: config.data("models").join(format!("ggml-{}.bin", config.whisper)),
+            model: None,
+            name: name.into(),
+            spotter: None,
+            open: None,
+        }
     }
 }
 
@@ -79,10 +95,40 @@ impl Ears for Whisper {
         Ok(())
     }
 
-    fn record(&mut self, stop: &AtomicBool, meter: &Meter) -> Result<Vec<f32>> {
-        let microphone = Microphone::open()?;
+    fn hears_name(&mut self) -> Result<bool> {
+        if self.spotter.is_none() {
+            self.spotter = Some(Spotter::new(&self.name)?);
+        }
+        if self.open.is_none() {
+            self.open = Some((Microphone::open()?, Vec::new()));
+        }
+        let (Some(spotter), Some((microphone, before))) = (&mut self.spotter, &mut self.open) else { return Ok(false) };
+        let block = match microphone.next() {
+            Ok(block) => block,
+            Err(problem) => {
+                self.rest();
+                return Err(problem);
+            }
+        };
+        before.extend(&block);
+        before.drain(..before.len().saturating_sub((microphone.rate as f32 * KEPT_BEFORE) as usize));
+        Ok(spotter.hears(&block, microphone.rate))
+    }
+
+    fn rest(&mut self) {
+        self.open = None;
+        if let Some(spotter) = &mut self.spotter {
+            spotter.forget();
+        }
+    }
+
+    fn record(&mut self, patience: f32, stop: &AtomicBool, meter: &Meter) -> Result<Vec<f32>> {
+        let (microphone, mut sound) = match self.open.take() {
+            Some(open) => open,
+            None => (Microphone::open()?, Vec::new()),
+        };
         let tick = (microphone.rate as f32 * TICK) as usize;
-        let (mut sound, mut judged, mut end) = (Vec::new(), 0, Endpoint::default());
+        let (mut judged, mut end) = (0, Endpoint::new(patience));
         while !stop.load(Ordering::Relaxed) {
             sound.extend(microphone.next()?);
             let mut finished = false;
@@ -125,7 +171,7 @@ mod tests {
 
     #[test]
     fn listening_ends_a_second_after_speech() {
-        let mut end = Endpoint::default();
+        let mut end = Endpoint::new(6.0);
         let levels = [[0.001; 5].as_slice(), &[0.1; 10], &[0.001; 30]].concat();
         let stopped = levels.into_iter().position(|level| end.finished(level)).unwrap();
         assert!((23..=26).contains(&stopped));
@@ -133,7 +179,7 @@ mod tests {
 
     #[test]
     fn silence_ends_without_hearing_anything() {
-        let mut end = Endpoint::default();
+        let mut end = Endpoint::new(6.0);
         assert_eq!((0..200).position(|_| end.finished(0.001)), Some(60));
         assert!(!end.heard);
     }

@@ -15,7 +15,15 @@ const NOT_FOUND: &str = "I can't find my motor board. Check its USB cable, and t
 pub trait Wire: Read + Write + Send {}
 impl<T: Read + Write + Send> Wire for T {}
 
-pub fn find() -> Option<Box<dyn Wire>> {
+fn open(port: &str) -> Option<Box<dyn Wire>> {
+    let open = serialport::new(port, 115_200).timeout(ANSWER_WAIT).open();
+    open.inspect_err(|problem| eprintln!("motor board: {problem}")).ok().map(|port| Box::new(port) as Box<dyn Wire>)
+}
+
+pub fn find(chosen: Option<&str>) -> Option<Box<dyn Wire>> {
+    if let Some(port) = chosen {
+        return open(port);
+    }
     let ours = |port: &serialport::SerialPortInfo| match &port.port_type {
         SerialPortType::UsbPort(usb) => {
             (usb.vid, usb.pid) == USB_ID
@@ -24,9 +32,7 @@ pub fn find() -> Option<Box<dyn Wire>> {
         }
         _ => false,
     };
-    let port = serialport::available_ports().ok()?.into_iter().find(ours)?;
-    let open = serialport::new(port.port_name, 115_200).timeout(ANSWER_WAIT).open();
-    open.inspect_err(|problem| eprintln!("motor board: {problem}")).ok().map(|port| Box::new(port) as Box<dyn Wire>)
+    open(&serialport::available_ports().ok()?.into_iter().find(ours)?.port_name)
 }
 
 struct Link {
@@ -95,8 +101,8 @@ fn drive(
     }
 }
 
-pub fn exercise(fit: Fit) -> Result<()> {
-    let mut link = Link::new(find().ok_or_else(|| Plain::error(NOT_FOUND))?);
+pub fn exercise(chosen: Option<&str>, fit: Fit) -> Result<()> {
+    let mut link = Link::new(find(chosen).ok_or_else(|| Plain::error(NOT_FOUND))?);
     let tour = [
         ("middle", 0.0, 0.0),
         ("to Clank's own left", 25.0, 0.0),
@@ -119,8 +125,8 @@ pub fn exercise(fit: Fit) -> Result<()> {
     Ok(())
 }
 
-pub fn prepare_update() -> Result<()> {
-    let mut link = Link::new(find().ok_or_else(|| Plain::error(NOT_FOUND))?);
+pub fn prepare_update(chosen: Option<&str>) -> Result<()> {
+    let mut link = Link::new(find(chosen).ok_or_else(|| Plain::error(NOT_FOUND))?);
     link.wire.write_all(Order::Update.to_string().as_bytes())?;
     link.wire.flush()?;
     println!("The motor board now shows up as a drive called RPI-RP2. Copy clank-motors.uf2 onto it.");

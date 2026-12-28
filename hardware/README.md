@@ -1,22 +1,27 @@
-# Clank hardware
+# Build the robot
 
 Everything needed to build one Clank, as of 28 December 2026. **Nobody has built this version yet.** It has been checked
 in a computer model only, so start with the fit test and measure the real parts.
 
 About 124 mm wide and 185 mm tall. Black, with thin white trim.
 
+1. [Buy the parts](#main-parts)
+2. [Try the software on the table](#try-it-on-the-table-first)
+3. [Print the fit test, then the robot](#print)
+4. [Wire it](#wiring) and [put it together](#put-it-together)
+
 ## Main parts
 
 | Part | Need | Check |
 |---|---|---|
-| Raspberry Pi 5, 4 GB | 1 | |
-| Raspberry Pi 27 W USB-C power supply | 1 | |
-| Raspberry Pi 5 Active Cooler | 1 | |
+| [Raspberry Pi 5](https://www.raspberrypi.com/products/raspberry-pi-5/), 4 GB | 1 | |
+| [Raspberry Pi 27 W USB-C power supply](https://www.raspberrypi.com/products/27w-power-supply/) | 1 | |
+| [Raspberry Pi 5 Active Cooler](https://www.raspberrypi.com/products/active-cooler/) | 1 | |
 | MicroSD card, 32 GB or more | 1 | |
-| [Pimoroni HyperPixel 4.0 Square Touch](https://www.microcenter.com/product/631631/pimoroni-hyperpixel-40-square-touch-display-for-raspberry-pi), PIM470 | 1 | **"XP" on the back.** It uses every pin on the Pi, so everything else is USB |
-| Raspberry Pi Camera Module 3 **Wide** | 1 | |
-| Raspberry Pi 5 camera cable, 300 mm | 1 | |
-| [Adafruit ItsyBitsy RP2040](https://learn.adafruit.com/adafruit-itsybitsy-rp2040/pinouts), 4888 | 1 | Runs the motors and button. Solder its pins on |
+| [Pimoroni HyperPixel 4.0 Square Touch](https://shop.pimoroni.com/products/hyperpixel-4-square), PIM470 | 1 | **"XP" on the back.** It uses every pin on the Pi, so everything else is USB |
+| [Raspberry Pi Camera Module 3](https://www.raspberrypi.com/products/camera-module-3/) **Wide** | 1 | |
+| [Raspberry Pi 5 camera cable](https://www.raspberrypi.com/products/camera-cable/), 300 mm | 1 | "Standard–Mini" |
+| [Adafruit ItsyBitsy RP2040](https://www.adafruit.com/product/4888), 4888 | 1 | Runs the motors and button. Solder its pins on |
 | USB-A to Micro USB **data** cable | 1 | For the ItsyBitsy |
 | [Hiwonder LFD-01M servo](https://www.hiwonder.com/products/lfd-01m) | 2 | 180 degrees |
 | [Hiwonder 6 V 5 A adapter](https://www.hiwonder.com/products/power-adapter-6v-5a) | 1 | 5.5 x 2.1 mm plug. **Measure it first: under 6.3 V, center positive** |
@@ -48,6 +53,24 @@ Screw lengths come from the computer model. Buy a small assortment, because the 
 | Zip ties, up to 3.5 mm wide | 2 | Fuse |
 | Thin wire and heat-shrink tubing | | Motor power, neck and button |
 
+## Tools and filament
+
+| What | For |
+|---|---|
+| 3D printer with a 256 x 256 mm bed | Made for a Bambu P1S |
+| Black PETG, one 1 kg roll | The model needs under 510 g, fit test included |
+| White PETG, a few grams | The thin lines |
+| Soldering iron and solder | Motor board pins, power wires, and melting in the inserts |
+| Multimeter | **Not optional.** You check the motor power before you plug anything in |
+| Screwdrivers, side cutters, wire stripper | |
+
+## Try it on the table first
+
+You need only the Pi, its power supply, the card and the screen. Follow
+[Put it on the robot](../README.md#put-it-on-the-robot), then run `target/release/clank check`. It tests each part and says
+in plain words what is missing. Add the camera, the sound board and the motor board one at a time, and run it again after
+each. **Leave the servos unplugged** until the motor power has been measured.
+
 ## Wiring
 
 **Never connect the 6 V motor supply to the Pi or to a power pin on the ItsyBitsy.** They share only ground.
@@ -75,7 +98,7 @@ Servo wire colors differ between makers. Check yours before connecting them.
 
 ## Print
 
-For a Bambu P1S with a 0.4 mm nozzle, in PETG.
+For a Bambu P1S with a 0.4 mm nozzle, in PETG. Any printer with a bed that large can use the same files.
 
 1. **Now:** both plates in `print/1-fit-test/`.
 2. **After the parts fit:** the five plates in `print/2-robot/`.
@@ -112,4 +135,4 @@ A first draft from the computer model. Nobody has tried this order yet.
 
 `design/` holds the 3D model and `pictures/` shows the result.
 
-![Clank](pictures/clank.png)
+![The inside of the head, from the back](pictures/inside_back.png)

@@ -117,6 +117,7 @@ struct Mouth {
     playing: std::vec::IntoIter<f32>,
     quiet_left: usize,
     done: SyncSender<()>,
+    volume: f32,
     meter: Arc<Meter>,
 }
 
@@ -152,21 +153,21 @@ fn talk<T: SizedSample + FromSample<f32>>(
     let channels = usize::from(config.channels);
     let speak = move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
         for frame in data.chunks_mut(channels) {
-            frame.fill(T::from_sample(mouth.sample()));
+            frame.fill(T::from_sample(mouth.sample() * mouth.volume));
         }
     };
     Ok(device.build_output_stream(config, speak, |problem| eprintln!("speaker: {problem}"), None)?)
 }
 
 impl Playback {
-    pub fn open(rate: u32, meter: Arc<Meter>) -> Result<Self> {
+    pub fn open(rate: u32, volume: f32, meter: Arc<Meter>) -> Result<Self> {
         let device = cpal::default_host().default_output_device().ok_or_else(|| Plain::error(NO_SPEAKER))?;
         let usual = device.default_output_config()?;
         let (blocks, queue) = sync_channel(6);
         let (done, finished) = sync_channel(1);
         let config = usual.config();
         let quiet_left = (usual.sample_rate() as f32 * TAIL_SECONDS) as usize;
-        let mouth = Mouth { queue, playing: Vec::new().into_iter(), quiet_left, done, meter };
+        let mouth = Mouth { queue, playing: Vec::new().into_iter(), quiet_left, done, volume, meter };
         let stream = match usual.sample_format() {
             SampleFormat::F32 => talk::<f32>(&device, config, mouth),
             SampleFormat::I16 => talk::<i16>(&device, config, mouth),
@@ -219,7 +220,7 @@ impl Playback {
     }
 }
 
-pub fn chime(rising: bool) -> Result<()> {
+pub fn chime(rising: bool, volume: f32) -> Result<()> {
     const RATE: u32 = 24000;
     let notes = if rising { [520.0, 780.0] } else { [780.0, 520.0] };
     let length = RATE as usize * 9 / 100;
@@ -231,7 +232,7 @@ pub fn chime(rising: bool) -> Result<()> {
     };
     let sound: Vec<f32> = notes.into_iter().flat_map(tone).collect();
     let stop = AtomicBool::new(false);
-    let mut playback = Playback::open(RATE, Arc::default())?;
+    let mut playback = Playback::open(RATE, volume, Arc::default())?;
     playback.feed(&sound, &stop)?;
     playback.finish(&stop)
 }

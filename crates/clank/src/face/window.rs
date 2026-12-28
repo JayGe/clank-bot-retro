@@ -1,5 +1,7 @@
+use crate::character::Character;
 use crate::config::Config;
-use crate::face::{Canvas, DESK, Face, SCREEN, draw_desk};
+use crate::face::desk::{DESK, draw_desk};
+use crate::face::{Canvas, Face, SCREEN};
 use crate::neck::Neck;
 use crate::neck::motors::{Motors, find};
 use crate::robot::Shared;
@@ -23,7 +25,13 @@ fn press(key: Key, robot: &Shared, neck: &mut Neck) {
     }
 }
 
-pub fn show(robot: &Arc<Shared>, config: &Config, whole_robot: bool, awake: impl Fn() -> bool) -> Result<()> {
+pub fn show(
+    robot: &Arc<Shared>,
+    config: &Config,
+    character: &Character,
+    whole_robot: bool,
+    awake: impl Fn() -> bool,
+) -> Result<()> {
     let (size, scale) = if whole_robot { (DESK, 2.0) } else { (SCREEN, 1.0) };
     let options = WindowOptions {
         borderless: !whole_robot,
@@ -31,16 +39,20 @@ pub fn show(robot: &Arc<Shared>, config: &Config, whole_robot: bool, awake: impl
         scale_mode: ScaleMode::AspectRatioStretch,
         ..WindowOptions::default()
     };
-    let mut window = Window::new("Clank", size.0 as usize, size.1 as usize, options)?;
+    let mut window = Window::new(&character.name, size.0 as usize, size.1 as usize, options)?;
     window.set_target_fps(30);
     window.set_cursor_visibility(whole_robot);
-    let pressed = robot.clone();
-    let motors = Motors::start(find, config.neck, move |press| match press {
-        Press::Tap => pressed.press_talk(),
-        Press::Hold => pressed.toggle_mute(),
-    });
+    let (pressed, port) = (robot.clone(), config.motors_port.clone());
+    let motors = Motors::start(
+        move || find(port.as_deref()),
+        config.neck,
+        move |press| match press {
+            Press::Tap => pressed.press_talk(),
+            Press::Hold => pressed.toggle_mute(),
+        },
+    );
     let (mut screen, mut desk) = (Canvas::new(SCREEN, scale)?, Canvas::new(size, scale)?);
-    let (mut face, mut neck, mut phase) = (Face::default(), Neck::default(), Phase::Idle);
+    let (mut face, mut neck, mut phase) = (Face::new(character.color), Neck::default(), Phase::Idle);
     let (started, mut last, mut held) = (Instant::now(), Instant::now(), false);
     let mut pixels = Vec::new();
     while awake() && window.is_open() && !window.is_key_down(Key::Escape) {

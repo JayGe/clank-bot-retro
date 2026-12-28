@@ -1,18 +1,32 @@
 # Clank
 
-A small desk robot you build at home. He has a face, a voice and strong opinions, and your Grok Bots work for him.
+Build your own AI desk robot. This repo has everything you need: the shopping list, the 3D prints, the wiring and the
+software. Fork it, give yours a name and a personality, and make it yours.
 
 ![Clank, a small black desk robot with a square screen for a face](hardware/pictures/clank.png)
 
-Ask him something and he answers out loud. Hold up a mug and ask what it is. Tell him to have your Bot check your
-email, or say "put me through to my chief of staff" and talk to that Bot yourself.
+Say "Hey Clank" and he wakes up, looks at you and answers. He sees, he remembers you, and he holds a grudge against every smart speaker in your house. He
+also has staff: tell him "have my Bot check my email", or say "put me through to my chief of staff" and talk to your own
+Grok Bot through him.
+
+**We are building the first one in public, so nobody has finished one yet.** The software runs on a Mac today, so you can
+meet him before you buy anything.
 
 | Works today | Still to prove |
 |---|---|
-| Talking, seeing, remembering, on a Mac | Anything on the real robot |
+| Talking, hearing his name, seeing and remembering, on a Mac | Anything on the real robot |
+| Setup and start on a pretend Raspberry Pi, with the real Pi packages | The real screen, camera and sound board |
 | Grok Bots, against a pretend Bot over real connections | A long run with a real Bot |
 | The motor program, in an emulated chip | The real motors and their strength |
 | The design, in a computer model | How the real parts fit |
+
+## Make your own
+
+1. Press **Use this template** on GitHub, or fork it.
+2. [Meet him on your Mac](#try-him-on-a-mac).
+3. [Give him your own personality](#give-him-a-personality).
+4. [Buy the parts and print the body](hardware/README.md).
+5. [Put the software on the robot](#put-it-on-the-robot).
 
 ## Try him on a Mac
 
@@ -24,8 +38,7 @@ cp .env.example .env
 cargo run --release
 ```
 
-Add your own key to `.env`: Grok, OpenAI or Claude. Without one he runs as a demo. His character and memories stay the
-same whichever you pick. To change who he is, edit `character.md`.
+Add your own key to `.env`: Grok, OpenAI or Claude. Without one he runs as a demo.
 
 | Key | What it does |
 |---|---|
@@ -34,6 +47,38 @@ same whichever you pick. To change who he is, edit `character.md`.
 | Arrows | Move the head |
 | C | Clear the card or photo |
 | Esc | Quit |
+
+Or leave the keys alone and talk to him:
+
+- **"Hey Clank, what's on my desk?"** Then just carry on. He listens a few seconds more after each answer.
+- **"Hey Clank, stop."** His name interrupts him while he talks.
+- **"Set your humor to 60."** So do honesty and volume, from 0 to 100. A nod to TARS.
+- **"Remind me at three to call the dentist."** Timers ring even without internet, and survive a restart.
+- **"Good night."** He sleeps, shows the time and keeps your messages until you talk to him.
+
+## Give him a personality
+
+![Six faces: Clank offended, asking and talking, Juno with a message, Pip surprised and in love](hardware/pictures/faces.png)
+
+A personality is one file in `characters/`. Copy `clank.md`, change it and pick it in `.env`:
+
+```
+name: Pip
+voice: eve
+color: #6cc24a
+humor: 60
+honesty: 90
+
+You are Pip, a small black desk robot...
+```
+
+```
+CLANK_CHARACTER=pip
+```
+
+The name he answers to, the voice, the color and his humor and honesty follow the file. A name of two syllables or more
+is heard best. Everything after the empty line is who he is, in plain
+words. His memories stay when you switch the character or the AI. Clank, Juno and Pip are there to start from.
 
 ## Connect a Grok Bot
 
@@ -56,9 +101,9 @@ Bots answer through a public address that leads only to Clank's Bot tools, behin
 [Tailscale](https://tailscale.com) signed in, that address stays the same. Otherwise `cloudflared` opens a new one each
 time, and `clank link` shows it again. Bots can never use the camera, microphone or motors.
 
-## Build the robot
+## Put it on the robot
 
-[What to buy, wire and print](hardware/README.md). Then:
+Do this before you print or wire anything: a Pi, a screen and a USB microphone on the table are enough to see if it works.
 
 1. Install **Raspberry Pi OS Lite (64-bit)** with Raspberry Pi Imager. In its settings, add your Wi-Fi and switch on SSH.
 2. Put the program on the motor board: hold **BOOT**, tap **RESET**, let go, and copy `firmware/clank-motors.uf2` onto
@@ -82,32 +127,52 @@ Clank starts by himself. To test every part, stop him first with `sudo systemctl
 | Hold the button | Microphone off or on |
 | Touch the screen | Put a card away. Otherwise the same as the button |
 
+**Turn him off** by saying "turn yourself off", then "yes". Unplug him when the screen is dark: cutting the power while he
+runs can damage the memory card.
+
 **The screen stays black?** Its maker says it is [not fully compatible with recent Raspberry Pi OS versions](https://shop.pimoroni.com/products/hyperpixel-4-square)
 yet. The setup saves your old settings in `/boot/firmware/config.txt.before-clank`.
 
 ## Privacy
 
+- To hear his name he listens to the room all the time. That happens on your own computer, and he forgets it again after
+  about a second. **M** or holding the button switches the microphone off, and `CLANK_WAKE=off` stops it for good.
 - Your speech becomes text on your own computer. The text, recent conversation, memories and any photo go to the AI you
   chose. With a Grok voice, the replies go to xAI to be spoken.
 - He takes a photo only when a question needs one, and shows it to you.
 - On the robot, the camera also looks for your face while you talk, so he can turn to you. The screen says **Camera on**,
   and those pictures are never kept or sent. `CLANK_FOLLOW=off` stops it.
 - He looks for smart speakers on your network, to be jealous of. The AI is told only the type. `CLANK_RIVALS=off` stops it.
-- Memories and Bot jobs are in `data/`. Delete them while he is closed.
+- Memories, timers and Bot jobs are in `data/`. Delete them while he is closed.
 
 ## Find your way
 
 | Folder | What is in it |
 |---|---|
+| `characters` | Personalities, one file each |
 | `crates/clank` | The robot's software, one folder per feature |
 | `crates/clank-motion` | How the head moves and where it must stop, shared with the motor board |
 | `firmware` | The motor board's program, and an emulated chip to test it on |
 | `hardware` | Parts, wiring, 3D model and print files |
 | `deploy` | Setup for the Raspberry Pi |
 
-To change something, read [AGENTS.md](AGENTS.md) and run `scripts/check.sh`.
+Coding agents and people follow the same short rules, in [AGENTS.md](AGENTS.md). Want to help? [Start here](CONTRIBUTING.md).
+
+| Test | What it proves |
+|---|---|
+| `scripts/check.sh` | Every part by itself, and a whole talk with a pretend Bot. Run it before each commit |
+| `scripts/firmware-try.sh` | The motor board's program, in an emulated chip |
+| `scripts/rehearse.sh` | The finished robot on a pretend Raspberry Pi: setup, start, screen, Bot, motors and button. Needs Docker or OrbStack |
+
+## Thanks
+
+[GPTARS](https://github.com/poboisvert/GPTARS_Interstellar), and the
+[TARS replica by Charles Diaz](https://www.hackster.io/charlesdiaz/how-to-build-your-own-replica-of-tars-from-interstellar-224833)
+it grew from, are why this robot exists. His design and software are his own.
+
+Built one, or stuck? [Open an issue](https://github.com/jon-lange/clank-bot/issues), with a picture.
 
 ## License
 
-[Apache 2.0](LICENSE). The face finder is SeetaFace and the font is Bricolage Grotesque; their licenses are beside them
+[Apache 2.0](LICENSE). The name listener is from k2-fsa, the face finder is SeetaFace and the font is Bricolage Grotesque; their licenses are beside them
 in `crates/clank/assets`.

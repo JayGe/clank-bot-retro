@@ -1,0 +1,152 @@
+use crate::{Plain, store};
+use anyhow::Result;
+use jiff::civil::{DateTime, Time};
+use jiff::{Span, ToSpan, ZonedDateTime};
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+const MOST: usize = 50;
+const LATE_SECONDS: i64 = 600;
+const LOOK_EVERY: Duration = Duration::from_secs(1);
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Timer {
+    at: i64,
+    label: String,
+}
+
+pub struct Timers {
+    path: PathBuf,
+    waiting: Vec<Timer>,
+    looked: Option<Instant>,
+}
+
+fn moment(words: &str, now: &ZonedDateTime) -> Option<ZonedDateTime> {
+    let words = words.trim();
+    let at = if let Ok(span) = words.parse::<Span>() {
+        now.checked_add(span).ok()?
+    } else if let Ok(day) = words.parse::<DateTime>() {
+        day.to_zoned_datetime(now.time_zone().clone()).ok()?
+    } else {
+        let today =
+            now.date().to_datetime(words.parse::<Time>().ok()?).to_zoned_datetime(now.time_zone().clone()).ok()?;
+        if today > *now { today } else { today.checked_add(1.day()).ok()? }
+    };
+    (at > *now && at <= now.checked_add(1.year()).ok()?).then_some(at)
+}
+
+fn spoken(at: &ZonedDateTime, now: &ZonedDateTime) -> String {
+    let day = if at.date() == now.date() { String::new() } else { at.strftime("%A %-d %B at ").to_string() };
+    format!("{day}{}", at.strftime("%H:%M:%S"))
+}
+
+impl Timers {
+    pub fn open(path: PathBuf) -> Result<Self> {
+        Ok(Self { waiting: store::load(&path)?, path, looked: None })
+    }
+
+    pub fn add(&mut self, when: &str, label: &str, now: &ZonedDateTime) -> Result<()> {
+        let at = moment(when, now).ok_or_else(|| Plain::error("I didn't get the time for that timer."))?;
+        let timer = Timer { at: at.timestamp().as_second(), label: label.trim().into() };
+        let kept = store::update(&self.path, &mut self.waiting, |waiting| {
+            let room = waiting.len() < MOST;
+            if room {
+                waiting.push(timer);
+                waiting.sort_by_key(|timer| timer.at);
+            }
+            room
+        })?;
+        if kept { Ok(()) } else { Err(Plain::error("I have too many timers already.")) }
+    }
+
+    pub fn cancel(&mut self, label: &str) -> Result<()> {
+        let label = label.trim().to_lowercase();
+        let found = store::update(&self.path, &mut self.waiting, |waiting| {
+            let before = waiting.len();
+            waiting.retain(|timer| label != "all" && !timer.label.to_lowercase().contains(&label));
+            waiting.len() < before
+        })?;
+        if found { Ok(()) } else { Err(Plain::error("I couldn't find that timer.")) }
+    }
+
+    pub fn due(&mut self, now: &ZonedDateTime) -> Result<Option<String>> {
+        if self.looked.is_some_and(|at| at.elapsed() < LOOK_EVERY) {
+            return Ok(None);
+        }
+        self.looked = Some(Instant::now());
+        self.waiting = store::load(&self.path)?;
+        let second = now.timestamp().as_second();
+        if self.waiting.first().is_none_or(|timer| timer.at > second) {
+            return Ok(None);
+        }
+        let first = store::update(&self.path, &mut self.waiting, |waiting| {
+            waiting.first().is_some_and(|timer| timer.at <= second).then(|| waiting.remove(0))
+        })?;
+        Ok(first.map(|timer| match (timer.label.as_str(), second - timer.at > LATE_SECONDS) {
+            ("", false) => "Time's up.".into(),
+            (label, false) => format!("Time's up: {label}."),
+            ("", true) => "A timer ended while I was away.".into(),
+            (label, true) => format!("I was away when this was due: {label}."),
+        }))
+    }
+
+    pub fn report(&self, now: &ZonedDateTime) -> String {
+        let line = |timer: &Timer| {
+            let at = jiff::Timestamp::from_second(timer.at).ok()?.to_zoned_datetime(now.time_zone().clone());
+            Some(format!("\n- \"{}\" at {}", timer.label, spoken(&at, now)))
+        };
+        self.waiting.iter().filter_map(line).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn now() -> ZonedDateTime {
+        "2026-12-28T14:00:00[America/New_York]".parse().unwrap()
+    }
+
+    #[test]
+    fn times_are_read_the_way_people_say_them() {
+        for (words, at) in [
+            ("10m", "2026-12-28T14:10:00"),
+            ("1h30m", "2026-12-28T15:30:00"),
+            ("90s", "2026-12-28T14:01:30"),
+            ("15:30", "2026-12-28T15:30:00"),
+            ("07:30", "2026-12-29T07:30:00"),
+            ("2026-12-30 09:00", "2026-12-30T09:00:00"),
+        ] {
+            assert_eq!(moment(words, &now()).unwrap().datetime().to_string(), at, "{words}");
+        }
+        for nonsense in ["", "soon", "-5m", "2020-01-01 10:00", "25:99", "9y"] {
+            assert!(moment(nonsense, &now()).is_none(), "{nonsense}");
+        }
+    }
+
+    #[test]
+    fn a_timer_rings_once_even_after_a_restart() {
+        let folder = tempfile::tempdir().unwrap();
+        let open = || Timers::open(folder.path().join("timers.json")).unwrap();
+        let mut timers = open();
+        timers.add("10m", "tea", &now()).unwrap();
+        timers.add("5m", "eggs", &now()).unwrap();
+        assert_eq!(timers.report(&now()), "\n- \"eggs\" at 14:05:00\n- \"tea\" at 14:10:00");
+        assert_eq!(open().due(&now()).unwrap(), None);
+        let later = |minutes: i64| now().checked_add(minutes.minutes()).unwrap();
+        assert_eq!(open().due(&later(6)).unwrap().unwrap(), "Time's up: eggs.");
+        assert_eq!(open().due(&later(6)).unwrap(), None);
+        assert_eq!(open().due(&later(60)).unwrap().unwrap(), "I was away when this was due: tea.");
+    }
+
+    #[test]
+    fn a_timer_can_be_cancelled_by_name() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut timers = Timers::open(folder.path().join("timers.json")).unwrap();
+        timers.add("10m", "Green tea", &now()).unwrap();
+        assert!(timers.cancel("eggs").is_err());
+        timers.cancel("tea").unwrap();
+        assert!(timers.report(&now()).is_empty() && timers.cancel("all").is_err());
+    }
+}

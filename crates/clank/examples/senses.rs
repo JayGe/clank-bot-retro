@@ -10,7 +10,7 @@ fn main() -> anyhow::Result<()> {
     let rate = wav.spec().sample_rate;
     let sound = wav.samples::<i16>().map(|sample| sample.map(|sample| f32::from(sample) / 32768.0));
     let sound = shrink(&sound.collect::<Result<Vec<_>, _>>()?, rate, 16000);
-    let (mut ears, started) = (Whisper::new(&config), Instant::now());
+    let (mut ears, started) = (Whisper::new(&config, "Clank"), Instant::now());
     ears.load()?;
     println!("ready in {:.1}s", started.elapsed().as_secs_f32());
     for _ in 0..2 {

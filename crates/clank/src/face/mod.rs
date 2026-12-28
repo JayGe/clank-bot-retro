@@ -1,7 +1,7 @@
+pub mod desk;
 pub mod window;
 
-use crate::neck::Neck;
-use crate::state::{Mood, Phase, View};
+use crate::state::{Mood, Phase, Rest, View};
 use ab_glyph::{Font, FontRef, PxScale, ScaleFont, point};
 use anyhow::Result;
 use std::f32::consts::PI;
@@ -11,7 +11,6 @@ use tiny_skia::{
 };
 
 pub const SCREEN: (f32, f32) = (720.0, 720.0);
-pub const DESK: (f32, f32) = (760.0, 860.0);
 
 type Rgb = [u8; 3];
 const LEADING: f32 = 1.16;
@@ -22,9 +21,6 @@ const GREY: Rgb = [120, 122, 128];
 const SOFT: Rgb = [215, 213, 207];
 const RED: Rgb = [230, 70, 60];
 const GREEN: Rgb = [90, 200, 130];
-const SHELL: Rgb = [52, 53, 57];
-const SHELL_DARK: Rgb = [34, 35, 38];
-const WALL: Rgb = [208, 207, 203];
 const EDGE: f32 = 44.0;
 const ACROSS: f32 = SCREEN.0 - 2.0 * EDGE;
 
@@ -216,8 +212,8 @@ fn words(text: &str, color: Rgb) -> impl Iterator<Item = Word> {
     text.split_whitespace().map(move |word| (word.to_owned(), color))
 }
 
-#[derive(Default)]
 pub struct Face {
+    accent: Rgb,
     next_blink: f32,
     blink_from: f32,
     gaze: (f32, f32),
@@ -230,7 +226,17 @@ struct Look {
     mood: Mood,
 }
 
+impl Default for Face {
+    fn default() -> Self {
+        Self::new(CORAL)
+    }
+}
+
 impl Face {
+    pub fn new(accent: Rgb) -> Self {
+        Self { accent, next_blink: 0.0, blink_from: 0.0, gaze: (0.0, 0.0) }
+    }
+
     fn blink(&mut self, now: f32) -> f32 {
         if now > self.next_blink {
             self.blink_from = now;
@@ -253,6 +259,9 @@ impl Face {
 
     pub fn draw(&mut self, canvas: &mut Canvas, view: &View, now: f32) {
         canvas.clear(BLACK);
+        if view.rest != Rest::Awake {
+            return asleep(canvas, view);
+        }
         self.look_around(view.phase, now);
         let small = Look { x: 580.0, y: 500.0, scale: 0.42, mood: view.mood };
         if let Some(photo) = &view.photo {
@@ -261,7 +270,7 @@ impl Face {
             canvas.image(photo, 360.0 - width / 2.0, 214.0 - height / 2.0, fit, fit);
             self.eyes(canvas, view, now, &small);
         } else if let Some((title, text)) = &view.card {
-            let message: Vec<Word> = words(title, CORAL).chain(words(text, WHITE)).collect();
+            let message: Vec<Word> = words(title, self.accent).chain(words(text, WHITE)).collect();
             canvas.message(
                 &message,
                 &Area { x: EDGE, y: 36.0, width: ACROSS, height: 480.0 },
@@ -273,7 +282,7 @@ impl Face {
             let y = if view.caption.is_empty() { 300.0 } else { 235.0 };
             self.eyes(canvas, view, now, &Look { x: 360.0, y, scale: 1.4, mood: view.mood });
         }
-        status(canvas, view);
+        status(canvas, view, self.accent);
     }
 
     fn eyes(&mut self, canvas: &mut Canvas, view: &View, now: f32, look: &Look) {
@@ -306,7 +315,7 @@ impl Face {
             return;
         }
         let (x, y) = (left + width / 2.0 + (self.gaze.0 - side * 8.0) * scale, top + open / 2.0 + self.gaze.1 * scale);
-        let (radius, color) = if look.mood == Mood::Love { (30.0, CORAL) } else { (24.0, BLACK) };
+        let (radius, color) = if look.mood == Mood::Love { (30.0, self.accent) } else { (24.0, BLACK) };
         canvas.circle(x, y, radius * scale, color, None);
         canvas.circle(x + 8.0 * scale, y - 9.0 * scale, 7.0 * scale, WHITE, None);
         if look.mood == Mood::Offended {
@@ -314,6 +323,17 @@ impl Face {
             let top = top - 4.0 * scale;
             canvas.polygon(&[(outer, top), (inner, top), (inner, top + 58.0 * scale)], BLACK);
         }
+    }
+}
+
+fn asleep(canvas: &mut Canvas, view: &View) {
+    for side in [-1.0, 1.0] {
+        canvas.rounded(360.0 + side * 123.0 - 90.0, 330.0, 180.0, 12.0, 6.0, GREY);
+    }
+    let width = canvas.text_width(&view.clock, 84.0);
+    canvas.text(&view.clock, 360.0 - width / 2.0, 470.0, 84.0, GREY);
+    if view.muted {
+        canvas.text("Microphone off", EDGE, 650.0, 30.0, RED);
     }
 }
 
@@ -341,13 +361,14 @@ fn mouth(canvas: &mut Canvas, view: &View, look: &Look) {
     }
 }
 
-fn status(canvas: &mut Canvas, view: &View) {
+fn status(canvas: &mut Canvas, view: &View, accent: Rgb) {
     let caption: Vec<Word> = words(&view.caption, SOFT).collect();
     let across = if view.photo.is_some() { 400.0 } else { ACROSS };
     canvas.message(&caption, &Area { x: EDGE, y: 478.0, width: across, height: 158.0 }, &[42.0, 36.0, 30.0, 26.0]);
+    let hello = format!("Say \"Hey {}\"", view.wake.as_deref().unwrap_or_default());
     let (label, color) = match view.phase {
         _ if view.muted => ("Microphone off", RED),
-        Phase::Idle => ("Press to talk", GREY),
+        Phase::Idle => (view.wake.as_ref().map_or("Press to talk", |_| hello.as_str()), GREY),
         Phase::Listening => ("Listening", GREEN),
         Phase::Thinking => ("Thinking", GREY),
         Phase::Looking => ("Camera on", RED),
@@ -365,49 +386,10 @@ fn status(canvas: &mut Canvas, view: &View) {
         canvas.circle(after, 668.0, 9.0, RED, None);
         canvas.text("Camera on", after + 22.0, 650.0, 30.0, RED);
     } else if view.card.is_none() {
-        let right = SCREEN.0 - EDGE - canvas.text_width(&view.staff, 26.0);
-        canvas.text(&view.staff, right, 653.0, 26.0, CORAL);
+        let (corner, color) = if view.staff.is_empty() { (&view.clock, GREY) } else { (&view.staff, accent) };
+        let right = SCREEN.0 - EDGE - canvas.text_width(corner, 26.0);
+        canvas.text(corner, right, 653.0, 26.0, color);
     }
-}
-
-fn base(desk: &mut Canvas, color: Rgb) {
-    let mut shape = PathBuilder::new();
-    shape.move_to(150.0, 790.0);
-    shape.cubic_to(162.0, 690.0, 186.0, 575.0, 252.0, 565.0);
-    shape.line_to(508.0, 565.0);
-    shape.cubic_to(574.0, 575.0, 598.0, 690.0, 610.0, 790.0);
-    shape.close();
-    desk.draw(shape, color, None);
-}
-
-pub fn draw_desk(desk: &mut Canvas, face: &Canvas, neck: &Neck) {
-    desk.clear(WALL);
-    for x in [180.0, 286.0, 434.0, 540.0] {
-        desk.rounded(x, 806.0, 40.0, 14.0, 3.0, BLACK);
-    }
-    desk.rounded(162.0, 786.0, 436.0, 24.0, 8.0, SHELL_DARK);
-    base(desk, SHELL);
-    desk.rounded(148.0, 784.0, 464.0, 9.0, 4.0, WHITE);
-    desk.circle(380.0, 690.0, 29.0, SHELL_DARK, None);
-    desk.circle(380.0, 690.0, 17.0, CORAL, None);
-    desk.rounded(356.0, 440.0, 48.0, 128.0, 0.0, BLACK);
-    let (pan, tilt) = neck.at();
-    let narrow = pan.to_radians().cos();
-    let (x, top) = (380.0 + pan * 0.25, 58.0 - tilt * 2.0);
-    let ears = 199.0 * narrow;
-    for side in [-1.0, 1.0] {
-        let hidden = side * pan.to_radians().sin() * 20.0;
-        desk.rounded(x + side * ears - 26.0 + hidden, top + 190.0, 52.0, 138.0, 16.0, SHELL_DARK);
-    }
-    desk.rounded(x - 180.0 * narrow, top, 360.0 * narrow, 456.0, 96.0, WHITE);
-    desk.rounded(x - 173.0 * narrow, top + 7.0, 346.0 * narrow, 442.0, 90.0, SHELL);
-    let eye = x + pan * 0.3;
-    desk.circle(eye, top + 72.0, 39.0, WHITE, None);
-    desk.circle(eye, top + 72.0, 33.0, SHELL_DARK, None);
-    desk.circle(eye, top + 72.0, 20.0, BLACK, None);
-    desk.rounded(x - 141.0 * narrow, top + 128.0, 282.0 * narrow, 282.0, 12.0, BLACK);
-    let fit = 266.0 / face.map.width() as f32;
-    desk.image(&face.map, x - 133.0 * narrow, top + 136.0, fit * narrow, fit);
 }
 
 #[cfg(test)]
@@ -425,6 +407,17 @@ mod tests {
             assert!(name == "neutral" || !faces.contains(&pixels), "{name} looks like another mood");
             faces.push(pixels);
         }
+    }
+
+    #[test]
+    fn a_character_has_its_own_color() {
+        let view = View { staff: "Inbox is working".into(), ..View::default() };
+        let drawn = |color: Rgb| {
+            let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
+            Face::new(color).draw(&mut canvas, &view, 1.0);
+            canvas.pixels().filter(|pixel| pixel.to_be_bytes()[1..] == color).count()
+        };
+        assert!(drawn([95, 168, 211]) > 50 && drawn(CORAL) > 50);
     }
 
     #[test]
@@ -450,6 +443,18 @@ mod tests {
             assert!(reds(View { phase, watching: true, staff: "x".repeat(300), ..View::default() }) > 200);
             assert_eq!(reds(View { phase, ..View::default() }), 0);
         }
+    }
+
+    #[test]
+    fn asleep_he_shows_only_the_time_and_a_muted_microphone() {
+        let drawn = |muted: bool| {
+            let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
+            let view = View { rest: Rest::Asked, clock: "22:41".into(), muted, ..View::default() };
+            Face::default().draw(&mut canvas, &view, 1.0);
+            let pixels: Vec<u32> = canvas.pixels().collect();
+            (pixels.contains(&0x00f0_ece2), pixels.contains(&0x0078_7a80), pixels.contains(&0x00e6_463c))
+        };
+        assert_eq!((drawn(false), drawn(true)), ((false, true, false), (false, true, true)));
     }
 
     #[test]

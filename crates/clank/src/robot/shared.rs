@@ -1,0 +1,148 @@
+use crate::audio::sound::Meter;
+use crate::bots::{Bots, Job, Status};
+use crate::lock;
+use crate::state::{Phase, Rest, View};
+use anyhow::Result;
+use jiff::ZonedDateTime;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex};
+
+pub enum Event {
+    Talk,
+    Called,
+    Ring(String),
+    Rival(&'static str),
+    Card { title: String, text: String, aloud: bool },
+    Quit,
+}
+
+impl From<&'static str> for Event {
+    fn from(rival: &'static str) -> Self {
+        Self::Rival(rival)
+    }
+}
+
+pub struct Shared {
+    pub bots: Arc<Bots>,
+    pub meter: Arc<Meter>,
+    events: Sender<Event>,
+    pub(super) view: Mutex<View>,
+    pub(super) stop: AtomicBool,
+    leaving: AtomicBool,
+    pub(super) person: Mutex<Option<(f32, f32)>>,
+}
+
+pub(super) fn title(name: &str) -> String {
+    let mut letters = name.chars();
+    letters.next().map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
+}
+
+fn short(text: &str, most: usize) -> String {
+    text.chars().take(most).collect()
+}
+
+impl Shared {
+    pub fn new(bots: Arc<Bots>, events: Sender<Event>) -> Self {
+        Self {
+            bots,
+            meter: Arc::default(),
+            events,
+            view: Mutex::default(),
+            stop: AtomicBool::new(false),
+            leaving: AtomicBool::new(false),
+            person: Mutex::default(),
+        }
+    }
+
+    pub fn change(&self, change: impl FnOnce(&mut View)) {
+        change(&mut lock(&self.view));
+    }
+
+    pub fn view(&self) -> View {
+        let mut view = lock(&self.view).clone();
+        view.loudness = self.meter.get();
+        view.clock = ZonedDateTime::now().strftime("%H:%M").to_string();
+        let staff = self.bots.open_jobs();
+        view.staff = match &view.line {
+            Some(bot) if staff.is_empty() => format!("You're talking to {}", title(bot)),
+            _ => staff.iter().map(staff_line).collect::<Vec<_>>().join(", "),
+        };
+        view
+    }
+
+    pub fn person(&self) -> Option<(f32, f32)> {
+        lock(&self.person).take()
+    }
+
+    pub fn clear(&self) {
+        self.change(|view| (view.card, view.photo, view.caption) = (None, None, String::new()));
+    }
+
+    pub fn touch(&self) {
+        let covered = {
+            let view = lock(&self.view);
+            view.phase == Phase::Idle && view.rest == Rest::Awake && (view.card.is_some() || view.photo.is_some())
+        };
+        if covered { self.clear() } else { self.press_talk() }
+    }
+
+    pub fn press_talk(&self) {
+        let (phase, muted) = {
+            let view = lock(&self.view);
+            (view.phase, view.muted)
+        };
+        match phase {
+            Phase::Speaking | Phase::Listening => self.stop.store(true, Ordering::Relaxed),
+            Phase::Idle if !muted => self.tell(Event::Talk),
+            _ => {}
+        }
+    }
+
+    pub fn toggle_mute(&self) {
+        let mut view = lock(&self.view);
+        view.muted = !view.muted;
+        if view.muted && view.phase == Phase::Listening {
+            self.stop.store(true, Ordering::Relaxed);
+        }
+    }
+
+    pub fn quit(&self) {
+        self.leaving.store(true, Ordering::Relaxed);
+        self.stop.store(true, Ordering::Relaxed);
+        self.tell(Event::Quit);
+    }
+
+    pub(super) fn leaving(&self) -> bool {
+        self.leaving.load(Ordering::Relaxed)
+    }
+
+    pub(super) fn tell(&self, event: Event) {
+        if self.events.send(event).is_err() {
+            eprintln!("Clank has stopped listening to events.");
+        }
+    }
+
+    pub fn card(&self, title: &str, text: &str, aloud: bool) {
+        self.tell(Event::Card { title: short(title, 60), text: short(text, 600), aloud });
+    }
+
+    pub fn job_changed(&self, id: &str, status: Status) -> Result<bool> {
+        let Some(job) = self.bots.set(id, status)? else { return Ok(false) };
+        match &job.status {
+            Status::Working(_) => {}
+            Status::Asking(question) => self.card(&format!("{} asks", title(&job.bot)), question, true),
+            Status::Done(answer) => self.card(&title(&job.bot), answer, true),
+        }
+        Ok(true)
+    }
+}
+
+fn staff_line(job: &Job) -> String {
+    let name = title(&job.bot);
+    match &job.status {
+        Status::Asking(_) => format!("{name} needs you"),
+        Status::Working(note) if !note.is_empty() => format!("{name}: {}", short(note, 24)),
+        _ => format!("{name} is working"),
+    }
+}

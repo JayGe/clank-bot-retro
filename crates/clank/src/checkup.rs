@@ -1,9 +1,11 @@
 use crate::Plain;
 use crate::audio::ears::{Ears, Whisper};
+use crate::audio::name::Spotter;
 use crate::audio::sound::{Microphone, chime, loudness};
 use crate::audio::voice::{Speaker, Voice};
 use crate::brain;
 use crate::brain::memory::{Role, Turn};
+use crate::character::Character;
 use crate::config::{Config, Provider};
 use crate::sight::camera::{Camera, Lens};
 use anyhow::Result;
@@ -24,14 +26,21 @@ fn microphone() -> Result<String> {
 }
 
 fn talking(config: &Config) -> Result<String> {
-    chime(true)?;
-    Speaker::new(config).say("This is my voice.", &AtomicBool::new(false), &Arc::default())?;
+    chime(true, 1.0)?;
+    Speaker::new(config, &Character::load(config)?.voice).say(
+        "This is my voice.",
+        1.0,
+        &AtomicBool::new(false),
+        &Arc::default(),
+    )?;
     Ok("played a chime and one sentence; did you hear both?".into())
 }
 
 fn hearing(config: &Config) -> Result<String> {
-    Whisper::new(config).load()?;
-    Ok("speech model ready".into())
+    let name = Character::load(config)?.name;
+    Whisper::new(config, &name).load()?;
+    Spotter::new(&name)?;
+    Ok(format!("speech model ready, and he knows the sound of \"Hey {name}\""))
 }
 
 fn camera(config: &Config) -> Result<String> {
@@ -39,9 +48,30 @@ fn camera(config: &Config) -> Result<String> {
     Ok(format!("took a {} by {} photo and threw it away", photo.width(), photo.height()))
 }
 
-fn motors() -> Result<String> {
-    let found = crate::neck::motors::find().map(|_| "board found; run clank motors try to move the head".into());
+fn motors(config: &Config) -> Result<String> {
+    let found = crate::neck::motors::find(config.motors_port.as_deref())
+        .map(|_| "board found; run clank motors try to move the head".into());
     found.ok_or_else(|| Plain::error("No motor board. Check its USB cable, and that Clank's program is on it."))
+}
+
+fn healthy(celsius: f32, flags: u32) -> Result<String> {
+    let trouble = [
+        (0x1, "The power is too weak right now. Use the 27 W power supply."),
+        (0x1_0000, "The power was too weak at some point since the start. Use the 27 W power supply."),
+        (0xE, "The Pi is too hot and slowing down. Check its fan."),
+    ];
+    if let Some((_, words)) = trouble.iter().find(|(bits, _)| flags & bits != 0) {
+        return Err(Plain::error(*words));
+    }
+    Ok(format!("{celsius:.0} degrees Celsius, power is steady"))
+}
+
+fn computer() -> Result<String> {
+    let heat = std::fs::read_to_string("/sys/class/thermal/thermal_zone0/temp")?;
+    let asked = std::process::Command::new("vcgencmd").arg("get_throttled").output()?;
+    let answer = String::from_utf8(asked.stdout)?;
+    let flags = answer.trim().strip_prefix("throttled=0x").unwrap_or_default();
+    healthy(heat.trim().parse::<f32>()? / 1000.0, u32::from_str_radix(flags, 16)?)
 }
 
 fn thinking(config: &Config) -> Result<String> {
@@ -69,11 +99,14 @@ fn line(name: &str, result: Result<String>) -> String {
 }
 
 pub fn run(config: &Config) {
+    if cfg!(target_os = "linux") {
+        println!("{}", line("Raspberry Pi", computer()));
+    }
     println!("{}", line("Microphone", microphone()));
     println!("{}", line("Speaker", talking(config)));
     println!("{}", line("Hearing", hearing(config)));
     println!("{}", line("Camera", camera(config)));
-    println!("{}", line("Motors", motors()));
+    println!("{}", line("Motors", motors(config)));
     println!("{}", line("AI", thinking(config)));
     println!("{}", line("Grok Bots", bots(config)));
 }
@@ -81,6 +114,14 @@ pub fn run(config: &Config) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn weak_power_and_heat_are_problems() {
+        assert!(healthy(48.2, 0).unwrap().starts_with("48 degrees"));
+        for (flags, word) in [(0x1, "right now"), (0x5_0005, "right now"), (0x1_0000, "at some point"), (0x4, "fan")] {
+            assert!(healthy(60.0, flags).unwrap_err().to_string().contains(word), "{flags:x}");
+        }
+    }
 
     #[test]
     fn a_missing_part_reads_as_a_problem() {

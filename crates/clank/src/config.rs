@@ -1,4 +1,5 @@
 use clank_motion::Fit;
+use jiff::civil::Time;
 use std::path::{Path, PathBuf};
 
 pub const HOME: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
@@ -83,15 +84,25 @@ pub struct Config {
     pub openai_key: Option<Key>,
     pub claude_key: Option<Key>,
     pub bots: Vec<BotLink>,
-    pub voice: String,
+    pub character: String,
+    pub voice: Option<String>,
     pub whisper: String,
     pub port: u16,
     pub link_port: u16,
     pub rivals: bool,
+    pub wake: bool,
+    pub chat: bool,
     pub follow: bool,
+    pub quiet: Option<(Time, Time)>,
     pub screen_flipped: bool,
     pub camera_flipped: bool,
+    pub motors_port: Option<String>,
     pub neck: Fit,
+}
+
+fn hours(words: &str) -> Option<(Time, Time)> {
+    let (from, to) = words.split_once('-')?;
+    Some((from.trim().parse().ok()?, to.trim().parse().ok()?))
 }
 
 impl Config {
@@ -124,14 +135,19 @@ impl Config {
             openai_key,
             claude_key,
             bots: settings.bots(),
-            voice: owned("CLANK_VOICE").unwrap_or_else(|| "cosmo".into()),
+            character: owned("CLANK_CHARACTER").unwrap_or_else(|| "clank".into()),
+            voice: owned("CLANK_VOICE"),
             whisper: owned("CLANK_WHISPER").unwrap_or_else(|| "base.en".into()),
             port: port("CLANK_PORT", 8765),
             link_port: port("CLANK_LINK_PORT", 8766),
             rivals: on("CLANK_RIVALS", true),
+            wake: on("CLANK_WAKE", true),
+            chat: on("CLANK_CHAT", true),
             follow: on("CLANK_FOLLOW", on_the_robot),
+            quiet: settings.get("CLANK_QUIET").and_then(hours),
             screen_flipped: on("CLANK_SCREEN_FLIPPED", on_the_robot),
             camera_flipped: on("CLANK_CAMERA_FLIPPED", false),
+            motors_port: owned("CLANK_MOTORS_PORT"),
             neck: Fit {
                 pan_zero: degrees("CLANK_PAN_ZERO"),
                 tilt_zero: degrees("CLANK_TILT_ZERO"),

@@ -6,10 +6,11 @@ use clank::audio::sound::Meter;
 use clank::audio::voice::Voice;
 use clank::bots::link;
 use clank::bots::{Bots, NewLink, Web};
-use clank::brain::memory::{Memory, Turn};
+use clank::brain::memory::Turn;
 use clank::brain::{Ai, Brain};
+use clank::character::Character;
 use clank::config::{Config, Settings};
-use clank::robot::{Event, Robot, Shared};
+use clank::robot::{Event, Mind, Robot, Shared};
 use clank::sight::camera::{Camera, Frames};
 use pretend::PretendBot;
 use std::sync::atomic::AtomicBool;
@@ -27,7 +28,11 @@ impl Ears for Script {
     fn load(&mut self) -> Result<()> {
         Ok(())
     }
-    fn record(&mut self, _: &AtomicBool, _: &Meter) -> Result<Vec<f32>> {
+    fn hears_name(&mut self) -> Result<bool> {
+        Ok(false)
+    }
+    fn rest(&mut self) {}
+    fn record(&mut self, _: f32, _: &AtomicBool, _: &Meter) -> Result<Vec<f32>> {
         Ok(Vec::new())
     }
     fn transcribe(&mut self, _: &[f32]) -> Result<String> {
@@ -38,7 +43,7 @@ impl Ears for Script {
 struct Loud(Sender<String>);
 
 impl Voice for Loud {
-    fn say(&mut self, spoken: &str, _: &AtomicBool, _: &Arc<Meter>) -> Result<()> {
+    fn say(&mut self, spoken: &str, _: f32, _: &AtomicBool, _: &Arc<Meter>) -> Result<()> {
         Ok(self.0.send(spoken.into())?)
     }
 }
@@ -95,7 +100,6 @@ fn a_spoken_job_reaches_a_bot_and_its_question_and_answer_are_spoken_back() {
     };
     let doors = vec![(port, link::for_bots(shared.clone(), "clank-key")), (bot_port, bot.routes())];
     let _server = link::serve(doors).unwrap();
-    let memory = Memory::open(folder.path().join("memory.json")).unwrap();
     let script = Arc::new(Mutex::new(vec![
         "Book lunch.",
         "Book lunch.",
@@ -107,14 +111,20 @@ fn a_spoken_job_reaches_a_bot_and_its_question_and_answer_are_spoken_back() {
         "Goodbye.",
         "Book lunch.",
     ]));
+    let character = Character::read("name: Clank\nvoice: x\ncolor: #000000\n\nx").unwrap();
     let mut clank = Robot {
-        brain: Brain { ai: Box::new(Obedient), memory, bots: bots.clone(), character: String::new() },
+        brain: Brain::new(Box::new(Obedient), bots.clone(), character, folder.path()).unwrap(),
         ears: Box::new(Script(script)),
         voice: Box::new(Loud(said)),
         camera: Box::new(Blind),
         shared: shared.clone(),
         chimes: false,
         follow: false,
+        wake: false,
+        chat: false,
+        quiet: None,
+        power_off: Box::new(|| Ok(())),
+        mind: Mind::default(),
     };
     let spoken = || heard.recv_timeout(SOON).unwrap();
     let mut next = |event: Option<Event>, waiting: &Receiver<Event>| {

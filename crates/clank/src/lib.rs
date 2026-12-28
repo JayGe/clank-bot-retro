@@ -1,8 +1,10 @@
 pub mod audio;
 pub mod bots;
 pub mod brain;
+pub mod character;
 pub mod checkup;
 pub mod config;
+pub mod dials;
 pub mod face;
 pub mod neck;
 pub mod rivals;
@@ -11,6 +13,7 @@ pub mod sight;
 pub mod speech;
 pub mod state;
 pub mod store;
+pub mod timers;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 

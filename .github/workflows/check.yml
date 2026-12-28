@@ -25,3 +25,10 @@ jobs:
           key: check-${{ hashFiles('Cargo.lock', 'firmware/Cargo.lock', 'rust-toolchain.toml') }}
       - run: scripts/check.sh
       - run: scripts/firmware-try.sh
+      - run: scripts/firmware-build.sh "$RUNNER_TEMP/fresh.uf2" && scripts/firmware-try.sh "$RUNNER_TEMP/fresh.uf2"
+  pretend-pi:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/rehearse.sh

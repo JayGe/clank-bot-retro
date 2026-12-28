@@ -1,0 +1,23 @@
+name: I'm building one
+description: Something doesn't fit, turn, light up or make sense
+body:
+  - type: dropdown
+    attributes:
+      label: Where are you?
+      options: [Software on a computer, Buying parts, Printing, Wiring, Putting it together, Software on the robot]
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What does "clank check" say?
+      description: Never paste your .env file or a key.
+      render: text
+  - type: textarea
+    attributes:
+      label: A picture
+      description: Drag it in here. For wiring, please unplug the power first.

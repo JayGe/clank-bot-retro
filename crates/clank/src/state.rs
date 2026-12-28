@@ -59,6 +59,14 @@ impl Mood {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Rest {
+    #[default]
+    Awake,
+    Asked,
+    Night,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct View {
     pub phase: Phase,
@@ -71,4 +79,7 @@ pub struct View {
     pub watching: bool,
     pub staff: String,
     pub line: Option<String>,
+    pub wake: Option<String>,
+    pub rest: Rest,
+    pub clock: String,
 }

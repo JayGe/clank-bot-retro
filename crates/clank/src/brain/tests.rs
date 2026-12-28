@@ -20,10 +20,10 @@ impl Ai for Scripted {
 
 fn brain(folder: &tempfile::TempDir, answers: &[&'static str]) -> (Brain, Calls) {
     let calls = Calls::default();
-    let memory = Memory::open(folder.path().join("memory.json")).unwrap();
     let ai = Box::new(Scripted(Mutex::new(answers.to_vec()), calls.clone()));
     let bots = Arc::new(Bots::open(Box::new(Vec::new), Box::new(Web), folder.path().join("none.json")).unwrap());
-    (Brain { ai, memory, bots, character: "I am Clank.".into() }, calls)
+    let character = Character::read("name: Clank\nvoice: x\ncolor: #000000\n\nI am Clank.").unwrap();
+    (Brain::new(ai, bots, character, folder.path()).unwrap(), calls)
 }
 
 fn no_photo() -> Result<Vec<u8>> {
@@ -68,7 +68,21 @@ fn switching_ai_keeps_the_conversation_and_character() {
     let (system, turns, _) = &lock(&calls)[0];
     assert!(["I am Clank.", "is called Jo", "test-model"].iter().all(|words| system.contains(words)));
     let said: Vec<_> = turns.iter().map(|turn| turn.content.as_str()).collect();
-    assert_eq!(said, ["I'm Jo", "[smug] Greetings, Jo.", "who am I?"]);
+    assert_eq!(said, ["I'm Jo", "[smug] Greetings, Jo. [remember: is called Jo]", "who am I?"]);
+}
+
+#[test]
+fn he_remembers_what_he_did_and_not_only_what_he_said() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, calls) =
+        brain(&folder, &["[smug] [set: humor | 60] [timer: 10m | tea]", "[sleepy] Night. [sleep]"]);
+    assert_eq!(clank.answer("humor 60, tea in ten", no_photo).unwrap().text, "Done.");
+    clank.answer("good night", no_photo).unwrap();
+    let past = &lock(&calls)[1].1[1].content;
+    assert_eq!(past, "[smug] Done. [set: humor | 60] [timer: 10m | tea]");
+    assert_eq!(clank.memory.turns()[3].content, "[sleepy] Night. [sleep]");
+    let system = clank.system(&ZonedDateTime::now());
+    assert!(system.contains("humor 60") && system.contains("\"tea\" at "));
 }
 
 #[test]
