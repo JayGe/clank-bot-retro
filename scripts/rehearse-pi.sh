@@ -11,7 +11,7 @@ if [ "$(id -u)" = 0 ]; then
   apt-get update -qq
   apt-get install -y -qq --no-install-recommends ca-certificates curl sudo git grim nodejs procps socat >/dev/null
   pool=https://archive.raspberrypi.com/debian
-  curl -fsSLo /tmp/keyring.deb "$pool/pool/main/r/raspberrypi-archive-keyring/raspberrypi-archive-keyring_2025.1+rpt1_all.deb"
+  curl --retry 5 --retry-delay 5 -fsSLo /tmp/keyring.deb "$pool/pool/main/r/raspberrypi-archive-keyring/raspberrypi-archive-keyring_2025.1+rpt1_all.deb"
   apt-get install -y -qq /tmp/keyring.deb >/dev/null
   key="$(dpkg -L raspberrypi-archive-keyring | grep -E '\.(gpg|pgp)$' | head -n 1)"
   echo "deb [signed-by=$key] $pool trixie main" >/etc/apt/sources.list.d/raspi.list
