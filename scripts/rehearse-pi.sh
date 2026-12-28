@@ -41,6 +41,7 @@ deploy/setup.sh >/tmp/again.log 2>&1 || fail "a second setup stopped"
 [ "$(grep -c hyperpixel4sq /boot/firmware/config.txt)" = 1 ] || fail "the screen must be set exactly once"
 grep -q 'dtparam=audio=on' /boot/firmware/config.txt.before-clank || fail "the old settings were not kept"
 [ "$(stat -c %a .env)" = 600 ] || fail "others can read .env"
+sudo -n -l | grep -q "systemctl poweroff" || fail "he could not turn himself off"
 service=/etc/systemd/system/clank.service
 ! grep -q 'CLANK_' "$service" || fail "the service still has blanks in it"
 grep -q 'systemctl enable clank.service' /tmp/asked.txt || fail "Clank would not start with the Pi"
@@ -58,7 +59,7 @@ sleep 2
 picture /tmp/card.png || fail "there is no picture"
 [ "$(stat -c %s /tmp/card.png)" -gt 8000 ] || fail "the screen is empty"
 step "Send a job to a pretend Bot and get its answer back"
-cargo build --release --example pretend_bot >/tmp/build.log 2>&1 || fail "the pretend Bot did not build"
+"$HOME/.cargo/bin/cargo" build --release --example pretend_bot >/tmp/build.log 2>&1 || fail "the pretend Bot did not build"
 printf 'GROK_BOT_STAFF_URL=http://127.0.0.1:9767/routine\nGROK_BOT_STAFF_KEY=pretend\n' >>.env
 sleep infinity | target/release/examples/pretend_bot 9767 http://127.0.0.1:8766 data/link-key.txt >/tmp/bot.log 2>&1 &
 sleep 1

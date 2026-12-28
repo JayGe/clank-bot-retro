@@ -32,7 +32,7 @@ sudo usermod -aG audio,video,render,input,dialout "$USER"
 may_turn_off="$(mktemp)"
 printf '%s ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff\n' "$USER" >"$may_turn_off"
 sudo visudo -cqf "$may_turn_off"
-sudo install -m 0440 "$may_turn_off" /etc/sudoers.d/clank
+sudo install -m 0440 "$may_turn_off" /etc/sudoers.d/clank-power-off
 rm -f "$may_turn_off"
 
 command -v cargo >/dev/null || [ -x "$HOME/.cargo/bin/cargo" ] ||
