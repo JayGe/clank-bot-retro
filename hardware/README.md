@@ -34,6 +34,24 @@ About 124 mm wide and 185 mm tall. Black, with thin white trim.
 
 A USB microphone and any speaker are enough to talk to Clank until the reSpeaker arrives.
 
+### What it costs
+
+**About $231 plus £55 for the parts below**, before shipping and tax. Prices from the shops on 28 December 2026.
+
+| Part | Price |
+|---|---|
+| Raspberry Pi 5, 4 GB | [$130.00](https://www.adafruit.com/product/5812) |
+| Power supply | [$14.04](https://www.adafruit.com/product/5814) |
+| Active Cooler | [$13.50](https://www.adafruit.com/product/5815) |
+| Camera Module 3 Wide | [$38.50](https://www.adafruit.com/product/5658) |
+| Camera cable, 300 mm | [$3.16](https://www.adafruit.com/product/5819) |
+| ItsyBitsy RP2040 | [$9.95](https://www.adafruit.com/product/4888) |
+| Two LFD-01M servos | [$13.98](https://www.hiwonder.com/products/lfd-01m) |
+| 6 V adapter | [$7.99](https://www.hiwonder.com/products/power-adapter-6v-5a) |
+| HyperPixel 4.0 Square Touch | [£55.00](https://shop.pimoroni.com/products/hyperpixel-4-square), **sold out that day**. Other shops carry it too |
+
+Not counted: the reSpeaker, memory card, speaker, power socket, fuse holder, button, USB cables, small parts and filament.
+
 ## Small parts
 
 Screw lengths come from the computer model. Buy a small assortment, because the real parts may need another length.

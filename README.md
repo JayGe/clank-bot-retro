@@ -170,8 +170,21 @@ Clank starts by himself. To test every part, stop him first with `sudo systemctl
 **Turn him off** by saying "turn yourself off", then "yes". Unplug him when the screen is dark: cutting the power while he
 runs can damage the memory card.
 
-**The screen stays black?** Its maker says it is [not fully compatible with recent Raspberry Pi OS versions](https://shop.pimoroni.com/products/hyperpixel-4-square)
-yet. The setup saves your old settings in `/boot/firmware/config.txt.before-clank`.
+## If something is wrong
+
+Run `target/release/clank check` first. It tests every part and says what to do.
+
+| What you see | Try this |
+|---|---|
+| "Hey Clank" does nothing | Is the microphone off? Press **M**, or hold the button. On a Mac, allow the microphone for your terminal |
+| He hears the wrong words | Come closer, or turn down the music. Press to talk instead of calling him |
+| He talks with a computer voice | He can't reach the online voice. Check your key, its credit and the internet |
+| He uses another AI than you chose | Yours gave an error, so he took the next one. The window or `journalctl` says why |
+| A Bot never answers | Run `clank link`. Without Tailscale the address changes at each start, so give the Bot the new one |
+| The head doesn't move | Check the 6 V adapter, the fuse and the motor board's USB cable |
+| The head moves the wrong way | Set `CLANK_PAN_BACKWARDS=on` or `CLANK_TILT_BACKWARDS=on` in `.env` |
+| He restarts, or the Pi reports low power | Use the 27 W power supply. The motors need their own 6 V adapter |
+| The screen stays black | Its maker says it is [not fully compatible with recent Raspberry Pi OS versions](https://shop.pimoroni.com/products/hyperpixel-4-square) yet. Your old settings are in `/boot/firmware/config.txt.before-clank` |
 
 ## Privacy
 
@@ -217,4 +230,4 @@ Built one, or stuck? [Open an issue](https://github.com/jon-lange/clank-bot/issu
 ## License
 
 [Apache 2.0](LICENSE). The name listener is from k2-fsa, the face finder is SeetaFace and the font is Bricolage Grotesque; their licenses are beside them
-in `crates/clank/assets`.
+in `crates/clank/assets`. Emoji come from Noto Emoji.
