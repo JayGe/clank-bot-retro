@@ -3,8 +3,9 @@
 Everything needed to build one Clank. Links are examples found on 27 December 2026. Prices and stock were not
 checked, and nobody has built a Clank with these exact parts yet. Check the **bold** detail on the page before you buy.
 
-**On hold, 27 December 2026:** Clank came out too big, so his size may change. Do not buy the screen or print the
-arms, pods, body or head until that is settled. The fit test is still fine to print.
+**Being redesigned, 27 December 2026:** Clank keeps the 4 inch screen but gets a much smaller body, about 125 x 105 x
+158 mm. Do not print the arms, pods, body or head from `print/` until the new files replace them. Wait with the wheel
+weights, the short USB cable and the servo extension too. The fit test is still fine to print.
 
 ## Order first
 
