@@ -16,6 +16,7 @@ pub enum Event {
     Talk,
     Rival(&'static str),
     Card { title: String, text: String, aloud: bool },
+    Quit,
 }
 
 impl From<&'static str> for Event {
@@ -30,6 +31,7 @@ pub struct Shared {
     events: Sender<Event>,
     view: Mutex<View>,
     stop: AtomicBool,
+    leaving: AtomicBool,
 }
 
 fn title(name: &str) -> String {
@@ -43,7 +45,14 @@ fn short(text: &str, most: usize) -> String {
 
 impl Shared {
     pub fn new(bots: Arc<Bots>, events: Sender<Event>) -> Self {
-        Self { bots, meter: Arc::default(), events, view: Mutex::default(), stop: AtomicBool::new(false) }
+        Self {
+            bots,
+            meter: Arc::default(),
+            events,
+            view: Mutex::default(),
+            stop: AtomicBool::new(false),
+            leaving: AtomicBool::new(false),
+        }
     }
 
     pub fn change(&self, change: impl FnOnce(&mut View)) {
@@ -78,8 +87,14 @@ impl Shared {
         }
     }
 
-    pub fn quiet(&self) {
+    pub fn quit(&self) {
+        self.leaving.store(true, Ordering::Relaxed);
         self.stop.store(true, Ordering::Relaxed);
+        self.tell(Event::Quit);
+    }
+
+    fn leaving(&self) -> bool {
+        self.leaving.load(Ordering::Relaxed)
     }
 
     fn tell(&self, event: Event) {
@@ -135,14 +150,17 @@ impl Robot {
         let awake = self.ears.load();
         self.shared.change(|view| (view.caption.clear(), view.mood = Mood::Happy).1);
         self.excuse(awake);
-        for event in events {
+        while let Ok(event) = events.recv()
+            && !self.shared.leaving()
+        {
             self.handle(event);
         }
     }
 
     pub fn handle(&mut self, event: Event) {
-        self.shared.stop.store(false, Ordering::Relaxed);
+        self.shared.stop.store(self.shared.leaving(), Ordering::Relaxed);
         let done = match event {
+            Event::Quit => Ok(()),
             Event::Talk => self.converse(),
             Event::Rival(rival) => self.resent(rival),
             Event::Card { title, text, aloud } => self.show_card(title, text, aloud),
@@ -215,6 +233,9 @@ impl Robot {
     }
 
     fn speak(&mut self, shown: &str, spoken: &str) -> Result<()> {
+        if self.shared.leaving() {
+            return Ok(());
+        }
         self.shared.change(|view| (view.phase, view.caption) = (Phase::Speaking, shown.into()));
         self.voice.say(spoken, &self.shared.stop, &self.shared.meter)
     }

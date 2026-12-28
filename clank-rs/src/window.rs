@@ -59,6 +59,5 @@ pub fn show(robot: &Shared, whole_robot: bool) -> Result<()> {
         pixels.extend(shown.pixels());
         window.update_with_buffer(&pixels, shown.size().0, shown.size().1)?;
     }
-    robot.quiet();
     Ok(())
 }

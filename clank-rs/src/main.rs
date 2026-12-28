@@ -51,8 +51,11 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
         shared: shared.clone(),
         chimes: true,
     };
-    std::thread::spawn(move || robot.run(&waiting));
-    window::show(&shared, whole_robot)
+    let working = std::thread::spawn(move || robot.run(&waiting));
+    let shown = window::show(&shared, whole_robot);
+    shared.quit();
+    working.join().map_err(|_| anyhow::anyhow!("Clank stopped unexpectedly"))?;
+    shown
 }
 
 fn listed(bots: &Bots) -> String {

@@ -141,3 +141,41 @@ fn a_rival_causes_offence() {
     clank.handle(Event::Rival("Apple HomePod"));
     assert_eq!((clank.shared.view().mood, lock(&heard).len()), (Mood::Offended, 1));
 }
+
+struct Heavy(Arc<AtomicBool>);
+
+impl Drop for Heavy {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
+impl Ears for Heavy {
+    fn load(&mut self) -> Result<()> {
+        Ok(())
+    }
+    fn record(&mut self, _: &AtomicBool, _: &Meter) -> Result<Vec<f32>> {
+        Ok(Vec::new())
+    }
+    fn transcribe(&mut self, _: &[f32]) -> Result<String> {
+        Ok(String::new())
+    }
+}
+
+#[test]
+fn quitting_skips_waiting_work_and_puts_the_ears_away() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, events, heard, _) = robot(&folder, "hello");
+    let freed = Arc::new(AtomicBool::new(false));
+    clank.ears = Box::new(Heavy(freed.clone()));
+    let shared = clank.shared.clone();
+    shared.card("Finance", "Still waiting.", true);
+    shared.quit();
+    let (done, finished) = channel();
+    std::thread::spawn(move || {
+        clank.run(&events);
+        done.send(()).unwrap();
+    });
+    finished.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
+    assert!(freed.load(Ordering::Relaxed) && lock(&heard).is_empty());
+}

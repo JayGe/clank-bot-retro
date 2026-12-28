@@ -3,6 +3,9 @@
 Everything needed to build one Clank. Links are examples found on 27 December 2026. Prices and stock were not
 checked, and nobody has built a Clank with these exact parts yet. Check the **bold** detail on the page before you buy.
 
+**On hold, 27 December 2026:** Clank came out too big, so his size may change. Do not buy the screen or print the
+arms, pods, body or head until that is settled. The fit test is still fine to print.
+
 ## Order first
 
 The printed parts are shaped around these, so measure them before printing the body, lid, neck and head.
