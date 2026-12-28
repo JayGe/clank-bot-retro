@@ -1,20 +1,27 @@
 partdown 3
 part "Mute button" {
   bought
-  designation "Momentary push button for a 7 mm hole"
-  color "#e8623a"
-  mass 3 g
-  // rough: typical sizes for this kind of button. Origin: the outside of the panel. It is pushed along +Y.
-  sketch cap_plan on xz(2 mm) { cap = circle(d: 6 mm) }
-  cap = extrude(cap_plan, 3 mm)
-  sketch rim_plan on xz { rim = circle(d: 9.4 mm) }
-  rim = extrude(rim_plan, 2 mm)
-  sketch body_plan on xz(-8 mm) { thread = circle(d: 6.8 mm) }
-  thread = extrude(body_plan, 8 mm)
-  sketch nut_plan on xz(-5.2 mm) { nut = circle(d: 10 mm) }
-  nut = extrude(nut_plan, 2.4 mm)
-  sketch back_plan on xz(-19 mm) { back = circle(d: 6.6 mm) }
-  back = extrude(back_plan, 11 mm)
-  color rim + thread + nut + back "#1d1f22"
+  designation "Multicomp Pro 26-720 momentary push button, 12.5 mm cutout"
+  color "#c8322b"
+  mass 5 g
+  // Sizes from the maker's drawing, 0.2 either way. rough: nut and washer, the rim's narrow end, lug width and weight.
+  // Origin: the outside of the panel, under the rim. It is pushed along +Y.
+  sketch cap_plan on xz(6.2 mm) { cap = circle(d: 14 mm) }
+  cap = extrude(cap_plan, 7.8 mm)
+  sketch neck_plan on xz(2.5 mm) { neck = circle(d: 10.4 mm) }
+  neck = extrude(neck_plan, 3.8 mm)
+  sketch rim_plan on xy { rim = polygon([[0, 0], [8.9 mm, 0], [6 mm, -2.6 mm], [0, -2.6 mm]]) }
+  rim = revolve(rim_plan, axis: y)
+  sketch thread_plan on xz(-7.5 mm) { thread = circle(d: 12 mm) }
+  thread = extrude(thread_plan, 7.5 mm)
+  sketch barrel_plan on xz(-17.3 mm) { barrel = circle(d: 10.3 mm) }
+  barrel = extrude(barrel_plan, 9.9 mm)
+  sketch washer_plan on xz(-2.8 mm) { washer = circle(d: 16 mm) }
+  washer = extrude(washer_plan, 0.6 mm)
+  sketch nut_plan on xz(-4.8 mm) { nut = circle(d: 16 mm) }
+  nut = extrude(nut_plan, 2 mm)
+  sketch lug_plan on xz(-23.3 mm) { lugs = rect(0.8 mm, 2.5 mm, center: [0, 2.6 mm]) + rect(0.8 mm, 2.5 mm, center: [0, -2.6 mm]) }
+  lugs = extrude(lug_plan, 6.1 mm)
+  color neck + rim + thread + barrel + washer + nut + lugs "#1d1f22"
   frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
 }

@@ -3,15 +3,15 @@ part "Body shell" {
   material "PETG"
   color "#2c2d30"
   made by print(walls: 3, infill: 15)
-  // z is from the desk. Prints standing up. Nothing in here depends on the speaker, sound board, button or socket: those sit on small pieces.
+  // z is from the desk. Prints standing up. Nothing in here depends on the speaker, sound board or socket: those sit on small pieces. The 19 button opening was drawn for a 17.8 rim.
   sketch wall_plan on xz { wall = polygon([[62 mm, 8.7 mm], [61.833 mm, 10.81 mm], [61.622 mm, 13.009 mm], [61.369 mm, 15.286 mm], [61.072 mm, 17.63 mm], [60.733 mm, 20.03 mm], [60.352 mm, 22.476 mm], [59.929 mm, 24.958 mm], [59.464 mm, 27.464 mm], [58.958 mm, 29.983 mm], [58.411 mm, 32.506 mm], [57.823 mm, 35.02 mm], [57.195 mm, 37.517 mm], [56.526 mm, 39.984 mm], [55.818 mm, 42.411 mm], [55.071 mm, 44.788 mm], [54.284 mm, 47.103 mm], [53.458 mm, 49.347 mm], [52.593 mm, 51.507 mm], [51.691 mm, 53.575 mm], [50.75 mm, 55.538 mm], [49.772 mm, 57.387 mm], [48.756 mm, 59 mm], [46.056 mm, 59 mm], [47.676 mm, 56.217 mm], [48.606 mm, 54.46 mm], [49.508 mm, 52.577 mm], [50.379 mm, 50.583 mm], [51.217 mm, 48.487 mm], [52.021 mm, 46.303 mm], [52.789 mm, 44.042 mm], [53.521 mm, 41.715 mm], [54.216 mm, 39.334 mm], [54.873 mm, 36.91 mm], [55.491 mm, 34.455 mm], [56.07 mm, 31.978 mm], [56.609 mm, 29.493 mm], [57.108 mm, 27.009 mm], [57.566 mm, 24.537 mm], [57.983 mm, 22.09 mm], [58.359 mm, 19.677 mm], [58.694 mm, 17.311 mm], [58.986 mm, 15.002 mm], [59.235 mm, 12.761 mm], [59.442 mm, 10.601 mm], [59.606 mm, 8.531 mm]]) }
   wall = revolve(wall_plan, axis: y)
   sketch col_plan on xy(8.7 mm) { c = repeat(circle(d: 8.4 mm), at: [[37.477 mm, 37.477 mm], [-32.63 mm, 41.765 mm], [-32.63 mm, -41.765 mm], [37.477 mm, -37.477 mm]]) }
   cols = extrude(col_plan, 6.3 mm)
   sketch jack_skirt_plan on place(origin: [-18.5 mm, 0, 0], z: [1.00000, -0.00000, 0], x: [0.00000, 1.00000, 0]) { p = polygon([[46.5 mm, 50.2 mm], [46.5 mm, 26.5 mm], [59 mm, 14.5 mm], [61 mm, 50.2 mm]]) }
   jack_skirt = extrude(jack_skirt_plan, 37 mm)
-  sketch but_skirt_plan on place(origin: [9.5 mm, 0, 0], z: [-1.00000, 0.00000, 0], x: [-0.00000, -1.00000, 0]) { p = polygon([[53.769 mm, 18.243 mm], [51.777 mm, 34.052 mm], [66 mm, 34.052 mm], [66 mm, 8.052 mm]]) }
-  but_skirt = extrude(but_skirt_plan, 19 mm)
+  sketch but_skirt_plan on place(origin: [12 mm, 0, 0], z: [-1.00000, 0.00000, 0], x: [-0.00000, -1.00000, 0]) { p = polygon([[54.017 mm, 17.269 mm], [51.777 mm, 34.052 mm], [66 mm, 34.052 mm], [66 mm, 7.283 mm]]) }
+  but_skirt = extrude(but_skirt_plan, 24 mm)
   sketch lug0_plan on place(origin: [-2.77 mm, 3.546 mm, 0], z: [0.61566, -0.78801, 0], x: [0.78801, 0.61566, 0]) { p = polygon([[35.4 mm, 56.6 mm], [35.4 mm, 54.1 mm], [56 mm, 33.5 mm], [56 mm, 56.6 mm]]) }
   lug0 = extrude(lug0_plan, 9 mm)
   sketch lug1_plan on place(origin: [-3.897 mm, -2.25 mm, 0], z: [0.86603, 0.50000, 0], x: [-0.50000, 0.86603, 0]) { p = polygon([[35.4 mm, 56.6 mm], [35.4 mm, 54.1 mm], [56 mm, 33.5 mm], [56 mm, 56.6 mm]]) }
@@ -28,7 +28,7 @@ part "Body shell" {
   tie2 = extrude(tie2_plan, 8 mm)
   sketch tie3_plan on place(origin: [2.828 mm, 2.828 mm, 0], z: [-0.70711, -0.70711, 0], x: [0.70711, -0.70711, 0]) { p = polygon([[53 mm, 8.7 mm], [53 mm, 15 mm], [60.5 mm, 21.5 mm], [60.5 mm, 8.7 mm]]) }
   tie3 = extrude(tie3_plan, 8 mm)
-  sketch but_pad_plan on place(origin: [0, -49.777 mm, 34.052 mm], z: [-0.00000, -0.96992, 0.24344], x: [1.00000, -0.00000, 0]) { pad = rect(19 mm, 33 mm) }
+  sketch but_pad_plan on place(origin: [0, -49.777 mm, 34.052 mm], z: [-0.00000, -0.96992, 0.24344], x: [1.00000, -0.00000, 0]) { pad = rect(24 mm, 35 mm) }
   but_pad = extrude(but_pad_plan, 9 mm)
   sketch trim_plan on xz { keep = polygon([[0, 8.7 mm], [62 mm, 8.7 mm], [61.833 mm, 10.81 mm], [61.622 mm, 13.009 mm], [61.369 mm, 15.286 mm], [61.072 mm, 17.63 mm], [60.733 mm, 20.03 mm], [60.352 mm, 22.476 mm], [59.929 mm, 24.958 mm], [59.464 mm, 27.464 mm], [58.958 mm, 29.983 mm], [58.411 mm, 32.506 mm], [57.823 mm, 35.02 mm], [57.195 mm, 37.517 mm], [56.526 mm, 39.984 mm], [55.818 mm, 42.411 mm], [55.071 mm, 44.788 mm], [54.284 mm, 47.103 mm], [53.458 mm, 49.347 mm], [52.593 mm, 51.507 mm], [51.691 mm, 53.575 mm], [50.75 mm, 55.538 mm], [49.772 mm, 57.387 mm], [48.756 mm, 59 mm], [0, 59 mm]]) }
   trim = cut(trim_plan, axis: y, outside: true)
@@ -39,9 +39,9 @@ part "Body shell" {
   lug_drive = cut(ld_plan, depth: 36 mm)
   sketch ci_plan on xy(13.4 mm) { h = repeat(circle(d: 4 mm), at: [[37.477 mm, 37.477 mm], [-32.63 mm, 41.765 mm], [-32.63 mm, -41.765 mm], [37.477 mm, -37.477 mm]]) }
   foot_inserts = cut(ci_plan, depth: 10 mm)
-  sketch but_hole_plan on place(origin: [0, -63.356 mm, 37.461 mm], z: [-0.00000, -0.96992, 0.24344], x: [1.00000, -0.00000, 0]) { hole = circle(d: 16 mm) }
+  sketch but_hole_plan on place(origin: [0, -63.356 mm, 37.461 mm], z: [-0.00000, -0.96992, 0.24344], x: [1.00000, -0.00000, 0]) { hole = circle(d: 19 mm) }
   but_hole = cut(but_hole_plan, depth: 20 mm)
-  sketch buti_plan on place(origin: [0, -55.014 mm, 35.367 mm], z: [-0.00000, -0.96992, 0.24344], x: [1.00000, -0.00000, 0]) { h = circle(d: 4 mm, center: [0, 12.4 mm]) + circle(d: 4 mm, center: [0, -12.4 mm]) }
+  sketch buti_plan on place(origin: [0, -55.014 mm, 35.367 mm], z: [-0.00000, -0.96992, 0.24344], x: [1.00000, -0.00000, 0]) { h = circle(d: 4 mm, center: [0, 13.5 mm]) + circle(d: 4 mm, center: [0, -13.5 mm]) }
   but_inserts = cut(buti_plan, depth: 9 mm)
   sketch jack_seat_plan on xz(-51.4 mm) { seat = rect(33.6 mm, 20.6 mm, center: [0, 38 mm], corner: 3 mm) }
   jack_seat = cut(jack_seat_plan, depth: 14 mm)

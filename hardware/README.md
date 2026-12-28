@@ -30,7 +30,7 @@ About 124 mm wide and 185 mm tall. Black, with thin white trim.
 | [reSpeaker Lite](https://www.seeedstudio.com/ReSpeaker-Lite-p-5928.html), 107990273 | 1 | **The USB version, without the XIAO ESP32S3.** Not the "2-Mics Pi HAT" |
 | USB-A to right-angle USB-C **data** cable | 1 | For the reSpeaker |
 | [Inline fuse holder with a 3 A fuse](https://www.amazon.com/MGI-SpeedWare-Inline-Holder-Harness/dp/B0F3MF4JH1) | 1 | **Fit it before the motors ever run** |
-| Momentary push button for a 7 mm hole, any color | 1 | **Normally open**, also written N/O or OFF-(ON). Not "On-Off". Up to 19 mm deep |
+| [Momentary push button](https://www.newark.com/mcm/26-720/product-range/dp/38C8810), Multicomp 26-720 | 1 | 12.5 mm hole. The body and button plate are drawn for this one |
 
 **The reSpeaker sells out.** On 28 December 2026 one distributor quoted 39 days. Look at the delivery date before you pay. A
 USB microphone and any speaker are enough to talk to Clank until it arrives. The kit with the XIAO ESP32S3 has the same
@@ -130,7 +130,7 @@ Servo wire colors differ between makers. Check yours before connecting them.
 For a Bambu P1S with a 0.4 mm nozzle, in PETG. PLA is fine for trying the fit, but it can soften near the warm Pi and
 motors, so don't build the robot from it. Any printer with a bed that large can use the same files.
 
-1. **First:** the plate in `print/0-start-here/`, in black. Under two hours and 34 g. These nine small parts belong in the
+1. **First:** the plate in `print/0-start-here/`, in black. Under two hours and 33 g. These nine small parts belong in the
    robot, so nothing is wasted if they fit. Try the servos, the motor board, the sound board, the speaker, the button and the
    power socket in them.
 2. **After you have measured the parts:** the five plates in `print/2-robot/`. About 14 hours and 350 g together. Delete
@@ -146,7 +146,8 @@ Measure these before the big plates:
 | Gap between the Pi and the screen, cooler fitted | At 15 mm or less, parts touch |
 | Screen weight | At 165 g, fast nods are too much for the servo. The software moves gently because of this |
 | ItsyBitsy with its pins and plugs | Its tray is a close fit |
-| Power socket nut and depth, fuse holder, button | Taken from listings |
+| Power socket nut and depth, fuse holder | Taken from listings |
+| Button | Taken from [the maker's drawing](https://www.farnell.com/datasheets/2329695.pdf), except the nut |
 | The three USB plugs on the Pi and reSpeaker | Drawn right-angled, with guessed sizes |
 
 ## Put it together

@@ -3,15 +3,9 @@ part "Button plate" {
   material "PETG"
   color "#232427"
   made by print(walls: 4, infill: 50)
-  // rough: 7.2 hole. For another button change only this piece, up to a 12 hole.
-  sketch plan on place(origin: [0, -47.449 mm, 33.468 mm], z: [-0.00000, -0.96992, 0.24344], x: [1.00000, -0.00000, 0]) { p = rect(18.4 mm, 32.4 mm, corner: 3 mm) - circle(d: 2.9 mm, center: [0, 12.4 mm]) - circle(d: 2.9 mm, center: [0, -12.4 mm]) }
-  plate = extrude(plan, 2.4 mm)
-  sketch nose_sk on place(origin: [0, -49.292 mm, 33.931 mm], z: [-0.00000, -0.96992, 0.24344], x: [1.00000, -0.00000, 0]) { n = circle(d: 15.5 mm) }
-  nose = extrude(nose_sk, 7.6 mm)
-  sketch hole_sk on place(origin: [0, -59.476 mm, 36.487 mm], z: [-0.00000, -0.96992, 0.24344], x: [1.00000, -0.00000, 0]) { h = circle(d: 7.2 mm) }
-  hole = cut(hole_sk, depth: 20 mm)
-  sketch nut on place(origin: [0, -54.141 mm, 35.148 mm], z: [-0.00000, -0.96992, 0.24344], x: [1.00000, -0.00000, 0]) { h = circle(d: 12.6 mm) }
-  nut_room = cut(nut, depth: 10 mm)
+  // Flat: the button's rim rests on the front, inside the body's opening, and its nut goes behind. The button takes a panel up to 2.5 thick.
+  sketch plan on place(origin: [0, -47.643 mm, 33.517 mm], z: [-0.00000, -0.96992, 0.24344], x: [1.00000, -0.00000, 0]) { p = rect(23.4 mm, 34.6 mm, corner: 3 mm) - circle(d: 2.9 mm, center: [0, 13.5 mm]) - circle(d: 2.9 mm, center: [0, -13.5 mm]) - circle(d: 12.5 mm) }
+  plate = extrude(plan, 2.2 mm)
   frame origin = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
-  frame print_bed = place(origin: [0, -47.449 mm, 33.468 mm], z: [0.00000, 0.96992, -0.24344], x: [1.00000, -0.00000, 0])
+  frame print_bed = place(origin: [0, -47.643 mm, 33.517 mm], z: [0.00000, 0.96992, -0.24344], x: [1.00000, -0.00000, 0])
 }
