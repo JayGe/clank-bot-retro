@@ -2,7 +2,7 @@ use crate::audio::sound::{Meter, Playback};
 use crate::config::{Config, Key};
 use crate::speech::plain;
 use anyhow::Result;
-use serde_json::json;
+use serde_json::{Value, json};
 use std::io::Read;
 use std::process::Command;
 use std::sync::Arc;
@@ -45,20 +45,36 @@ fn louder(sound: &[f32]) -> Vec<f32> {
     sound.iter().map(|sample| (sample * 1.9).tanh()).collect()
 }
 
-struct Grok {
-    key: Key,
-    name: String,
+enum Online {
+    Grok { key: Key, name: String },
+    OpenAi { key: Key },
 }
 
-impl Grok {
+impl Online {
+    fn request(&self, text: &str) -> (&'static str, &Key, Value) {
+        match self {
+            Self::Grok { key, name } => {
+                let body = json!({
+                    "text": text, "voice_id": name, "language": "en", "text_normalization": true,
+                    "optimize_streaming_latency": 1, "output_format": {"codec": "pcm", "sample_rate": RATE},
+                });
+                ("https://api.x.ai/v1/tts", key, body)
+            }
+            Self::OpenAi { key } => {
+                let body = json!({
+                    "model": "gpt-4o-mini-tts", "voice": "ash", "input": plain(text), "response_format": "pcm",
+                    "instructions": "A small desk robot: warm, dry, quick and a little too sure of himself.",
+                });
+                ("https://api.openai.com/v1/audio/speech", key, body)
+            }
+        }
+    }
+
     fn pieces(&self, text: &str) -> Result<Pieces> {
-        let body = json!({
-            "text": text, "voice_id": self.name, "language": "en", "text_normalization": true,
-            "optimize_streaming_latency": 1, "output_format": {"codec": "pcm", "sample_rate": RATE},
-        });
-        let request = ureq::post("https://api.x.ai/v1/tts").config().timeout_global(Some(Duration::from_secs(60)));
+        let (url, key, body) = self.request(text);
+        let request = ureq::post(url).config().timeout_global(Some(Duration::from_secs(60)));
         let request = request.timeout_recv_response(Some(Duration::from_secs(10))).build();
-        let answer = request.header("Authorization", self.key.bearer()).send_json(&body)?;
+        let answer = request.header("Authorization", key.bearer()).send_json(&body)?;
         let samples = Samples { source: answer.into_body().into_reader(), odd: None };
         Ok(Box::new(samples.map(|piece| piece.map(|sound| louder(&sound)))))
     }
@@ -94,13 +110,17 @@ impl Computer {
 }
 
 pub struct Speaker {
-    grok: Option<Grok>,
+    online: Vec<Online>,
 }
 
 impl Speaker {
     pub fn new(config: &Config, voice: &str) -> Self {
-        let key = config.grok_key.clone().filter(|_| voice != "local");
-        Self { grok: key.map(|key| Grok { key, name: voice.into() }) }
+        if voice == "local" {
+            return Self { online: Vec::new() };
+        }
+        let grok = config.grok_key.clone().map(|key| Online::Grok { key, name: voice.into() });
+        let openai = config.openai_key.clone().map(|key| Online::OpenAi { key });
+        Self { online: grok.into_iter().chain(openai).collect() }
     }
 }
 
@@ -110,22 +130,21 @@ fn started(mut pieces: Pieces) -> Result<Pieces> {
 }
 
 pub fn best(
-    preferred: Option<Result<Pieces>>,
+    preferred: impl IntoIterator<Item = Result<Pieces>>,
     backup: impl FnOnce() -> Result<(Pieces, u32)>,
 ) -> Result<(Pieces, u32)> {
-    match preferred.map(|pieces| pieces.and_then(started)) {
-        Some(Ok(pieces)) => Ok((pieces, RATE)),
-        Some(Err(problem)) => {
-            eprintln!("Grok's voice isn't available, using this computer's own: {problem}");
-            backup()
+    for pieces in preferred {
+        match pieces.and_then(started) {
+            Ok(pieces) => return Ok((pieces, RATE)),
+            Err(problem) => eprintln!("An online voice isn't available, trying the next one: {problem}"),
         }
-        None => backup(),
     }
+    backup()
 }
 
 impl Voice for Speaker {
     fn say(&mut self, spoken: &str, volume: f32, stop: &AtomicBool, meter: &Arc<Meter>) -> Result<()> {
-        let preferred = self.grok.as_ref().map(|grok| grok.pieces(spoken));
+        let preferred = self.online.iter().map(|voice| voice.pieces(spoken));
         let (pieces, rate) = best(preferred, || Computer::pieces(&plain(spoken)))?;
         let mut playback = Playback::open(rate, volume, meter.clone())?;
         for piece in pieces {
@@ -163,14 +182,17 @@ mod tests {
     }
 
     #[test]
-    fn the_backup_speaks_only_when_grok_cannot() {
+    fn the_next_voice_speaks_only_when_the_better_one_cannot() {
         let sound = |level: f32| -> Pieces { Box::new(std::iter::once(Ok(vec![level]))) };
         let backup = || Ok((sound(0.2), 22050));
         let level = |(pieces, _): (Pieces, u32)| pieces.map(Result::unwrap).collect::<Vec<_>>().concat()[0];
         assert_eq!(level(best(Some(Ok(sound(0.1))), backup).unwrap()), 0.1);
         assert_eq!(level(best(Some(Err(anyhow::anyhow!("offline"))), backup).unwrap()), 0.2);
-        assert_eq!(level(best(Some(Ok(Box::new(std::iter::empty()))), backup).unwrap()), 0.2);
+        let silence: Pieces = Box::new(std::iter::empty());
+        assert_eq!(level(best(Some(Ok(silence)), backup).unwrap()), 0.2);
         assert_eq!(level(best(None, backup).unwrap()), 0.2);
+        let failing = Err(anyhow::anyhow!("no money left"));
+        assert_eq!(level(best([failing, Ok(sound(0.3))], backup).unwrap()), 0.3);
     }
 
     #[test]
@@ -180,16 +202,19 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "uses the owner's Grok key"]
-    fn both_real_voices_and_the_speaker_work() {
+    #[ignore = "uses the owner's Grok and OpenAI keys"]
+    fn every_real_voice_and_the_speaker_work() {
         let config = Config::load(crate::config::HOME.as_ref());
-        let grok = Grok { key: config.grok_key.unwrap(), name: "cosmo".into() };
-        let asked = std::time::Instant::now();
-        let pieces = started(grok.pieces("[sigh] A HomePod. <whisper>How sad.</whisper>").unwrap()).unwrap();
-        println!("first sound after {:.2}s", asked.elapsed().as_secs_f32());
-        let sound: Vec<f32> = pieces.flat_map(Result::unwrap).collect();
+        let mut sound = Vec::new();
+        for voice in Speaker::new(&config, "cosmo").online {
+            let asked = std::time::Instant::now();
+            let pieces = started(voice.pieces("[sigh] A HomePod. <whisper>How sad.</whisper>").unwrap()).unwrap();
+            println!("first sound after {:.2}s", asked.elapsed().as_secs_f32());
+            sound = pieces.flat_map(Result::unwrap).collect::<Vec<f32>>();
+            let seconds = sound.len() as f32 / RATE as f32;
+            assert!((1.0..12.0).contains(&seconds) && crate::audio::sound::loudness(&sound) > 0.02);
+        }
         let seconds = sound.len() as f32 / RATE as f32;
-        assert!((1.0..12.0).contains(&seconds) && crate::audio::sound::loudness(&sound) > 0.02);
         let (stop, playing) = (AtomicBool::new(false), std::time::Instant::now());
         let mut playback = Playback::open(RATE, 0.0, Arc::default()).unwrap();
         playback.feed(&vec![0.0; sound.len()], &stop).unwrap();

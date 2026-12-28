@@ -3,7 +3,7 @@
 Build your own AI desk robot. This repo has everything you need: the shopping list, the 3D prints, the wiring and the
 software. Fork it, give yours a name and a personality, and make it yours.
 
-![Clank, a small black desk robot with a square screen for a face](hardware/pictures/clank.png)
+![Clank, a small black desk robot, looks around on a desk and gets a message](hardware/pictures/clank.gif)
 
 Say "Hey Clank" and he wakes up, looks at you and answers. He sees, he remembers you, and he holds a grudge against every smart speaker in your house. He
 also has staff: tell him "have my Bot check my email", or say "put me through to my chief of staff" and talk to your own
@@ -38,7 +38,8 @@ cp .env.example .env
 cargo run --release
 ```
 
-Add your own key to `.env`: Grok, OpenAI or Claude. Without one he runs as a demo.
+Add your own key to `.env`: Grok, OpenAI or Claude. One is enough, and he can use them all. Without a key he runs as a
+demo.
 
 | Key | What it does |
 |---|---|
@@ -53,12 +54,32 @@ Or leave the keys alone and talk to him:
 - **"Hey Clank, what's on my desk?"** Then just carry on. He listens a few seconds more after each answer.
 - **"Hey Clank, stop."** His name interrupts him while he talks.
 - **"Set your humor to 60."** So do honesty and volume, from 0 to 100. A nod to TARS.
-- **"Remind me at three to call the dentist."** Timers ring even without internet, and survive a restart.
+- **"Remind me at three to call the dentist."** Timers ring without internet, and survive a restart.
+- **"Switch to Claude."** Or to Grok or ChatGPT. He stays himself, with the same voice and memories.
+- **"Ask ChatGPT if tea is better than coffee."** He passes on its answer.
+- **"Put me through to Claude."** Now you talk to that AI itself, until you say "goodbye".
 - **"Good night."** He sleeps, shows the time and keeps your messages until you talk to him.
+
+Got your own AI server, such as Ollama or LM Studio? Fill in the `CLANK_OWN` lines in `.env`.
+
+## Show a notification
+
+```bash
+target/release/clank notify "Laundry" "The machine is done."
+```
+
+Add `loud` at the end and he reads it aloud. Any program on the same computer can do this, also by posting to
+`http://127.0.0.1:8765/notify`:
+
+```bash
+curl http://127.0.0.1:8765/notify --json '{"title": "Laundry", "text": "Done.", "aloud": true}'
+```
+
+Your Grok Bots can show cards too. He cannot read your phone's notifications yet.
 
 ## Give him a personality
 
-![Six faces: Clank offended, asking and talking, Juno with a message, Pip surprised and in love](hardware/pictures/faces.png)
+![Nine faces: Clank offended, asking, talking, waiting, thinking and smug, Juno with a message, Pip surprised and in love](hardware/pictures/faces.png)
 
 A personality is one file in `characters/`. Copy `clank.md`, change it and pick it in `.env`:
 
@@ -99,7 +120,10 @@ the answer still arrives if Clank was restarted in between.
 
 Bots answer through a public address that leads only to Clank's Bot tools, behind a key. With
 [Tailscale](https://tailscale.com) signed in, that address stays the same. Otherwise `cloudflared` opens a new one each
-time, and `clank link` shows it again. Bots can never use the camera, microphone or motors.
+time, and `clank link` shows it again. Bots can never use the camera or the motors, and can't switch the microphone on:
+he listens after an answer only if you had just asked that Bot something.
+
+All your Bots share that key. A Bot sees only the jobs you give it, but any of them can put a card on the screen.
 
 ## Put it on the robot
 
@@ -111,12 +135,18 @@ Do this before you print or wire anything: a Pi, a screen and a USB microphone o
 3. Copy this folder to the Pi, with your `.env`, and set it up:
 
 ```bash
-rsync -a --exclude target --exclude node_modules --exclude data --exclude .git ./ clank@clank.local:clank/
+rsync -a --exclude target --exclude node_modules --exclude data --exclude .git --exclude .env ./ clank@clank.local:clank/
+```
+
+```bash
+scp .env clank@clank.local:clank/
 ```
 
 ```bash
 ssh -t clank@clank.local 'cd clank && deploy/setup.sh && sudo reboot'
 ```
+
+To update him later, repeat all but the `scp`: the Pi keeps its own settings.
 
 Clank starts by himself. To test every part, stop him first with `sudo systemctl stop clank`, then run
 `target/release/clank check` and `target/release/clank motors try`. `journalctl -u clank -n 50` shows what went wrong.
@@ -138,7 +168,8 @@ yet. The setup saves your old settings in `/boot/firmware/config.txt.before-clan
 - To hear his name he listens to the room all the time. That happens on your own computer, and he forgets it again after
   about a second. **M** or holding the button switches the microphone off, and `CLANK_WAKE=off` stops it for good.
 - Your speech becomes text on your own computer. The text, recent conversation, memories and any photo go to the AI you
-  chose. With a Grok voice, the replies go to xAI to be spoken.
+  chose. His replies go to xAI to be spoken, or to OpenAI if you
+  have no Grok key. `CLANK_VOICE=local` keeps his voice on your own computer.
 - He takes a photo only when a question needs one, and shows it to you.
 - On the robot, the camera also looks for your face while you talk, so he can turn to you. The screen says **Camera on**,
   and those pictures are never kept or sent. `CLANK_FOLLOW=off` stops it.
