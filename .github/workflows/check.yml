@@ -23,6 +23,7 @@ jobs:
             target
             firmware/target
           key: check-${{ hashFiles('Cargo.lock', 'firmware/Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: check-
       - run: scripts/check.sh
       - run: scripts/firmware-try.sh
       - run: scripts/firmware-build.sh "$RUNNER_TEMP/fresh.uf2" && scripts/firmware-try.sh "$RUNNER_TEMP/fresh.uf2"
