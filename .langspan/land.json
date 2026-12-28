@@ -1,7 +1,0 @@
-{
-  "version": 1,
-  "onto": "main",
-  "remote": "origin",
-  "gate": ["bash", "clank-rs/scripts/check.sh"],
-  "timeout_s": 600
-}
