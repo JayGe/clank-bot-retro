@@ -1,3 +1,4 @@
+use clank_motion::Fit;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,6 +63,10 @@ pub struct Config {
     pub port: u16,
     pub link_port: u16,
     pub rivals: bool,
+    pub follow: bool,
+    pub screen_flipped: bool,
+    pub camera_flipped: bool,
+    pub neck: Fit,
 }
 
 impl Config {
@@ -76,6 +81,9 @@ impl Config {
         let port = |name: &str, usual| settings.get(name).and_then(|value| value.parse().ok()).unwrap_or(usual);
         let (grok_key, openai_key, claude_key) =
             (owned("XAI_API_KEY"), owned("OPENAI_API_KEY"), owned("ANTHROPIC_API_KEY"));
+        let on = |name: &str, usual: bool| settings.get(name).map_or(usual, |value| value.eq_ignore_ascii_case("on"));
+        let degrees = |name: &str| settings.get(name).and_then(|value| value.parse().ok()).unwrap_or(0.0);
+        let on_the_robot = cfg!(target_os = "linux");
         let wanted = settings.get("CLANK_AI").unwrap_or("grok").to_lowercase();
         let provider = match wanted.as_str() {
             "grok" if grok_key.is_some() => Provider::Grok,
@@ -95,7 +103,16 @@ impl Config {
             whisper: owned("CLANK_WHISPER").unwrap_or_else(|| "base.en".into()),
             port: port("CLANK_PORT", 8765),
             link_port: port("CLANK_LINK_PORT", 8766),
-            rivals: !settings.get("CLANK_RIVALS").is_some_and(|value| value.eq_ignore_ascii_case("off")),
+            rivals: on("CLANK_RIVALS", true),
+            follow: on("CLANK_FOLLOW", on_the_robot),
+            screen_flipped: on("CLANK_SCREEN_FLIPPED", on_the_robot),
+            camera_flipped: on("CLANK_CAMERA_FLIPPED", false),
+            neck: Fit {
+                pan_zero: degrees("CLANK_PAN_ZERO"),
+                tilt_zero: degrees("CLANK_TILT_ZERO"),
+                pan_backwards: on("CLANK_PAN_BACKWARDS", false),
+                tilt_backwards: on("CLANK_TILT_BACKWARDS", false),
+            },
         }
     }
 
@@ -117,6 +134,13 @@ mod tests {
         assert_eq!(config("CLANK_AI=grok\nXAI_API_KEY=\n").provider, Provider::Demo);
         assert_eq!(config("CLANK_AI=grok\nXAI_API_KEY=\"abc\"\n").provider, Provider::Grok);
         assert_eq!(config("# XAI_API_KEY=abc\n").provider, Provider::Demo);
+    }
+
+    #[test]
+    fn the_neck_and_switches_read_plain_words() {
+        let set = config("CLANK_PAN_ZERO=-3.5\nCLANK_TILT_BACKWARDS=ON\nCLANK_FOLLOW=off\nCLANK_RIVALS=Off\n");
+        assert_eq!(set.neck, Fit { pan_zero: -3.5, tilt_backwards: true, ..Fit::default() });
+        assert!(!set.follow && !set.rivals && config("").rivals);
     }
 
     #[test]

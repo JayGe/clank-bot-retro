@@ -8,7 +8,7 @@ use clank::link::{self, Card};
 use clank::memory::Memory;
 use clank::robot::{Robot, Shared};
 use clank::voice::Speaker;
-use clank::{rivals, store, window};
+use clank::{checkup, motors, rivals, store, window};
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -18,6 +18,9 @@ const HELP: &str = "clank                           start Clank in a window
 clank --screen                  show only the face, as on the robot
 clank ask WORDS                 ask one question in text
 clank notify TITLE TEXT [loud]  show a card on a running Clank
+clank check                     test every part, one by one
+clank motors try                move the head a little each way and watch the button
+clank motors update             get the motor board ready for a new program
 clank bots                      list your Grok Bots and their jobs
 clank bots try NAME             send a Bot a harmless test job
 clank link                      open a public address so Bots can answer, until you press Control-C";
@@ -29,6 +32,10 @@ fn bots(config: &Config) -> Result<Arc<Bots>> {
 fn brain(config: &Config, bots: Arc<Bots>) -> Result<Brain> {
     let character = std::fs::read_to_string(config.home.join("character.md")).context("character.md is missing")?;
     Ok(Brain { ai: brain::choose(config), memory: Memory::open(config.data("memory.json"))?, bots, character })
+}
+
+fn lens(config: &Config) -> Lens {
+    Lens { flipped: config.camera_flipped }
 }
 
 fn start(config: &Config, whole_robot: bool) -> Result<()> {
@@ -47,12 +54,13 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
         brain,
         ears: Box::new(Whisper::new(config)),
         voice: Box::new(Speaker::new(config)),
-        camera: Box::new(Lens),
+        camera: Box::new(lens(config)),
         shared: shared.clone(),
         chimes: true,
+        follow: config.follow,
     };
     let working = std::thread::spawn(move || robot.run(&waiting));
-    let shown = window::show(&shared, whole_robot);
+    let shown = window::show(&shared, config, whole_robot);
     shared.quit();
     working.join().map_err(|_| anyhow::anyhow!("Clank stopped unexpectedly"))?;
     shown
@@ -64,7 +72,7 @@ fn listed(bots: &Bots) -> String {
 }
 
 fn ask(config: &Config, words: &str) -> Result<()> {
-    let reply = brain(config, bots(config)?)?.answer(words, || to_jpeg(&Lens.photo()?))?;
+    let reply = brain(config, bots(config)?)?.answer(words, || to_jpeg(&lens(config).photo()?))?;
     println!("[{}] {}", reply.mood.word(), reply.text);
     Ok(())
 }
@@ -138,6 +146,12 @@ fn main() -> Result<()> {
         ["ask", words @ ..] if !words.is_empty() => ask(&config, &words.join(" ")),
         ["notify", title, text] => notify(&config, title, text, false),
         ["notify", title, text, "loud"] => notify(&config, title, text, true),
+        ["check"] => {
+            checkup::run(&config);
+            Ok(())
+        }
+        ["motors", "try"] => motors::exercise(config.neck),
+        ["motors", "update"] => motors::prepare_update(),
         ["bots"] => show_bots(&config),
         ["bots", "try", name @ ..] if !name.is_empty() => try_bot(&config, &name.join(" ")),
         ["link"] => open_link(&config),

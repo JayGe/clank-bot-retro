@@ -2,19 +2,24 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const MAX_FILE_LINES: usize = 1500;
-const LAYERS: [&str; 15] = [
+const LAYERS: [&str; 17] = [
     "state", "speech", "config", "store", "memory", "neck", "bots", "brain", "sound", "ears", "voice", "camera",
-    "face", "robot", "link",
+    "follow", "face", "robot", "motors", "link",
 ];
-const LEAVES: [&str; 2] = ["rivals", "window"];
+const LEAVES: [&str; 3] = ["checkup", "rivals", "window"];
 
 fn files(folder: &Path) -> Vec<PathBuf> {
+    if folder.ends_with("node_modules") {
+        return Vec::new();
+    }
     let entries = fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().path());
     entries.flat_map(|path| if path.is_dir() { files(&path) } else { vec![path] }).collect()
 }
 
 fn sources() -> Vec<(String, String)> {
-    let found = ["src", "tests", "scripts"].iter().flat_map(|folder| files(Path::new(folder)));
+    let found = ["src", "tests", "scripts", "pi", "motion/src", "motors/src", "motors/emulator"]
+        .iter()
+        .flat_map(|folder| files(Path::new(folder)));
     let found = found.map(|path| (path.display().to_string(), fs::read_to_string(&path).unwrap()));
     found.collect()
 }
@@ -38,7 +43,7 @@ fn code_explains_itself_without_comments_or_suppressions() {
         if let Some(line) = text.lines().find(|line| is_comment(&path, line)) {
             panic!("{path}: say this in a name, a type, a test or an error message instead: {line}");
         }
-        if path.starts_with("src") {
+        if path.contains("src/") {
             for banned in ["#[allow(", "#[expect(", "thread::sleep("] {
                 assert!(!text.contains(banned), "{path} contains {banned}; fix the cause or wait for the event");
             }

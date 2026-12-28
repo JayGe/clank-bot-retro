@@ -29,11 +29,21 @@ impl Voice for Loud {
     }
 }
 
-struct Mug;
+#[derive(Default)]
+struct Mug(Arc<AtomicBool>);
 
 impl Camera for Mug {
     fn photo(&mut self) -> Result<image::RgbImage> {
+        assert!(!self.0.load(Ordering::Relaxed), "the camera was already in use");
         Ok(image::RgbImage::new(8, 6))
+    }
+    fn watch(&mut self) -> Result<crate::camera::Frames> {
+        self.0.store(true, Ordering::Relaxed);
+        let open = Heavy(self.0.clone());
+        Ok(Box::new(std::iter::repeat_with(move || {
+            let _still_open = &open;
+            image::GrayImage::new(64, 48)
+        })))
     }
 }
 
@@ -65,7 +75,15 @@ pub fn robot(folder: &tempfile::TempDir, said: &'static str) -> (Robot, Receiver
     let heard = Heard::default();
     let voice = Box::new(Loud(heard.clone()));
     (
-        Robot { brain, ears: Box::new(Said(said)), voice, camera: Box::new(Mug), shared, chimes: false },
+        Robot {
+            brain,
+            ears: Box::new(Said(said)),
+            voice,
+            camera: Box::<Mug>::default(),
+            shared,
+            chimes: false,
+            follow: false,
+        },
         events,
         heard,
         web,
@@ -146,7 +164,7 @@ struct Heavy(Arc<AtomicBool>);
 
 impl Drop for Heavy {
     fn drop(&mut self) {
-        self.0.store(true, Ordering::Relaxed);
+        self.0.fetch_xor(true, Ordering::Relaxed);
     }
 }
 
@@ -178,4 +196,28 @@ fn quitting_skips_waiting_work_and_puts_the_ears_away() {
     });
     finished.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
     assert!(freed.load(Ordering::Relaxed) && lock(&heard).is_empty());
+}
+
+#[test]
+fn it_watches_only_during_a_conversation_and_lets_go_of_the_camera_for_a_photo() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _, heard, _) = robot(&folder, "look");
+    let in_use = Arc::new(AtomicBool::new(false));
+    (clank.camera, clank.follow) = (Box::new(Mug(in_use.clone())), true);
+    clank.handle(Event::Card { title: "Tea".into(), text: String::new(), aloud: false });
+    assert!(!in_use.load(Ordering::Relaxed), "a card switched the camera on");
+    clank.handle(Event::Talk);
+    assert_eq!(*lock(&heard), ["A mug."]);
+    assert!(!in_use.load(Ordering::Relaxed) && !clank.shared.view().watching);
+}
+
+#[test]
+fn a_touch_puts_a_card_away_before_it_starts_a_talk() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, events, _, _) = robot(&folder, "hello");
+    clank.handle(Event::Card { title: "Tea".into(), text: "Ready.".into(), aloud: false });
+    clank.shared.touch();
+    assert!(clank.shared.view().card.is_none() && events.try_recv().is_err());
+    clank.shared.touch();
+    assert!(matches!(events.try_recv(), Ok(Event::Talk)));
 }

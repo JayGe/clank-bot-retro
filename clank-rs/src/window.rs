@@ -1,16 +1,20 @@
+use crate::config::Config;
 use crate::face::{Canvas, DESK, Face, SCREEN, draw_desk};
+use crate::motors::{Motors, find};
 use crate::neck::Neck;
 use crate::robot::Shared;
 use crate::state::Phase;
 use anyhow::Result;
+use clank_motion::Press;
 use minifb::{Key, KeyRepeat, MouseButton, ScaleMode, Window, WindowOptions};
+use std::sync::Arc;
 use std::time::Instant;
 
 fn press(key: Key, robot: &Shared, neck: &mut Neck) {
     match key {
         Key::Space => robot.press_talk(),
         Key::M => robot.toggle_mute(),
-        Key::C => robot.change(|view| (view.card, view.photo, view.caption) = (None, None, String::new())),
+        Key::C => robot.clear(),
         Key::Left => neck.nudge(-15.0, 0.0),
         Key::Right => neck.nudge(15.0, 0.0),
         Key::Up => neck.nudge(0.0, 6.0),
@@ -19,7 +23,7 @@ fn press(key: Key, robot: &Shared, neck: &mut Neck) {
     }
 }
 
-pub fn show(robot: &Shared, whole_robot: bool) -> Result<()> {
+pub fn show(robot: &Arc<Shared>, config: &Config, whole_robot: bool) -> Result<()> {
     let (size, scale) = if whole_robot { (DESK, 2.0) } else { (SCREEN, 1.0) };
     let options = WindowOptions {
         borderless: !whole_robot,
@@ -29,6 +33,12 @@ pub fn show(robot: &Shared, whole_robot: bool) -> Result<()> {
     };
     let mut window = Window::new("Clank", size.0 as usize, size.1 as usize, options)?;
     window.set_target_fps(30);
+    window.set_cursor_visibility(whole_robot);
+    let pressed = robot.clone();
+    let motors = Motors::start(find, config.neck, move |press| match press {
+        Press::Tap => pressed.press_talk(),
+        Press::Hold => pressed.toggle_mute(),
+    });
     let (mut screen, mut desk) = (Canvas::new(SCREEN, scale)?, Canvas::new(size, scale)?);
     let (mut face, mut neck, mut phase) = (Face::default(), Neck::default(), Phase::Idle);
     let (started, mut last, mut held) = (Instant::now(), Instant::now(), false);
@@ -39,15 +49,19 @@ pub fn show(robot: &Shared, whole_robot: bool) -> Result<()> {
         }
         let down = window.get_mouse_down(MouseButton::Left);
         if down && !std::mem::replace(&mut held, down) {
-            robot.press_talk();
+            robot.touch();
         }
         held = down;
         let view = robot.view();
         if view.phase != std::mem::replace(&mut phase, view.phase) {
             neck.pose(phase);
         }
+        if let Some(place) = robot.person().filter(|_| matches!(phase, Phase::Listening | Phase::Speaking)) {
+            neck.follow(place);
+        }
         neck.step(last.elapsed().as_secs_f32());
         last = Instant::now();
+        motors.aim(neck.target());
         face.draw(&mut screen, &view, started.elapsed().as_secs_f32());
         let shown = if whole_robot {
             draw_desk(&mut desk, &screen, &neck);
@@ -57,6 +71,9 @@ pub fn show(robot: &Shared, whole_robot: bool) -> Result<()> {
         };
         pixels.clear();
         pixels.extend(shown.pixels());
+        if config.screen_flipped && !whole_robot {
+            pixels.reverse();
+        }
         window.update_with_buffer(&pixels, shown.size().0, shown.size().1)?;
     }
     Ok(())

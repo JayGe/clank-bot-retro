@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+folder="$PWD"
+[ "$(id -u)" != 0 ] || { echo "Run this as your normal user, without sudo."; exit 1; }
+[ "$(uname -m)" = aarch64 ] || { echo "This needs a Raspberry Pi with the 64-bit system."; exit 1; }
+
+sudo apt-get update
+sudo apt-get install -y --no-install-recommends \
+  build-essential cmake clang libclang-dev pkg-config libasound2-dev libudev-dev libssl-dev \
+  libx11-6 libxcursor1 xwayland cage rpicam-apps-lite alsa-utils espeak-ng curl ca-certificates
+
+settings=/boot/firmware/config.txt
+screen=dtoverlay=vc4-kms-dpi-hyperpixel4sq
+if ! grep -qx "$screen" "$settings"; then
+  sudo cp "$settings" "$settings.before-clank"
+  sudo raspi-config nonint do_i2c 1
+  sudo raspi-config nonint do_spi 1
+  printf '\n[all]\n%s\n' "$screen" | sudo tee -a "$settings" >/dev/null
+fi
+
+card="$(sed -n 's/^ *[0-9]* \[\([^ ]*\) *\]: USB-Audio.*/\1/p' /proc/asound/cards | head -n 1)"
+if [ -n "$card" ]; then
+  [ ! -f /etc/asound.conf ] || [ -f /etc/asound.conf.before-clank ] || sudo cp /etc/asound.conf /etc/asound.conf.before-clank
+  printf 'pcm.!default {\n  type plug\n  slave.pcm "hw:CARD=%s"\n}\nctl.!default {\n  type hw\n  card %s\n}\n' "$card" "$card" |
+    sudo tee /etc/asound.conf >/dev/null
+else
+  echo "No USB sound board found. Plug it in, then run this again."
+fi
+sudo usermod -aG audio,video,render,input,dialout "$USER"
+
+command -v cargo >/dev/null || [ -x "$HOME/.cargo/bin/cargo" ] ||
+  curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
+export PATH="$HOME/.cargo/bin:$PATH"
+CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-3}" cargo build --release
+
+[ -f .env ] || cp .env.example .env
+chmod 600 .env
+sed -e "s|CLANK_USER|$USER|" -e "s|CLANK_FOLDER|$folder|" pi/clank.service | sudo tee /etc/systemd/system/clank.service >/dev/null
+sudo systemctl daemon-reload
+sudo systemctl enable clank.service
+echo "Done. Put your keys in $folder/.env, then restart with: sudo reboot"

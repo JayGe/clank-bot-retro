@@ -8,8 +8,8 @@ use tiny_skia::{
     Stroke, Transform,
 };
 
-pub const SCREEN: (f32, f32) = (800.0, 480.0);
-pub const DESK: (f32, f32) = (1000.0, 860.0);
+pub const SCREEN: (f32, f32) = (720.0, 720.0);
+pub const DESK: (f32, f32) = (760.0, 860.0);
 
 type Rgb = [u8; 3];
 const LEADING: f32 = 1.16;
@@ -20,10 +20,11 @@ const GREY: Rgb = [120, 122, 128];
 const SOFT: Rgb = [215, 213, 207];
 const RED: Rgb = [230, 70, 60];
 const GREEN: Rgb = [90, 200, 130];
-const SHELL: Rgb = [190, 92, 54];
-const SHELL_DARK: Rgb = [150, 70, 40];
-const TRACK: Rgb = [44, 46, 51];
-const WALL: Rgb = [232, 229, 222];
+const SHELL: Rgb = [52, 53, 57];
+const SHELL_DARK: Rgb = [34, 35, 38];
+const WALL: Rgb = [208, 207, 203];
+const EDGE: f32 = 44.0;
+const ACROSS: f32 = SCREEN.0 - 2.0 * EDGE;
 
 pub struct Canvas {
     map: Pixmap,
@@ -251,24 +252,24 @@ impl Face {
     pub fn draw(&mut self, canvas: &mut Canvas, view: &View, now: f32) {
         canvas.clear(BLACK);
         self.look_around(view.phase, now);
-        let small = Look { x: 645.0, y: 150.0, scale: 0.5, mood: view.mood };
+        let small = Look { x: 580.0, y: 500.0, scale: 0.42, mood: view.mood };
         if let Some(photo) = &view.photo {
-            let fit = (440.0 / photo.width() as f32).min(300.0 / photo.height() as f32);
+            let fit = (ACROSS / photo.width() as f32).min(380.0 / photo.height() as f32);
             let (width, height) = (photo.width() as f32 * fit, photo.height() as f32 * fit);
-            canvas.image(photo, 260.0 - width / 2.0, 180.0 - height / 2.0, fit, fit);
+            canvas.image(photo, 360.0 - width / 2.0, 214.0 - height / 2.0, fit, fit);
             self.eyes(canvas, view, now, &small);
         } else if let Some((title, text)) = &view.card {
             let message: Vec<Word> = words(title, CORAL).chain(words(text, WHITE)).collect();
             canvas.message(
                 &message,
-                &Area { x: 44.0, y: 34.0, width: 712.0, height: 316.0 },
-                &[72.0, 60.0, 50.0, 42.0, 35.0],
+                &Area { x: EDGE, y: 36.0, width: ACROSS, height: 480.0 },
+                &[84.0, 72.0, 60.0, 50.0, 42.0],
             );
             self.gaze = (-24.0, -30.0);
-            self.eyes(canvas, view, now, &Look { x: 684.0, y: 398.0, scale: 0.34, mood: view.mood });
+            self.eyes(canvas, view, now, &Look { x: 598.0, y: 578.0, scale: 0.4, mood: view.mood });
         } else {
-            let y = if view.caption.is_empty() { 185.0 } else { 150.0 };
-            self.eyes(canvas, view, now, &Look { x: 400.0, y, scale: 1.0, mood: view.mood });
+            let y = if view.caption.is_empty() { 300.0 } else { 235.0 };
+            self.eyes(canvas, view, now, &Look { x: 360.0, y, scale: 1.4, mood: view.mood });
         }
         status(canvas, view);
     }
@@ -340,46 +341,71 @@ fn mouth(canvas: &mut Canvas, view: &View, look: &Look) {
 
 fn status(canvas: &mut Canvas, view: &View) {
     let caption: Vec<Word> = words(&view.caption, SOFT).collect();
-    canvas.message(&caption, &Area { x: 44.0, y: 334.0, width: 712.0, height: 94.0 }, &[38.0, 32.0, 26.0]);
+    let across = if view.photo.is_some() { 400.0 } else { ACROSS };
+    canvas.message(&caption, &Area { x: EDGE, y: 478.0, width: across, height: 158.0 }, &[42.0, 36.0, 30.0, 26.0]);
     let (label, color) = match view.phase {
         _ if view.muted => ("Microphone off", RED),
-        Phase::Idle => ("Space to talk", GREY),
+        Phase::Idle => ("Press to talk", GREY),
         Phase::Listening => ("Listening", GREEN),
         Phase::Thinking => ("Thinking", GREY),
         Phase::Looking => ("Camera on", RED),
-        Phase::Speaking => ("Space to interrupt", GREY),
+        Phase::Speaking => ("Press to interrupt", GREY),
     };
     let live = color != GREY;
     if live {
         let swell = if view.phase == Phase::Listening { 5.0 * view.loudness } else { 0.0 };
-        canvas.circle(52.0, 448.0, 8.0 + swell, color, None);
+        canvas.circle(EDGE + 8.0, 668.0, 9.0 + swell, color, None);
     }
-    canvas.text(label, if live { 72.0 } else { 44.0 }, 434.0, 24.0, color);
-    if view.card.is_none() {
-        let right = 756.0 - canvas.text_width(&view.staff, 24.0);
-        canvas.text(&view.staff, right, 434.0, 24.0, CORAL);
+    let left = if live { EDGE + 30.0 } else { EDGE };
+    canvas.text(label, left, 650.0, 30.0, color);
+    if view.watching {
+        let after = left + canvas.text_width(label, 30.0) + 34.0;
+        canvas.circle(after, 668.0, 9.0, RED, None);
+        canvas.text("Camera on", after + 22.0, 650.0, 30.0, RED);
+    } else if view.card.is_none() {
+        let right = SCREEN.0 - EDGE - canvas.text_width(&view.staff, 26.0);
+        canvas.text(&view.staff, right, 653.0, 26.0, CORAL);
     }
+}
+
+fn base(desk: &mut Canvas, color: Rgb) {
+    let mut shape = PathBuilder::new();
+    shape.move_to(150.0, 790.0);
+    shape.cubic_to(162.0, 690.0, 186.0, 575.0, 252.0, 565.0);
+    shape.line_to(508.0, 565.0);
+    shape.cubic_to(574.0, 575.0, 598.0, 690.0, 610.0, 790.0);
+    shape.close();
+    desk.draw(shape, color, None);
 }
 
 pub fn draw_desk(desk: &mut Canvas, face: &Canvas, neck: &Neck) {
     desk.clear(WALL);
-    for x in [130.0, 730.0] {
-        desk.rounded(x, 655.0, 140.0, 145.0, 14.0, TRACK);
+    for x in [180.0, 286.0, 434.0, 540.0] {
+        desk.rounded(x, 806.0, 40.0, 14.0, 3.0, BLACK);
     }
-    desk.rounded(225.0, 600.0, 550.0, 200.0, 16.0, SHELL);
-    desk.rounded(225.0, 600.0, 550.0, 14.0, 7.0, SHELL_DARK);
-    for y in [668.0, 688.0, 708.0, 728.0] {
-        desk.rounded(400.0, y, 200.0, 8.0, 4.0, SHELL_DARK);
+    desk.rounded(162.0, 786.0, 436.0, 24.0, 8.0, SHELL_DARK);
+    base(desk, SHELL);
+    desk.rounded(148.0, 784.0, 464.0, 9.0, 4.0, WHITE);
+    desk.circle(380.0, 690.0, 29.0, SHELL_DARK, None);
+    desk.circle(380.0, 690.0, 17.0, CORAL, None);
+    desk.rounded(356.0, 440.0, 48.0, 128.0, 0.0, BLACK);
+    let (pan, tilt) = neck.at();
+    let narrow = pan.to_radians().cos();
+    let (x, top) = (380.0 + pan * 0.25, 58.0 - tilt * 2.0);
+    let ears = 199.0 * narrow;
+    for side in [-1.0, 1.0] {
+        let hidden = side * pan.to_radians().sin() * 20.0;
+        desk.rounded(x + side * ears - 26.0 + hidden, top + 190.0, 52.0, 138.0, 16.0, SHELL_DARK);
     }
-    desk.rounded(390.0, 570.0, 220.0, 34.0, 8.0, TRACK);
-    desk.rounded(440.0, 530.0, 120.0, 60.0, 0.0, TRACK);
-    let narrow = neck.pan.to_radians().cos();
-    let (x, y) = (500.0 + neck.pan * 2.2, 305.0 - neck.tilt * 2.2);
-    let (width, height) = (740.0 * narrow, 477.0);
-    desk.rounded(x - width / 2.0, y - height / 2.0, width, height, 30.0, SHELL);
-    desk.rounded(x - width / 2.0 + 18.0 * narrow, y - height / 2.0 + 18.0, 704.0 * narrow, 441.0, 20.0, BLACK);
-    let fit = 660.0 / face.map.width() as f32;
-    desk.image(&face.map, x - 330.0 * narrow, y - 198.0, fit * narrow, fit);
+    desk.rounded(x - 180.0 * narrow, top, 360.0 * narrow, 456.0, 96.0, WHITE);
+    desk.rounded(x - 173.0 * narrow, top + 7.0, 346.0 * narrow, 442.0, 90.0, SHELL);
+    let eye = x + pan * 0.3;
+    desk.circle(eye, top + 72.0, 39.0, WHITE, None);
+    desk.circle(eye, top + 72.0, 33.0, SHELL_DARK, None);
+    desk.circle(eye, top + 72.0, 20.0, BLACK, None);
+    desk.rounded(x - 141.0 * narrow, top + 128.0, 282.0 * narrow, 282.0, 12.0, BLACK);
+    let fit = 266.0 / face.map.width() as f32;
+    desk.image(&face.map, x - 133.0 * narrow, top + 136.0, fit * narrow, fit);
 }
 
 #[cfg(test)]
@@ -403,12 +429,25 @@ mod tests {
     fn a_message_is_as_large_as_it_can_be_and_never_reaches_the_eyes() {
         let lowest = |text: &str| {
             let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
-            let area = Area { x: 44.0, y: 34.0, width: 712.0, height: 316.0 };
+            let area = Area { x: 44.0, y: 34.0, width: 632.0, height: 316.0 };
             canvas.message(&words(text, WHITE).collect::<Vec<_>>(), &area, &[72.0, 35.0]);
-            canvas.pixels().collect::<Vec<_>>().iter().rposition(|pixel| *pixel != 0).unwrap() / 800
+            canvas.pixels().collect::<Vec<_>>().iter().rposition(|pixel| *pixel != 0).unwrap() / 720
         };
         assert!(lowest("Tea") > 34 + 40);
         assert!((250..350).contains(&lowest(&"endless ".repeat(200))));
+    }
+
+    #[test]
+    fn the_robot_always_admits_that_its_camera_is_on() {
+        let reds = |view: View| {
+            let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
+            Face::default().draw(&mut canvas, &view, 1.0);
+            canvas.pixels().filter(|pixel| *pixel == 0x00e6_463c).count()
+        };
+        for phase in [Phase::Listening, Phase::Thinking, Phase::Speaking] {
+            assert!(reds(View { phase, watching: true, staff: "x".repeat(300), ..View::default() }) > 200);
+            assert_eq!(reds(View { phase, ..View::default() }), 0);
+        }
     }
 
     #[test]

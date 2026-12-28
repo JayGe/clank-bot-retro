@@ -1,0 +1,32 @@
+[package]
+name = "clank-motors"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[[bin]]
+name = "clank-motors"
+test = false
+bench = false
+
+[dependencies]
+clank-motion = { path = "../motion" }
+cortex-m = "0.7"
+cortex-m-rt = "0.7"
+embedded-hal = "1"
+panic-reset = "0.1"
+rp2040-boot2 = "0.3"
+rp2040-hal = { version = "0.12", features = ["critical-section-impl", "rt"] }
+usb-device = "0.3"
+usbd-serial = "0.2"
+
+[profile.dev]
+opt-level = "s"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+
+[workspace]

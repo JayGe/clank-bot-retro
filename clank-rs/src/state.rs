@@ -68,5 +68,6 @@ pub struct View {
     pub photo: Option<Arc<Pixmap>>,
     pub card: Option<(String, String)>,
     pub muted: bool,
+    pub watching: bool,
     pub staff: String,
 }

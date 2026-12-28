@@ -20,7 +20,7 @@ fn main() -> anyhow::Result<()> {
         Face::default().draw(&mut screen, view, 9.0);
         screen.save(&Path::new(&folder).join(format!("{name}.png")))?;
         let mut neck = Neck::default();
-        neck.aim(index as f32 * 20.0, 10.0);
+        neck.face(index as f32 * 5.0, 10.0);
         neck.step(9.0);
         draw_desk(&mut desk, &screen, &neck);
     }

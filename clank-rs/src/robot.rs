@@ -2,6 +2,7 @@ use crate::bots::{Bots, Job, Status};
 use crate::brain::Brain;
 use crate::camera::{Camera, to_jpeg};
 use crate::ears::Ears;
+use crate::follow::Follower;
 use crate::sound::{Meter, chime};
 use crate::state::{Mood, Phase, View};
 use crate::voice::Voice;
@@ -32,6 +33,7 @@ pub struct Shared {
     view: Mutex<View>,
     stop: AtomicBool,
     leaving: AtomicBool,
+    person: Mutex<Option<(f32, f32)>>,
 }
 
 fn title(name: &str) -> String {
@@ -52,6 +54,7 @@ impl Shared {
             view: Mutex::default(),
             stop: AtomicBool::new(false),
             leaving: AtomicBool::new(false),
+            person: Mutex::default(),
         }
     }
 
@@ -65,6 +68,22 @@ impl Shared {
         let staff = self.bots.open_jobs();
         view.staff = staff.iter().map(staff_line).collect::<Vec<_>>().join(", ");
         view
+    }
+
+    pub fn person(&self) -> Option<(f32, f32)> {
+        lock(&self.person).take()
+    }
+
+    pub fn clear(&self) {
+        self.change(|view| (view.card, view.photo, view.caption) = (None, None, String::new()));
+    }
+
+    pub fn touch(&self) {
+        let covered = {
+            let view = lock(&self.view);
+            view.phase == Phase::Idle && (view.card.is_some() || view.photo.is_some())
+        };
+        if covered { self.clear() } else { self.press_talk() }
     }
 
     pub fn press_talk(&self) {
@@ -135,6 +154,25 @@ fn picture(photo: &image::RgbImage) -> Option<Pixmap> {
     Some(picture)
 }
 
+struct Watching {
+    follower: Option<Follower>,
+    shared: Arc<Shared>,
+}
+
+impl Watching {
+    fn new(follower: Follower, shared: Arc<Shared>) -> Self {
+        shared.change(|view| view.watching = true);
+        Self { follower: Some(follower), shared }
+    }
+}
+
+impl Drop for Watching {
+    fn drop(&mut self) {
+        drop(self.follower.take());
+        self.shared.change(|view| view.watching = false);
+    }
+}
+
 pub struct Robot {
     pub brain: Brain,
     pub ears: Box<dyn Ears>,
@@ -142,6 +180,7 @@ pub struct Robot {
     pub camera: Box<dyn Camera>,
     pub shared: Arc<Shared>,
     pub chimes: bool,
+    pub follow: bool,
 }
 
 impl Robot {
@@ -182,6 +221,7 @@ impl Robot {
             *view = View { phase: Phase::Listening, muted: view.muted, ..View::default() };
         });
         self.chime(true)?;
+        let mut watching = self.watch();
         let sound = self.ears.record(&self.shared.stop, &self.shared.meter)?;
         if lock(&self.shared.view).muted {
             return Ok(());
@@ -195,16 +235,32 @@ impl Robot {
             return Ok(());
         }
         self.shared.change(|view| view.caption = format!("You: {said}"));
-        self.respond(&said, None)
+        self.respond(&said, None, &mut watching)
+    }
+
+    fn watch(&mut self) -> Option<Watching> {
+        if !self.follow {
+            return None;
+        }
+        let shared = self.shared.clone();
+        let seen = move |place| *lock(&shared.person) = Some(place);
+        match self.camera.watch().and_then(|frames| Follower::start(frames, seen)) {
+            Ok(follower) => Some(Watching::new(follower, self.shared.clone())),
+            Err(problem) => {
+                eprintln!("Clank can't follow your face: {problem:#}");
+                None
+            }
+        }
     }
 
     fn chime(&self, rising: bool) -> Result<()> {
         if self.chimes { chime(rising) } else { Ok(()) }
     }
 
-    fn respond(&mut self, said: &str, mood: Option<Mood>) -> Result<()> {
+    fn respond(&mut self, said: &str, mood: Option<Mood>, watching: &mut Option<Watching>) -> Result<()> {
         let (camera, shared) = (&mut self.camera, &self.shared);
         let reply = self.brain.answer(said, || {
+            drop(watching.take());
             shared.change(|view| view.phase = Phase::Looking);
             let photo = camera.photo()?;
             let shown = picture(&photo).map(Arc::new);
@@ -220,7 +276,7 @@ impl Robot {
         let noticed = format!(
             "(Nobody spoke. You just detected a rival nearby on the home network: {rival}. React in one line.)"
         );
-        self.respond(&noticed, Some(Mood::Offended))
+        self.respond(&noticed, Some(Mood::Offended), &mut None)
     }
 
     fn show_card(&mut self, title: String, text: String, aloud: bool) -> Result<()> {

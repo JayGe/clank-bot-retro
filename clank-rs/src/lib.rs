@@ -1,11 +1,14 @@
 pub mod bots;
 pub mod brain;
 pub mod camera;
+pub mod checkup;
 pub mod config;
 pub mod ears;
 pub mod face;
+pub mod follow;
 pub mod link;
 pub mod memory;
+pub mod motors;
 pub mod neck;
 pub mod rivals;
 pub mod robot;

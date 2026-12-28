@@ -1,41 +1,60 @@
 use crate::state::Phase;
+use clank_motion::{DOWN, PAN, UP};
 
-pub const PAN: f32 = 60.0;
-pub const UP: f32 = 20.0;
-pub const DOWN: f32 = 10.0;
-const DEGREES_PER_SECOND: f32 = 120.0;
+const CLOSE_ENOUGH: f32 = 3.0;
+const EAGERNESS: f32 = 0.6;
 
 #[derive(Default)]
 pub struct Neck {
-    pub pan: f32,
-    pub tilt: f32,
-    target: (f32, f32),
+    motion: clank_motion::Neck,
+    toward: (f32, f32),
+    pose: (f32, f32),
 }
 
 impl Neck {
-    pub fn aim(&mut self, pan: f32, tilt: f32) {
-        self.target = (pan.clamp(-PAN, PAN), tilt.clamp(-DOWN, UP));
+    pub fn at(&self) -> (f32, f32) {
+        self.motion.at()
+    }
+
+    pub fn target(&self) -> (f32, f32) {
+        self.motion.target()
     }
 
     pub fn nudge(&mut self, pan: f32, tilt: f32) {
-        self.aim(self.target.0 + pan, self.target.1 + tilt);
+        self.face(self.toward.0 + pan, self.toward.1 + tilt);
+    }
+
+    pub fn face(&mut self, pan: f32, tilt: f32) {
+        self.toward = (pan.clamp(-PAN, PAN), tilt.clamp(-DOWN, UP));
+        self.aim();
+    }
+
+    pub fn follow(&mut self, (left, up): (f32, f32)) {
+        let at = self.at();
+        let turn = |toward: f32, seen: f32| {
+            let gap = seen - toward;
+            toward + if gap.abs() > CLOSE_ENOUGH { gap * EAGERNESS } else { 0.0 }
+        };
+        self.face(turn(self.toward.0, at.0 + left), turn(self.toward.1, at.1 + up));
     }
 
     pub fn pose(&mut self, phase: Phase) {
-        let (pan, tilt) = match phase {
+        self.pose = match phase {
             Phase::Idle => (0.0, 0.0),
-            Phase::Listening => (0.0, 6.0),
-            Phase::Thinking => (18.0, 10.0),
-            Phase::Looking => (0.0, -4.0),
+            Phase::Listening => (0.0, 4.0),
+            Phase::Thinking => (14.0, 6.0),
+            Phase::Looking => (0.0, -3.0),
             Phase::Speaking => (0.0, 2.0),
         };
-        self.aim(pan, tilt);
+        self.aim();
+    }
+
+    fn aim(&mut self) {
+        self.motion.aim(self.toward.0 + self.pose.0, self.toward.1 + self.pose.1);
     }
 
     pub fn step(&mut self, seconds: f32) {
-        let reach = DEGREES_PER_SECOND * seconds;
-        self.pan += (self.target.0 - self.pan).clamp(-reach, reach);
-        self.tilt += (self.target.1 - self.tilt).clamp(-reach, reach);
+        self.motion.step(seconds);
     }
 }
 
@@ -44,12 +63,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn stays_inside_its_limits_and_moves_gradually() {
+    fn it_turns_until_the_person_is_in_front_and_then_holds_still() {
+        for person in [(35.0, 5.0), (-50.0, -6.0), (90.0, 40.0)] {
+            let mut neck = Neck::default();
+            neck.pose(Phase::Listening);
+            let mut targets = Vec::new();
+            for frame in 0..300 {
+                neck.step(1.0 / 30.0);
+                if frame % 6 == 0 {
+                    neck.follow((person.0 - neck.at().0, person.1 - neck.at().1));
+                    targets.push(neck.target());
+                }
+            }
+            let want = (person.0.clamp(-PAN, PAN), (person.1.clamp(-DOWN, UP) + 4.0).min(UP));
+            assert!((neck.at().0 - want.0).abs() <= CLOSE_ENOUGH, "{:?} for {person:?}", neck.at());
+            assert!((neck.at().1 - want.1).abs() <= CLOSE_ENOUGH, "{:?} for {person:?}", neck.at());
+            assert!(targets[40..].iter().all(|target| *target == targets[49]), "it kept hunting for {person:?}");
+        }
+    }
+
+    #[test]
+    fn a_glance_away_returns_to_the_person() {
         let mut neck = Neck::default();
-        neck.aim(500.0, -500.0);
-        neck.step(0.05);
-        assert_eq!(neck.pan, 6.0);
-        (0..200).for_each(|_| neck.step(0.05));
-        assert_eq!((neck.pan, neck.tilt), (PAN, -DOWN));
+        neck.face(-20.0, 3.0);
+        neck.pose(Phase::Thinking);
+        assert_eq!(neck.target(), (-6.0, 9.0));
+        neck.pose(Phase::Idle);
+        assert_eq!(neck.target(), (-20.0, 3.0));
     }
 }

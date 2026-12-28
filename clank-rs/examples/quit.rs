@@ -20,9 +20,10 @@ fn main() -> anyhow::Result<()> {
         brain: Brain { ai: brain::choose(&config), memory, bots, character: String::new() },
         ears: Box::new(Whisper::new(&config)),
         voice: Box::new(Speaker::new(&config)),
-        camera: Box::new(Lens),
+        camera: Box::new(Lens { flipped: false }),
         shared: shared.clone(),
         chimes: false,
+        follow: false,
     };
     let working = std::thread::spawn(move || robot.run(&waiting));
     while shared.view().mood != Mood::Happy {
