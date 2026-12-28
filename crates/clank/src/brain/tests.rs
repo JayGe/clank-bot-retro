@@ -143,3 +143,13 @@ fn another_ai_gives_its_opinion_but_no_orders() {
     let (system, turns, _) = &lock(&calls)[1];
     assert!(!system.contains("Clank") && turns.len() == 1 && turns[0].content == "Is tea good?");
 }
+
+#[test]
+fn he_never_starts_a_call_nobody_asked_for() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut brain, _) =
+        brain(&folder, &["[smug] Your desk is mine. [call: ChatGPT]", "[happy] Sure. [call: ChatGPT]"]);
+    assert_eq!(brain.answer("What do you think of my Google Home?", no_photo).unwrap().call, None);
+    assert!(!brain.memory.turns().last().unwrap().content.contains("[call"), "he would copy it next time");
+    assert!(brain.answer("Put me through to ChatGPT.", no_photo).unwrap().call.is_some());
+}

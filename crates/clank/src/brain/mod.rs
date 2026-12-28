@@ -80,6 +80,12 @@ impl Reply {
         self.spoken = format!("{} {words}", self.spoken).trim().into();
     }
 
+    fn drop_call(&mut self) {
+        if let Some(name) = self.call.take() {
+            self.endings = self.endings.replace(&format!(" [call: {name}]"), "");
+        }
+    }
+
     fn acted(&self) -> bool {
         self.sleep
             || self.off
@@ -101,6 +107,13 @@ impl Reply {
             });
         }
     }
+}
+
+fn asks_for_a_call(said: &str) -> bool {
+    let said = said.to_lowercase();
+    let words: Vec<_> = said.split(|letter: char| !letter.is_alphanumeric()).collect();
+    let ways = ["put", "patch", "connect", "transfer", "talk", "speak", "chat", "call", "phone", "ring", "dial"];
+    words.iter().any(|word| ways.contains(word)) || said.contains("get me ")
 }
 
 fn pair(value: &str) -> (String, String) {
@@ -195,6 +208,9 @@ Right now your thinking is done by {} ({}). AIs you can use: {}.\nBots you can p
                 last.content = format!("{asked}\n\n{PHOTO_NOTE}");
             }
             reply = parse(&self.ais.first_answer(|one| one.ai.ask(&self.system(&now, one), &turns, Some(&photo)))?);
+        }
+        if !asks_for_a_call(said) {
+            reply.drop_call();
         }
         reply.never_silent(looked);
         if let Some((name, question)) = &reply.asks {

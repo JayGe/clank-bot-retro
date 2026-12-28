@@ -8,7 +8,7 @@ use crate::audio::sound::chime;
 use crate::audio::voice::Voice;
 use crate::brain::Brain;
 pub use crate::robot::mind::Mind;
-use crate::robot::phrases::{is_enough, is_goodbye, is_yes};
+use crate::robot::phrases::{is_enough, is_for_him, is_goodbye, is_yes};
 use crate::robot::shared::title;
 pub use crate::robot::shared::{Event, Shared};
 use crate::sight::camera::{Camera, to_jpeg};
@@ -324,25 +324,31 @@ impl Robot {
             (self.power_off)()?;
             return Ok(None);
         }
+        let waiting = self.route(said, matches!(start, Start::Called), &mut watching)?;
+        Ok((!waiting && self.may_chat()).then_some(Start::Chat))
+    }
+
+    fn route(&mut self, said: &str, called: bool, watching: &mut Option<Watching>) -> Result<bool> {
         let line = lock(&self.shared.view).line.clone();
+        let name = &self.brain.character.name;
         match line {
-            Some(_) if is_goodbye(said, &self.brain.character.name) => {
+            Some(_) if is_goodbye(said, name) => {
                 self.shared.change(|view| (view.line, view.mood) = (None, Mood::Happy));
                 self.speak(BACK_AGAIN, BACK_AGAIN);
             }
-            Some(ai) if self.brain.is_ai(&ai) => {
-                let words = self.brain.talk_to(&ai, said)?;
+            Some(line) if !called && !is_for_him(said, name) => {
+                if !self.brain.is_ai(&line) {
+                    let job = self.brain.bots.talk(&line, said)?;
+                    self.mind.expect(Some(job));
+                    return Ok(true);
+                }
+                let words = self.brain.talk_to(&line, said)?;
                 self.shared.change(|view| view.mood = Mood::Neutral);
                 self.speak(&words, &words);
             }
-            Some(bot) => {
-                let job = self.brain.bots.talk(&bot, said)?;
-                self.mind.expect(Some(job));
-                return Ok(None);
-            }
-            None => self.respond(said, None, &mut watching)?,
+            _ => self.respond(said, None, watching)?,
         }
-        Ok(self.may_chat().then_some(Start::Chat))
+        Ok(false)
     }
 
     fn may_chat(&self) -> bool {

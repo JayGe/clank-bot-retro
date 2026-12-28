@@ -9,8 +9,8 @@ cargo run --release -- connect chief of staff
 It walks you through three steps and ends with a real test message to the Bot. Then just talk:
 
 - **"Have my chief of staff find a dentist."** Clank passes it on and tells you when the answer comes.
-- **"Put me through to my chief of staff."** Now every word goes to that Bot, and Clank speaks its answers. Say
-  "goodbye" to get Clank back.
+- **"Put me through to my chief of staff."** Now what you say goes to that Bot, and Clank speaks its answers. Say
+  "goodbye" to get Clank back. Start with his name, or ask "What do you see?", and Clank answers that one himself.
 
 A Bot starts a new run for each message, so an answer takes as long as the Bot needs. It can ask you a question or put a
 card on the screen, and its answer still arrives if Clank was restarted in between.

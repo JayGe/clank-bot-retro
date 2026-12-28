@@ -361,3 +361,25 @@ fn a_broken_ai_never_locks_him_out() {
     assert_eq!(lock(&heard)[1], "Still here.");
     assert!((0..30).all(|_| clank.brain.talk_to("grok", "and?").is_ok()));
 }
+
+#[test]
+fn during_a_bot_call_clank_answers_what_is_meant_for_him() {
+    for said in ["What do you see?", "Clank, what is this?", "Hey Clank, look here."] {
+        let folder = tempfile::tempdir().unwrap();
+        let (mut clank, _, heard, web) = robot(&folder, said);
+        clank.shared.change(|view| view.line = Some("finance".into()));
+        clank.handle(Event::Talk);
+        assert!(lock(&web.1).is_empty(), "{said} went to the Bot");
+        assert_eq!(*lock(&heard), ["[sigh] Indeed."]);
+        assert_eq!(clank.shared.view().line.as_deref(), Some("finance"));
+    }
+}
+
+#[test]
+fn calling_clank_by_name_during_a_bot_call_reaches_clank() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _, heard, web) = robot(&folder, "Hey Clank, how are you?");
+    clank.shared.change(|view| view.line = Some("finance".into()));
+    clank.converse(Start::Called).unwrap();
+    assert!(lock(&web.1).is_empty() && lock(&heard).len() == 1);
+}
