@@ -1,0 +1,185 @@
+use crate::face::canvas::{Bent, Canvas, Rgb, WHITE};
+use crate::state::{Mood, Phase, View};
+use std::f32::consts::PI;
+
+const WIDE: f32 = 100.0;
+const EASE: f32 = 0.22;
+const GLANCE_SECONDS: f32 = 2.7;
+
+#[derive(Clone, Copy)]
+struct Mark {
+    x: f32,
+    y: f32,
+    across: f32,
+    down: f32,
+    bend: f32,
+    thick: f32,
+}
+
+type Marks = [Mark; 3];
+
+impl Mark {
+    fn toward(self, goal: Self, ease: f32) -> Self {
+        let mix = |from: f32, to: f32| from + (to - from) * ease;
+        Self {
+            x: mix(self.x, goal.x),
+            y: mix(self.y, goal.y),
+            across: mix(self.across, goal.across),
+            down: mix(self.down, goal.down),
+            bend: mix(self.bend, goal.bend),
+            thick: mix(self.thick, goal.thick),
+        }
+    }
+}
+
+fn mood(mood: Mood, side: f32) -> Mark {
+    let pill = Mark { x: side * 78.0, y: 0.0, across: 16.0, down: -112.0, bend: 0.0, thick: 84.0 };
+    let wide = Mark { x: side * WIDE, ..pill };
+    match mood {
+        Mood::Neutral => pill,
+        Mood::Curious if side > 0.0 => Mark { y: -20.0, down: -150.0, ..pill },
+        Mood::Curious => Mark { down: -76.0, ..pill },
+        Mood::Surprised => Mark { x: side * 106.0, across: 0.0, down: -16.0, thick: 150.0, ..pill },
+        Mood::Happy => Mark { across: 112.0, down: 0.0, bend: -70.0, thick: 44.0, ..wide },
+        Mood::Love => Mark { across: 116.0, down: 0.0, bend: -92.0, thick: 60.0, ..wide },
+        Mood::Sad => Mark { y: 26.0, across: 84.0, down: side * 50.0, bend: -14.0, thick: 54.0, ..wide },
+        Mood::Offended => Mark { across: 92.0, down: side * -56.0, thick: 62.0, ..wide },
+        Mood::Smug => Mark { y: side * -9.0, across: 88.0, down: -8.0, thick: 54.0, ..wide },
+        Mood::Sleepy => Mark { y: 34.0, across: 100.0, down: 0.0, bend: 34.0, thick: 26.0, ..wide },
+    }
+}
+
+fn pose(view: &View, now: f32) -> Marks {
+    let middle = Mark { x: 0.0, y: 0.0, across: 0.0, down: 0.0, bend: 0.0, thick: 0.0 };
+    if view.phase == Phase::Thinking {
+        let dot = |place: f32| {
+            let hop = (now * 5.0 - place * 0.9).sin().max(0.0);
+            Mark { x: place * 116.0, y: -44.0 * hop, thick: 74.0 + 14.0 * hop, ..middle }
+        };
+        return [dot(-1.0), dot(0.0), dot(1.0)];
+    }
+    let mood = if matches!(view.phase, Phase::Listening | Phase::Looking) { Mood::Neutral } else { view.mood };
+    [self::mood(mood, -1.0), middle, self::mood(mood, 1.0)]
+}
+
+fn glance(phase: Phase, now: f32) -> (f32, f32) {
+    let turn = (now / GLANCE_SECONDS).floor();
+    match phase {
+        Phase::Idle => ((turn * 2.4).sin() * 62.0, (turn * 1.7).cos() * 26.0),
+        Phase::Speaking => ((turn * 2.4).sin() * 22.0, 0.0),
+        Phase::Listening => (0.0, -12.0),
+        Phase::Thinking | Phase::Looking => (0.0, 0.0),
+    }
+}
+
+pub(super) struct Place {
+    pub x: f32,
+    pub y: f32,
+    pub scale: f32,
+    pub toward: Option<(f32, f32)>,
+}
+
+pub(super) struct Eyes {
+    pub accent: Rgb,
+    marks: Option<Marks>,
+    gaze: (f32, f32),
+    next_blink: f32,
+    blink_from: f32,
+}
+
+impl Eyes {
+    pub fn new(accent: Rgb) -> Self {
+        Self { accent, marks: None, gaze: (0.0, 0.0), next_blink: 0.0, blink_from: f32::MIN }
+    }
+
+    fn open(&mut self, view: &View, now: f32) -> f32 {
+        if now > self.next_blink {
+            if self.next_blink > 0.0 {
+                self.blink_from = now;
+            }
+            self.next_blink = now + 2.2 + (now * 7.31).sin().abs() * 3.8;
+        }
+        let progress = (now - self.blink_from) / 0.2;
+        let blinks = view.phase != Phase::Thinking && (0.0..=1.0).contains(&progress);
+        if blinks { 1.0 - 0.94 * (progress * PI).sin() } else { 1.0 }
+    }
+
+    pub fn draw(&mut self, canvas: &mut Canvas, view: &View, now: f32, place: &Place) {
+        let goal = pose(view, now);
+        let marks = self.marks.map_or(goal, |from| {
+            let mut index = 0..;
+            from.map(|mark| index.next().map_or(mark, |index: usize| mark.toward(goal[index], EASE)))
+        });
+        self.marks = Some(marks);
+        let toward = place.toward.unwrap_or_else(|| glance(view.phase, now));
+        self.gaze.0 += (toward.0 - self.gaze.0) * EASE;
+        self.gaze.1 += (toward.1 - self.gaze.1) * EASE;
+        let open = self.open(view, now);
+        let loud = match view.phase {
+            Phase::Speaking | Phase::Listening => view.loudness.clamp(0.0, 1.0),
+            _ => 0.0,
+        };
+        let color = if view.mood == Mood::Love && view.phase != Phase::Thinking { self.accent } else { WHITE };
+        for mark in marks.iter().filter(|mark| mark.thick > 1.0) {
+            let nearer = 1.0 - 0.002 * self.gaze.0 * mark.x.signum();
+            let stretch = open * (1.0 + 0.3 * loud);
+            let shape = Bent {
+                x: place.x + (mark.x + self.gaze.0) * place.scale,
+                y: place.y + (mark.y + self.gaze.1 - 26.0 * loud) * place.scale,
+                across: mark.across * nearer * place.scale,
+                down: mark.down * place.scale,
+                bend: mark.bend * place.scale,
+                thick: mark.thick * nearer * place.scale,
+                open: stretch,
+            };
+            canvas.bent(&shape, color);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::face::canvas::SCREEN;
+
+    fn lit(phase: Phase, loudness: f32) -> Vec<(usize, usize)> {
+        let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
+        let view = View { phase, loudness, ..View::default() };
+        let place = Place { x: 360.0, y: 360.0, scale: 1.0, toward: Some((0.0, 0.0)) };
+        Eyes::new(WHITE).draw(&mut canvas, &view, 0.3, &place);
+        let pixels: Vec<u32> = canvas.pixels().collect();
+        (0..pixels.len()).filter(|at| pixels[*at] == 0x00f0_ece2).map(|at| (at % 720, at / 720)).collect()
+    }
+
+    fn columns(lit: &[(usize, usize)]) -> usize {
+        let seen = |x: usize| lit.iter().any(|(at, _)| *at == x);
+        (1..720).filter(|x| seen(*x) && !seen(x - 1)).count()
+    }
+
+    #[test]
+    fn he_has_two_plain_eyes_and_thinks_in_three_dots() {
+        assert_eq!((columns(&lit(Phase::Idle, 0.0)), columns(&lit(Phase::Thinking, 0.0))), (2, 3));
+    }
+
+    #[test]
+    fn his_eyes_move_with_his_voice() {
+        let top = |loudness: f32| lit(Phase::Speaking, loudness).iter().map(|(_, y)| *y).min().unwrap();
+        assert!(top(1.0) + 30 < top(0.0));
+    }
+
+    #[test]
+    fn he_never_jumps_from_one_look_to_another() {
+        let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
+        let mut eyes = Eyes::new(WHITE);
+        let place = Place { x: 360.0, y: 360.0, scale: 1.0, toward: None };
+        let mut last = None::<Marks>;
+        for frame in 0..90 {
+            let mood = Mood::ALL[frame / 10].1;
+            eyes.draw(&mut canvas, &View { mood, ..View::default() }, frame as f32 / 30.0, &place);
+            let now = eyes.marks.unwrap();
+            let moved = last.map_or(0.0, |last| (last[0].down - now[0].down).abs());
+            assert!(moved < 50.0, "jumped {moved} at frame {frame}");
+            last = Some(now);
+        }
+    }
+}

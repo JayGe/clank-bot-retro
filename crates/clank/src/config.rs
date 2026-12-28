@@ -32,7 +32,16 @@ pub enum Provider {
     Grok,
     OpenAi,
     Claude,
+    Own,
     Demo,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OwnAi {
+    pub name: String,
+    pub url: String,
+    pub model: String,
+    pub key: Option<Key>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -83,6 +92,7 @@ pub struct Config {
     pub grok_key: Option<Key>,
     pub openai_key: Option<Key>,
     pub claude_key: Option<Key>,
+    pub own: Option<OwnAi>,
     pub bots: Vec<BotLink>,
     pub character: String,
     pub voice: Option<String>,
@@ -121,12 +131,22 @@ impl Config {
         let degrees = |name: &str| settings.get(name).and_then(|value| value.parse().ok()).unwrap_or(0.0);
         let on_the_robot = cfg!(target_os = "linux");
         let wanted = settings.get("CLANK_AI").unwrap_or("grok").to_lowercase();
-        let provider = match wanted.as_str() {
-            "grok" if grok_key.is_some() => Provider::Grok,
-            "openai" if openai_key.is_some() => Provider::OpenAi,
-            "claude" if claude_key.is_some() => Provider::Claude,
-            _ => Provider::Demo,
-        };
+        let own = settings.get("CLANK_OWN_URL").zip(settings.get("CLANK_OWN_MODEL")).map(|(url, model)| OwnAi {
+            name: settings.get("CLANK_OWN_NAME").unwrap_or("my own AI").into(),
+            url: url.into(),
+            model: model.into(),
+            key: key("CLANK_OWN_KEY"),
+        });
+        let ready = [
+            ("grok", Provider::Grok, grok_key.is_some()),
+            ("openai", Provider::OpenAi, openai_key.is_some()),
+            ("claude", Provider::Claude, claude_key.is_some()),
+            ("own", Provider::Own, own.is_some()),
+            ("demo", Provider::Demo, true),
+        ];
+        let wanted = if wanted == "chatgpt" { "openai".into() } else { wanted };
+        let chosen = ready.iter().find(|(name, _, ready)| *ready && *name == wanted);
+        let provider = chosen.or_else(|| ready.iter().find(|(_, _, ready)| *ready)).map_or(Provider::Demo, |one| one.1);
         Self {
             home: home.into(),
             provider,
@@ -134,6 +154,7 @@ impl Config {
             grok_key,
             openai_key,
             claude_key,
+            own,
             bots: settings.bots(),
             character: owned("CLANK_CHARACTER").unwrap_or_else(|| "clank".into()),
             voice: owned("CLANK_VOICE"),
@@ -157,6 +178,16 @@ impl Config {
         }
     }
 
+    pub fn ai_name(&self, provider: Provider) -> String {
+        match provider {
+            Provider::Grok => "Grok".into(),
+            Provider::OpenAi => "ChatGPT".into(),
+            Provider::Claude => "Claude".into(),
+            Provider::Own => self.own.as_ref().map(|own| own.name.clone()).unwrap_or_default(),
+            Provider::Demo => "Demo".into(),
+        }
+    }
+
     pub fn data(&self, name: &str) -> PathBuf {
         self.home.join("data").join(name)
     }
@@ -175,6 +206,20 @@ mod tests {
         assert_eq!(config("CLANK_AI=grok\nXAI_API_KEY=\n").provider, Provider::Demo);
         assert_eq!(config("CLANK_AI=grok\nXAI_API_KEY=\"abc\"\n").provider, Provider::Grok);
         assert_eq!(config("# XAI_API_KEY=abc\n").provider, Provider::Demo);
+        assert_eq!(config("CLANK_AI=demo\nXAI_API_KEY=abc\n").provider, Provider::Demo);
+    }
+
+    #[test]
+    fn any_one_key_is_enough() {
+        for (key, provider) in [
+            ("OPENAI_API_KEY=k", Provider::OpenAi),
+            ("ANTHROPIC_API_KEY=k", Provider::Claude),
+            ("CLANK_OWN_URL=http://localhost:11434/v1\nCLANK_OWN_MODEL=llama", Provider::Own),
+        ] {
+            assert_eq!(config(key).provider, provider);
+            assert_eq!(config(&format!("CLANK_AI=grok\n{key}")).provider, provider);
+        }
+        assert_eq!(config("CLANK_AI=ChatGPT\nXAI_API_KEY=k\nOPENAI_API_KEY=k").provider, Provider::OpenAi);
     }
 
     #[test]

@@ -1,5 +1,6 @@
 use crate::bots::Status;
 use crate::robot::Shared;
+use crate::state::Sender;
 use anyhow::Result;
 use axum::extract::{Request, State};
 use axum::http::{StatusCode, header::AUTHORIZATION};
@@ -28,7 +29,7 @@ struct JobNews {
 }
 
 #[derive(Serialize, Deserialize, JsonSchema)]
-pub struct Card {
+pub struct Note {
     pub title: String,
     #[serde(default)]
     pub text: String,
@@ -77,8 +78,8 @@ impl Tools {
     }
 
     #[tool(description = "Show a short notification on Clank's screen.")]
-    async fn show_card(&self, Parameters(card): Parameters<Card>) -> String {
-        self.robot.card(&card.title, &card.text, card.aloud);
+    async fn show_card(&self, Parameters(card): Parameters<Note>) -> String {
+        self.robot.card(Sender::Bot, &card.title, &card.text, card.aloud);
         "Clank will show it.".into()
     }
 
@@ -109,8 +110,8 @@ pub fn for_bots(robot: Arc<Shared>, key: &str) -> Router {
     Router::new().nest_service("/mcp", service).layer(from_fn_with_state(Arc::<str>::from(key), needs_key))
 }
 
-async fn notify(State(robot): State<Arc<Shared>>, Json(card): Json<Card>) -> StatusCode {
-    robot.card(&card.title, &card.text, card.aloud);
+async fn notify(State(robot): State<Arc<Shared>>, Json(card): Json<Note>) -> StatusCode {
+    robot.card(Sender::App, &card.title, &card.text, card.aloud);
     StatusCode::NO_CONTENT
 }
 
@@ -176,7 +177,9 @@ mod tests {
         assert_eq!(answer("made-up"), UNKNOWN_JOB);
         assert!(events.try_recv().is_err());
         assert_eq!(answer(&id), "Clank will say it.");
-        assert!(matches!(events.try_recv(), Ok(Event::Card { title, aloud: true, .. }) if title == "Finance"));
+        assert!(
+            matches!(events.try_recv(), Ok(Event::Card { card, aloud: true }) if card.title == "Finance" && card.from == Sender::Bot)
+        );
     }
 
     #[test]
@@ -189,6 +192,6 @@ mod tests {
         assert!(ureq::post(&url).content_type("text/plain").send("{\"title\":\"x\"}").is_err());
         assert!(events.try_recv().is_err());
         ureq::post(&url).send_json(json!({"title": "Tea"})).unwrap();
-        assert!(matches!(events.try_recv(), Ok(Event::Card { aloud: false, .. })));
+        assert!(matches!(events.try_recv(), Ok(Event::Card { card, aloud: false }) if card.from == Sender::App));
     }
 }

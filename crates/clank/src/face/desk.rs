@@ -1,4 +1,4 @@
-use crate::face::{BLACK, CORAL, Canvas, Rgb, WHITE};
+use crate::face::canvas::{BLACK, CORAL, Canvas, Rgb, WHITE};
 use crate::neck::Neck;
 use tiny_skia::PathBuilder;
 

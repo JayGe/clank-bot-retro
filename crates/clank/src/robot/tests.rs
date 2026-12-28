@@ -2,7 +2,7 @@ use super::*;
 use crate::audio::sound::Meter;
 use crate::bots::Status;
 use crate::bots::tests::{Fake, bots};
-use crate::brain::Ai;
+use crate::brain::ai::{Ai, Ais, Choice};
 use crate::brain::memory::Turn;
 use crate::character::Character;
 use std::sync::Mutex;
@@ -68,11 +68,24 @@ impl Ai for Echo {
             ("look", None) => Ok("[look]".into()),
             (_, Some(_)) => Ok("[surprised] A mug.".into()),
             ("humor", _) => Ok("[smug] Fine. [set: humor | 60] [timer: 10m | tea]".into()),
+            ("private: put me through to chatgpt", _) => Ok("[happy] Here you go. [call: chat gpt]".into()),
             ("off", _) => Ok("[sad] If I must. [off]".into()),
             ("night", _) => Ok("[sleepy] Good night. [sleep]".into()),
             ("mail", _) => Ok("[smug] My staff will do it. [bot: inbox | check mail]".into()),
             _ => Ok("[smug] [sigh] Indeed.".into()),
         }
+    }
+}
+
+struct Guest;
+
+impl Ai for Guest {
+    fn model(&self) -> &str {
+        "guest"
+    }
+    fn ask(&self, system: &str, turns: &[Turn], _: Option<&[u8]>) -> Result<String> {
+        assert!(!system.contains("Clank") && turns.iter().all(|turn| !turn.content.contains("private")));
+        Ok(format!("[off] Turn {}.", turns.len()))
     }
 }
 
@@ -89,7 +102,10 @@ color: #000000
 x",
     )
     .unwrap();
-    let brain = Brain::new(Box::new(Echo), staff, character, folder.path()).unwrap();
+    let ais = [("Grok", Box::new(Echo) as Box<dyn Ai>), ("ChatGPT", Box::new(Guest))];
+    let ais = ais.into_iter().map(|(name, ai)| Choice { name: name.into(), ai }).collect();
+    let ais = Ais::open(ais, folder.path().join("ai.json")).unwrap();
+    let brain = Brain::new(ais, staff, character, folder.path()).unwrap();
     let heard = Heard::default();
     let voice = Box::new(Loud(heard.clone()));
     (
@@ -214,7 +230,7 @@ fn quitting_skips_waiting_work_and_puts_the_ears_away() {
     let freed = Arc::new(AtomicBool::new(false));
     clank.ears = Box::new(Heavy(freed.clone()));
     let shared = clank.shared.clone();
-    shared.card("Finance", "Still waiting.", true);
+    shared.card(Sender::Bot, "Finance", "Still waiting.", true);
     shared.quit();
     let (done, finished) = channel();
     std::thread::spawn(move || {
@@ -231,7 +247,10 @@ fn it_watches_only_during_a_conversation_and_lets_go_of_the_camera_for_a_photo()
     let (mut clank, _, heard, _) = robot(&folder, "look");
     let in_use = Arc::new(AtomicBool::new(false));
     (clank.camera, clank.follow) = (Box::new(Mug(in_use.clone())), true);
-    clank.handle(Event::Card { title: "Tea".into(), text: String::new(), aloud: false });
+    clank.handle(Event::Card {
+        card: Card { title: "Tea".into(), text: String::new(), from: Sender::Bot },
+        aloud: false,
+    });
     assert!(!in_use.load(Ordering::Relaxed), "a card switched the camera on");
     clank.handle(Event::Talk);
     assert_eq!(*lock(&heard), ["A mug."]);
@@ -242,7 +261,10 @@ fn it_watches_only_during_a_conversation_and_lets_go_of_the_camera_for_a_photo()
 fn a_touch_puts_a_card_away_before_it_starts_a_talk() {
     let folder = tempfile::tempdir().unwrap();
     let (mut clank, events, _, _) = robot(&folder, "hello");
-    clank.handle(Event::Card { title: "Tea".into(), text: "Ready.".into(), aloud: false });
+    clank.handle(Event::Card {
+        card: Card { title: "Tea".into(), text: "Ready.".into(), from: Sender::Bot },
+        aloud: false,
+    });
     clank.shared.touch();
     assert!(clank.shared.view().card.is_none() && events.try_recv().is_err());
     clank.shared.touch();
@@ -330,7 +352,10 @@ fn asleep_he_holds_messages_until_someone_wakes_him() {
     let (mut clank, events, heard) = talkative(&folder, &["night", "hello", "thanks"]);
     clank.handle(Event::Talk);
     assert_eq!(clank.shared.view().rest, Rest::Asked);
-    clank.handle(Event::Card { title: "Finance".into(), text: "Paid.".into(), aloud: true });
+    clank.handle(Event::Card {
+        card: Card { title: "Finance".into(), text: "Paid.".into(), from: Sender::Bot },
+        aloud: true,
+    });
     clank.handle(Event::Rival("Apple HomePod"));
     assert_eq!(*lock(&heard), ["Good night."]);
     clank.handle(Event::Called);
@@ -360,4 +385,17 @@ fn night_can_run_past_midnight() {
     let night = Some((at("22:30"), at("07:00")));
     assert!(is_night(night, at("23:00")) && is_night(night, at("06:59")));
     assert!(!is_night(night, at("07:00")) && !is_night(night, at("12:00")) && !is_night(None, at("23:00")));
+}
+
+#[test]
+fn he_puts_you_through_to_another_ai_that_can_only_talk() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _events, heard, _) = robot(&folder, "private: put me through to chatgpt");
+    clank.handle(Event::Talk);
+    for said in ["hello", "and again", "goodbye"] {
+        clank.ears = Box::new(Said(said));
+        clank.handle(Event::Talk);
+    }
+    assert_eq!(*lock(&heard), ["Here you go.", "Turn 1.", "Turn 3.", "It's me again."]);
+    assert!(!clank.mind.asked_to_turn_off && clank.shared.view().line.is_none());
 }

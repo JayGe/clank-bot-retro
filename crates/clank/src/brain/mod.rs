@@ -1,21 +1,19 @@
+pub mod ai;
 pub mod memory;
 
 use crate::Plain;
 use crate::bots::Bots;
-use crate::brain::memory::{Memory, Role, Turn};
+use crate::brain::ai::Ais;
+use crate::brain::memory::{Memory, Role, Turn, trim};
 use crate::character::Character;
-use crate::config::{Config, Key, Provider};
 use crate::dials::Dials;
 use crate::speech::{Piece, SOUNDS, pieces, plain, speakable};
 use crate::state::Mood;
 use crate::timers::Timers;
 use anyhow::Result;
-use base64::{Engine, prelude::BASE64_STANDARD};
 use jiff::ZonedDateTime;
-use serde_json::{Value, json};
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 
 const LOOK_RULE: &str = "\nIf you need to see something to answer, reply with only [look]. You will then get a photo.";
 const PHOTO_NOTE: &str = "(This is the photo you asked for, just taken by your camera. Answer now from what it shows.)";
@@ -36,6 +34,9 @@ If a job below is waiting for the person to answer and they just answered it, en
 said]. Tell them about jobs when they ask what their Bots are doing. Never claim a job is finished unless it says so.
 If the person asks to talk to a Bot themselves, be put through or call it, end with [call: name]. Everything they \
 say then goes straight to that Bot until they say goodbye.
+You can think with any of the AIs listed below. If the person asks you to switch to one, end with [ai: name]. You stay \
+yourself. If they want to know what another one says, end with [ask: name | the full question]. If they want to talk to \
+it themselves, use [call: name], as for a Bot.
 For a timer, alarm or reminder, end with [timer: when | what for]. When is a length such as 90s, 10m or 1h30m, a time \
 such as 15:30, or a day and time such as 2026-01-31 15:30. To cancel one, end with [cancel: what for] or [cancel: all].
 You have dials from 0 to 100. Humor is how much you joke and tease: at 0 not at all, at 100 constantly. Honesty is how \
@@ -65,6 +66,8 @@ pub struct Reply {
     pub timers: Vec<(String, String)>,
     pub cancelled: Vec<String>,
     pub dials: Vec<(String, String)>,
+    pub ai: Option<String>,
+    pub asks: Option<(String, String)>,
     pub sleep: bool,
     pub off: bool,
 }
@@ -76,7 +79,10 @@ impl Reply {
     }
 
     fn acted(&self) -> bool {
-        self.sleep || self.off || !(self.timers.is_empty() && self.cancelled.is_empty() && self.dials.is_empty())
+        self.sleep
+            || self.off
+            || self.ai.is_some()
+            || !(self.timers.is_empty() && self.cancelled.is_empty() && self.dials.is_empty())
     }
 
     fn never_silent(&mut self, looked: bool) {
@@ -85,6 +91,7 @@ impl Reply {
             self.say(match (self.job.as_ref().or(self.answers.as_ref()), self.facts.is_empty()) {
                 (Some(_), _) => "I'll pass that on.",
                 (None, _) if self.call.is_some() => "Putting you through.",
+                (None, _) if self.asks.is_some() => return,
                 (None, false) => "I'll remember that.",
                 (None, true) if self.acted() => "Done.",
                 (None, true) if looked => "I looked, but I'm not sure what I'm seeing.",
@@ -117,6 +124,8 @@ pub fn parse(raw: &str) -> Reply {
             }
             "cancel" if !value.is_empty() => reply.cancelled.push(value.into()),
             "set" if value.contains('|') => reply.dials.push(pair(value)),
+            "ai" if !value.is_empty() => reply.ai = Some(value.into()),
+            "ask" if value.contains('|') => reply.asks = Some(pair(value)),
             "sleep" => reply.sleep = true,
             "off" => reply.off = true,
             "remember" if !value.is_empty() => reply.facts.push(value.into()),
@@ -126,142 +135,9 @@ pub fn parse(raw: &str) -> Reply {
     reply
 }
 
-pub trait Ai: Send + Sync {
-    fn model(&self) -> &str;
-    fn ask(&self, system: &str, turns: &[Turn], photo: Option<&[u8]>) -> Result<String>;
-}
-
-fn post(url: &str, headers: &[(&str, &str)], body: &Value) -> Result<Value> {
-    let mut request =
-        ureq::post(url).config().timeout_global(Some(Duration::from_secs(60))).http_status_as_error(false).build();
-    for (name, value) in headers {
-        request = request.header(*name, *value);
-    }
-    let mut answer = request.send_json(body).map_err(|problem| {
-        eprintln!("AI: {problem}");
-        Plain::error("I can't reach my AI. Is the internet working?")
-    })?;
-    match answer.status().as_u16() {
-        200 => Ok(answer.body_mut().read_json()?),
-        401 | 403 => Err(Plain::error("My AI key was not accepted.")),
-        429 => Err(Plain::error("My AI account is out of credit or too busy.")),
-        other => anyhow::bail!("the AI answered with status {other}"),
-    }
-}
-
-fn messages(turns: &[Turn], picture: Option<Value>, text_type: &str) -> Vec<Value> {
-    let mut messages: Vec<Value> = turns.iter().map(|turn| json!(turn)).collect();
-    if let (Some(picture), Some(last)) = (picture, messages.last_mut()) {
-        last["content"] = json!([picture, {"type": text_type, "text": last["content"]}]);
-    }
-    messages
-}
-
-struct Responses {
-    url: &'static str,
-    key: Key,
-    model: String,
-    effort: &'static str,
-}
-
-impl Responses {
-    fn body(&self, system: &str, turns: &[Turn], photo: Option<&[u8]>) -> Value {
-        let picture = photo.map(|photo| {
-            let data = BASE64_STANDARD.encode(photo);
-            json!({"type": "input_image", "image_url": format!("data:image/jpeg;base64,{data}")})
-        });
-        json!({
-            "model": self.model, "instructions": system, "input": messages(turns, picture, "input_text"),
-            "store": false, "reasoning": {"effort": self.effort},
-        })
-    }
-}
-
-fn joined(parts: &Value) -> String {
-    let parts = parts.as_array().into_iter().flatten();
-    parts.filter_map(|part| part["text"].as_str()).collect()
-}
-
-fn last_message(answer: &Value) -> String {
-    let mut items = answer["output"].as_array().into_iter().flatten();
-    items.rfind(|item| item["type"] == "message").map(|item| joined(&item["content"])).unwrap_or_default()
-}
-
-impl Ai for Responses {
-    fn model(&self) -> &str {
-        &self.model
-    }
-
-    fn ask(&self, system: &str, turns: &[Turn], photo: Option<&[u8]>) -> Result<String> {
-        let key = self.key.bearer();
-        Ok(last_message(&post(self.url, &[("Authorization", &key)], &self.body(system, turns, photo))?))
-    }
-}
-
-struct Claude {
-    key: Key,
-    model: String,
-}
-
-impl Ai for Claude {
-    fn model(&self) -> &str {
-        &self.model
-    }
-
-    fn ask(&self, system: &str, turns: &[Turn], photo: Option<&[u8]>) -> Result<String> {
-        let picture = photo.map(|photo| {
-            let source = json!({"type": "base64", "media_type": "image/jpeg", "data": BASE64_STANDARD.encode(photo)});
-            json!({"type": "image", "source": source})
-        });
-        let messages = messages(turns, picture, "text");
-        let body = json!({"model": self.model, "max_tokens": 1024, "system": system, "messages": messages});
-        let headers = [("x-api-key", self.key.reveal()), ("anthropic-version", "2023-06-01")];
-        Ok(joined(&post("https://api.anthropic.com/v1/messages", &headers, &body)?["content"]))
-    }
-}
-
-struct Demo;
-
-impl Ai for Demo {
-    fn model(&self) -> &str {
-        "a demo with no AI connected"
-    }
-
-    fn ask(&self, _: &str, turns: &[Turn], photo: Option<&[u8]>) -> Result<String> {
-        let said = turns.last().map_or("", |turn| turn.content.as_str());
-        let wants_eyes =
-            ["look", "what is this", "what's this"].iter().any(|words| said.to_lowercase().contains(words));
-        Ok(match (photo, wants_eyes) {
-            (Some(_), _) => "[surprised] I took a photo, but I need an AI key to tell you what it shows.".into(),
-            (None, true) => "[look]".into(),
-            (None, false) => format!("[happy] I heard you say: {said} Add an AI key and I can really answer."),
-        })
-    }
-}
-
-pub fn choose(config: &Config) -> Box<dyn Ai> {
-    let model = |usual: &str| config.model.clone().unwrap_or_else(|| usual.into());
-    let key = |key: &Option<Key>| key.clone().unwrap_or_else(|| Key::new(""));
-    match config.provider {
-        Provider::Grok => Box::new(Responses {
-            url: "https://api.x.ai/v1/responses",
-            key: key(&config.grok_key),
-            model: model("grok-4.3"),
-            effort: if config.model.is_some() { "low" } else { "none" },
-        }),
-        Provider::OpenAi => Box::new(Responses {
-            url: "https://api.openai.com/v1/responses",
-            key: key(&config.openai_key),
-            model: model("gpt-6-luna"),
-            effort: "low",
-        }),
-        Provider::Claude => Box::new(Claude { key: key(&config.claude_key), model: model("claude-haiku-5-5") }),
-        Provider::Demo => Box::new(Demo),
-    }
-}
-
 pub struct Brain {
-    pub ai: Box<dyn Ai>,
+    pub ais: Ais,
+    aside: Vec<Turn>,
     pub memory: Memory,
     pub bots: Arc<Bots>,
     pub character: Character,
@@ -270,9 +146,10 @@ pub struct Brain {
 }
 
 impl Brain {
-    pub fn new(ai: Box<dyn Ai>, bots: Arc<Bots>, character: Character, data: &Path) -> Result<Self> {
+    pub fn new(ais: Ais, bots: Arc<Bots>, character: Character, data: &Path) -> Result<Self> {
         Ok(Self {
-            ai,
+            ais,
+            aside: Vec::new(),
             memory: Memory::open(data.join("memory.json"))?,
             timers: Timers::open(data.join("timers.json"))?,
             dials: Dials::open(data.join("dials.json"), &character)?,
@@ -281,7 +158,8 @@ impl Brain {
         })
     }
 
-    fn system(&self, now: &ZonedDateTime) -> String {
+    fn system(&self, now: &ZonedDateTime) -> Result<String> {
+        let ai = self.ais.now()?;
         let timers = self.timers.report(now);
         let timers = if timers.is_empty() { timers } else { format!("\n\nTimers and reminders set:{timers}") };
         let (clock, dials) = (now.strftime("%A %-d %B %Y, %H:%M"), self.dials.report());
@@ -291,36 +169,48 @@ impl Brain {
         let known = if facts.is_empty() { facts } else { format!("\n\nWhat you remember about this person:{facts}") };
         let jobs = self.bots.report();
         let jobs = if jobs.is_empty() { jobs } else { format!("\n\nJobs, oldest first:{jobs}") };
-        format!(
+        Ok(format!(
             "{}\n\n{}\n\nIt is {clock}. Your dials: {dials}.\n\
-Right now your thinking is done by: {}.\nBots you can pass jobs to: {bots}.{known}{jobs}{timers}",
+Right now your thinking is done by {} ({}). AIs you can use: {}.\nBots you can pass jobs to: {bots}.{known}{jobs}{timers}",
             self.character.words,
             rules(),
-            self.ai.model()
-        )
+            ai.name,
+            ai.ai.model(),
+            self.ais.names()
+        ))
     }
 
     pub fn answer(&mut self, said: &str, mut look: impl FnMut() -> Result<Vec<u8>>) -> Result<Reply> {
         let now = ZonedDateTime::now();
-        let system = self.system(&now);
+        let system = self.system(&now)?;
         let past = self.memory.turns();
         let mut turns = past[past.len().saturating_sub(TURNS_SENT)..].to_vec();
         turns.push(Turn::new(Role::User, said));
-        let mut reply = parse(&self.ai.ask(&(system.clone() + LOOK_RULE), &turns, None)?);
+        let mut reply = parse(&self.ais.now()?.ai.ask(&(system.clone() + LOOK_RULE), &turns, None)?);
         let looked = reply.look;
         if looked {
             let photo = look()?;
             if let Some(last) = turns.last_mut() {
                 last.content = format!("{said}\n\n{PHOTO_NOTE}");
             }
-            reply = parse(&self.ai.ask(&system, &turns, Some(&photo))?);
+            reply = parse(&self.ais.now()?.ai.ask(&system, &turns, Some(&photo))?);
         }
         reply.never_silent(looked);
+        if let Some((name, question)) = &reply.asks {
+            let words = self.ais.guest(name, &[Turn::new(Role::User, question)]);
+            let words = words.map(|words| format!("{name} says: {words}")).unwrap_or_else(|problem| excuse(&problem));
+            reply.say(&words);
+        }
         let answer = Turn::new(Role::Assistant, format!("[{}] {}{}", reply.mood.word(), reply.text, reply.endings));
         self.memory.keep([Turn::new(Role::User, said), answer], reply.facts.clone())?;
         let sent = reply.job.as_ref().map(|(bot, task)| self.bots.send(bot, task).map(drop));
         let replied = reply.answers.as_ref().map(|(job, words)| self.bots.reply(job, words));
-        let called = reply.call.as_ref().map(|name| self.bots.known(name).map(drop));
+        let called = reply.call.as_ref().filter(|name| self.ais.find(name).is_none());
+        let called = called.map(|name| self.bots.known(name).map(drop));
+        if reply.call.is_some() {
+            self.aside.clear();
+        }
+        let switched = reply.ai.as_ref().map(|name| self.ais.switch(name));
         if called.as_ref().is_some_and(Result::is_err) {
             reply.call = None;
         }
@@ -328,14 +218,35 @@ Right now your thinking is done by: {}.\nBots you can pass jobs to: {bots}.{know
         let cancelled: Vec<_> = cancelled.collect();
         let set = reply.timers.iter().map(|(when, label)| self.timers.add(when, label, &now));
         let turned = reply.dials.iter().map(|(dial, value)| self.dials.set(dial, value));
-        let done = [sent, replied, called].into_iter().flatten().chain(cancelled).chain(set).chain(turned);
+        let done = [sent, replied, called, switched].into_iter().flatten().chain(cancelled).chain(set).chain(turned);
         for problem in done.collect::<Vec<_>>().into_iter().filter_map(Result::err) {
-            let words =
-                problem.downcast_ref::<Plain>().map_or("But something went wrong with that.".into(), Plain::to_string);
-            reply.say(&words);
+            reply.say(&excuse(&problem));
         }
         Ok(reply)
     }
+
+    pub fn is_ai(&self, name: &str) -> bool {
+        self.ais.find(name).is_some()
+    }
+
+    pub fn talk_to(&mut self, name: &str, said: &str) -> Result<String> {
+        self.aside.push(Turn::new(Role::User, said));
+        trim(&mut self.aside, TURNS_SENT);
+        match self.ais.guest(name, &self.aside) {
+            Ok(words) => {
+                self.aside.push(Turn::new(Role::Assistant, &words));
+                Ok(words)
+            }
+            Err(problem) => {
+                self.aside.pop();
+                Err(problem)
+            }
+        }
+    }
+}
+
+fn excuse(problem: &anyhow::Error) -> String {
+    problem.downcast_ref::<Plain>().map_or("But something went wrong with that.".into(), Plain::to_string)
 }
 
 #[cfg(test)]

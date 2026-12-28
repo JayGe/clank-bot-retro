@@ -11,7 +11,7 @@ use crate::robot::shared::title;
 pub use crate::robot::shared::{Event, Shared};
 use crate::sight::camera::{Camera, to_jpeg};
 use crate::sight::follow::Follower;
-use crate::state::{Mood, Phase, Rest, View};
+use crate::state::{Card, Mood, Phase, Rest, Sender, View};
 use crate::{Plain, lock};
 use anyhow::Result;
 use jiff::ZonedDateTime;
@@ -196,13 +196,14 @@ impl Robot {
             Event::Called => self.converse(Start::Called),
             Event::Ring(words) => self.ring(&words),
             Event::Rival(rival) => self.resent(rival),
-            Event::Card { title, text, aloud } => self.show_card(title, text, aloud),
+            Event::Card { card, aloud } => self.show_card(card, aloud),
         }
     }
 
     fn ring(&mut self, words: &str) -> Result<()> {
+        let card = Card { title: words.into(), text: String::new(), from: Sender::Clank };
         self.shared.change(|view| {
-            (view.card, view.photo, view.mood) = (Some((words.into(), String::new())), None, Mood::Surprised);
+            (view.card, view.photo, view.mood) = (Some(card), None, Mood::Surprised);
             view.caption.clear();
         });
         for _ in 0..RINGS {
@@ -291,6 +292,11 @@ impl Robot {
                 self.shared.change(|view| (view.line, view.mood) = (None, Mood::Happy));
                 self.speak(BACK_AGAIN, BACK_AGAIN)?;
             }
+            Some(ai) if self.brain.is_ai(&ai) => {
+                let words = self.brain.talk_to(&ai, said)?;
+                self.shared.change(|view| view.mood = Mood::Neutral);
+                self.speak(&words, &words)?;
+            }
             Some(bot) => {
                 self.brain.bots.talk(&bot, said)?;
                 return Ok(None);
@@ -362,11 +368,11 @@ impl Robot {
         self.respond(&noticed, Some(Mood::Offended), &mut None)
     }
 
-    fn show_card(&mut self, title: String, text: String, aloud: bool) -> Result<()> {
-        let on_the_line = lock(&self.shared.view).line.as_ref().is_some_and(|bot| self::title(bot) == title);
-        let words = if on_the_line { text.clone() } else { format!("{title}. {text}") };
+    fn show_card(&mut self, card: Card, aloud: bool) -> Result<()> {
+        let on_the_line = lock(&self.shared.view).line.as_ref().is_some_and(|bot| title(bot) == card.title);
+        let words = if on_the_line { card.text.clone() } else { format!("{}. {}", card.title, card.text) };
         self.shared.change(|view| {
-            (view.card, view.photo, view.mood) = (Some((title, text)), None, Mood::Curious);
+            (view.card, view.photo, view.mood) = (Some(card), None, Mood::Curious);
             view.caption.clear();
         });
         if aloud {

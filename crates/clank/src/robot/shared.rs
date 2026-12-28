@@ -1,11 +1,11 @@
 use crate::audio::sound::Meter;
 use crate::bots::{Bots, Job, Status};
 use crate::lock;
-use crate::state::{Phase, Rest, View};
+use crate::state::{Card, Phase, Rest, Sender, View};
 use anyhow::Result;
 use jiff::ZonedDateTime;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::Sender;
+use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 
 pub enum Event {
@@ -13,7 +13,7 @@ pub enum Event {
     Called,
     Ring(String),
     Rival(&'static str),
-    Card { title: String, text: String, aloud: bool },
+    Card { card: Card, aloud: bool },
     Quit,
 }
 
@@ -26,7 +26,7 @@ impl From<&'static str> for Event {
 pub struct Shared {
     pub bots: Arc<Bots>,
     pub meter: Arc<Meter>,
-    events: Sender<Event>,
+    events: mpsc::Sender<Event>,
     pub(super) view: Mutex<View>,
     pub(super) stop: AtomicBool,
     leaving: AtomicBool,
@@ -43,7 +43,7 @@ fn short(text: &str, most: usize) -> String {
 }
 
 impl Shared {
-    pub fn new(bots: Arc<Bots>, events: Sender<Event>) -> Self {
+    pub fn new(bots: Arc<Bots>, events: mpsc::Sender<Event>) -> Self {
         Self {
             bots,
             meter: Arc::default(),
@@ -123,16 +123,16 @@ impl Shared {
         }
     }
 
-    pub fn card(&self, title: &str, text: &str, aloud: bool) {
-        self.tell(Event::Card { title: short(title, 60), text: short(text, 600), aloud });
+    pub fn card(&self, from: Sender, title: &str, text: &str, aloud: bool) {
+        self.tell(Event::Card { card: Card { title: short(title, 60), text: short(text, 600), from }, aloud });
     }
 
     pub fn job_changed(&self, id: &str, status: Status) -> Result<bool> {
         let Some(job) = self.bots.set(id, status)? else { return Ok(false) };
         match &job.status {
             Status::Working(_) => {}
-            Status::Asking(question) => self.card(&format!("{} asks", title(&job.bot)), question, true),
-            Status::Done(answer) => self.card(&title(&job.bot), answer, true),
+            Status::Asking(question) => self.card(Sender::Bot, &format!("{} asks", title(&job.bot)), question, true),
+            Status::Done(answer) => self.card(Sender::Bot, &title(&job.bot), answer, true),
         }
         Ok(true)
     }

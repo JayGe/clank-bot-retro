@@ -67,6 +67,20 @@ pub enum Rest {
     Night,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sender {
+    Bot,
+    App,
+    Clank,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Card {
+    pub title: String,
+    pub text: String,
+    pub from: Sender,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct View {
     pub phase: Phase,
@@ -74,7 +88,7 @@ pub struct View {
     pub caption: String,
     pub loudness: f32,
     pub photo: Option<Arc<Pixmap>>,
-    pub card: Option<(String, String)>,
+    pub card: Option<Card>,
     pub muted: bool,
     pub watching: bool,
     pub staff: String,

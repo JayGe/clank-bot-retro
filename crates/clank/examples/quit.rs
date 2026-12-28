@@ -1,7 +1,8 @@
 use clank::audio::ears::Whisper;
 use clank::audio::voice::Speaker;
 use clank::bots::{Bots, Web};
-use clank::brain::{self, Brain};
+use clank::brain::Brain;
+use clank::brain::ai::Ais;
 use clank::character::Character;
 use clank::config::{Config, HOME};
 use clank::robot::{Mind, Robot, Shared};
@@ -16,7 +17,7 @@ fn main() -> anyhow::Result<()> {
     let bots = Arc::new(Bots::open(Box::new(Vec::new), Box::new(Web), folder.path().join("jobs.json"))?);
     let shared = Arc::new(Shared::new(bots.clone(), events));
     let robot = Robot {
-        brain: Brain::new(brain::choose(&config), bots, Character::load(&config)?, folder.path())?,
+        brain: Brain::new(Ais::from_config(&config)?, bots, Character::load(&config)?, folder.path())?,
         ears: Box::new(Whisper::new(&config, "Clank")),
         voice: Box::new(Speaker::new(&config, "local")),
         camera: Box::new(Lens { flipped: false }),

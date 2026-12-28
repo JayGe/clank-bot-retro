@@ -1,5 +1,6 @@
 use super::*;
 use crate::bots::{Status, Web, tests::bots};
+use crate::brain::ai::{Ai, Choice};
 use crate::lock;
 use std::sync::Mutex;
 
@@ -20,10 +21,13 @@ impl Ai for Scripted {
 
 fn brain(folder: &tempfile::TempDir, answers: &[&'static str]) -> (Brain, Calls) {
     let calls = Calls::default();
-    let ai = Box::new(Scripted(Mutex::new(answers.to_vec()), calls.clone()));
+    let scripted = |answers: &[&'static str]| Box::new(Scripted(Mutex::new(answers.to_vec()), calls.clone()));
+    let main = Choice { name: "Grok".into(), ai: scripted(answers) };
+    let guest = Choice { name: "ChatGPT".into(), ai: scripted(&["[off] Yes. [remember: x]", "[happy] Hello."]) };
+    let ais = Ais::open(vec![main, guest], folder.path().join("ai.json")).unwrap();
     let bots = Arc::new(Bots::open(Box::new(Vec::new), Box::new(Web), folder.path().join("none.json")).unwrap());
     let character = Character::read("name: Clank\nvoice: x\ncolor: #000000\n\nI am Clank.").unwrap();
-    (Brain::new(ai, bots, character, folder.path()).unwrap(), calls)
+    (Brain::new(ais, bots, character, folder.path()).unwrap(), calls)
 }
 
 fn no_photo() -> Result<Vec<u8>> {
@@ -81,7 +85,7 @@ fn he_remembers_what_he_did_and_not_only_what_he_said() {
     let past = &lock(&calls)[1].1[1].content;
     assert_eq!(past, "[smug] Done. [set: humor | 60] [timer: 10m | tea]");
     assert_eq!(clank.memory.turns()[3].content, "[sleepy] Night. [sleep]");
-    let system = clank.system(&ZonedDateTime::now());
+    let system = clank.system(&ZonedDateTime::now()).unwrap();
     assert!(system.contains("humor 60") && system.contains("\"tea\" at "));
 }
 
@@ -92,19 +96,6 @@ fn silence_and_failed_jobs_are_explained() {
     assert_eq!(clank.answer("I like tea", no_photo).unwrap().text, "I'll remember that.");
     let text = clank.answer("check my mail", no_photo).unwrap().text;
     assert!(text.starts_with("I'll pass that on.") && text.contains("no Grok Bot is connected"));
-}
-
-#[test]
-fn requests_and_answers_have_the_right_shape() {
-    let grok = Responses { url: "", key: Key::new("k"), model: "m".into(), effort: "none" };
-    let body = grok.body("s", &[Turn::new(Role::User, "what?")], Some(&[1]));
-    assert_eq!(body["store"], false);
-    assert_eq!(body["input"][0]["role"], "user");
-    assert_eq!(body["input"][0]["content"][0]["type"], "input_image");
-    assert_eq!(body["input"][0]["content"][1]["text"], "what?");
-    let answer = json!({"output": [{"type": "message", "content": [{"text": "Draft."}]}, {"type": "reasoning"},
-        {"type": "message", "content": [{"text": "Fi"}, {"text": "nal."}]}]});
-    assert_eq!(last_message(&answer), "Final.");
 }
 
 #[test]
@@ -120,4 +111,35 @@ fn a_spoken_reply_reaches_the_bot_that_asked() {
     assert_eq!(clank.answer("Say noon.", no_photo).unwrap().text, "Noon, obviously.");
     assert!(lock(&calls)[0].0.contains("What time?"));
     assert_eq!(lock(&web.1).last().unwrap().1["their_reply"], "noon");
+}
+
+#[test]
+fn he_switches_ai_when_asked_and_stays_with_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, calls) = brain(&folder, &["[smug] As you wish. [ai: openai]", "[sad] No. [ai: hal]"]);
+    clank.answer("use chatgpt", no_photo).unwrap();
+    assert_eq!(clank.answer("hi", no_photo).unwrap().text, "Yes.");
+    let (system, turns, _) = &lock(&calls)[1];
+    assert!(system.contains("done by ChatGPT") && system.contains("I am Clank.") && turns.len() == 3);
+    let (again, _) = brain(&folder, &["[sad] No. [ai: hal]"]);
+    assert_eq!(again.ais.now().unwrap().name, "ChatGPT");
+}
+
+#[test]
+fn an_unknown_ai_is_refused_by_name() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _) = brain(&folder, &["[sad] Fine. [ai: hal]"]);
+    let text = clank.answer("use hal", no_photo).unwrap().text;
+    assert_eq!(text, "Fine. I can't reach hal. I can use: Grok, ChatGPT.");
+}
+
+#[test]
+fn another_ai_gives_its_opinion_but_no_orders() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, calls) = brain(&folder, &["[smug] If you must. [ask: ChatGPT | Is tea good?]"]);
+    let reply = clank.answer("ask chatgpt if tea is good", no_photo).unwrap();
+    assert_eq!(reply.text, "If you must. ChatGPT says: Yes.");
+    assert!(!reply.off && clank.memory.facts().is_empty());
+    let (system, turns, _) = &lock(&calls)[1];
+    assert!(!system.contains("Clank") && turns.len() == 1 && turns[0].content == "Is tea good?");
 }

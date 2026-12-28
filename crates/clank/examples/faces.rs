@@ -1,23 +1,37 @@
 use clank::character::Character;
 use clank::config::{Config, HOME, Settings};
 use clank::face::{Canvas, Face, SCREEN};
-use clank::state::{Mood, Phase, View};
+use clank::state::{Card, Mood, Phase, Sender, View};
 use std::io::Cursor;
 
 const ACROSS: u32 = 3;
 const SIZE: u32 = 480;
 const GAP: u32 = 16;
 
-fn views() -> [(&'static str, View); 6] {
-    let card = |title: &str, text: &str| Some((title.to_owned(), text.to_owned()));
+fn views() -> [(&'static str, View); 9] {
+    let card = |title: &str, text: &str, from| Some(Card { title: title.into(), text: text.into(), from });
     [
         ("clank", View { mood: Mood::Offended, caption: "A HomePod. On MY desk.".into(), ..View::default() }),
         (
             "clank",
-            View { mood: Mood::Curious, card: card("Finance asks", "Lunch is $64. Noon or one?"), ..View::default() },
+            View {
+                mood: Mood::Curious,
+                card: card("Finance asks", "Lunch is $64. Noon or one?", Sender::Bot),
+                ..View::default()
+            },
         ),
-        ("clank", View { mood: Mood::Smug, phase: Phase::Speaking, loudness: 0.5, ..View::default() }),
-        ("juno", View { mood: Mood::Happy, card: card("Inbox", "Two emails. Neither is urgent."), ..View::default() }),
+        ("clank", View { mood: Mood::Happy, phase: Phase::Speaking, loudness: 0.3, ..View::default() }),
+        ("clank", View::default()),
+        ("clank", View { phase: Phase::Thinking, ..View::default() }),
+        ("clank", View { mood: Mood::Smug, caption: "Obviously I know that.".into(), ..View::default() }),
+        (
+            "juno",
+            View {
+                mood: Mood::Happy,
+                card: card("Messages", "Sam: running ten minutes late", Sender::App),
+                ..View::default()
+            },
+        ),
         ("pip", View { mood: Mood::Surprised, caption: "Is that a NEW stapler?".into(), ..View::default() }),
         ("pip", View { mood: Mood::Love, caption: "You finished it!".into(), ..View::default() }),
     ]

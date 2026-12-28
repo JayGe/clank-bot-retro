@@ -2,9 +2,10 @@ use anyhow::{Context, Result};
 use clank::audio::ears::Whisper;
 use clank::audio::voice::Speaker;
 use clank::bots::connect;
-use clank::bots::link::{self, Card};
+use clank::bots::link::{self, Note};
 use clank::bots::{Bots, Web};
-use clank::brain::{self, Brain};
+use clank::brain::Brain;
+use clank::brain::ai::Ais;
 use clank::character::Character;
 use clank::config::{Config, HOME};
 use clank::face::window;
@@ -36,7 +37,7 @@ fn bots(config: &Config) -> Result<Arc<Bots>> {
 
 fn brain(config: &Config, bots: Arc<Bots>) -> Result<Brain> {
     let character = Character::load(config)?;
-    Brain::new(brain::choose(config), bots, character, &config.data(""))
+    Brain::new(Ais::from_config(config)?, bots, character, &config.data(""))
 }
 
 fn lens(config: &Config) -> Lens {
@@ -48,7 +49,13 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
     let bots = bots(config)?;
     let brain = brain(config, bots.clone())?;
     let character = brain.character.clone();
-    println!("{} is using {}. Grok Bots: {}.", character.name, brain.ai.model(), listed(&bots));
+    println!(
+        "{} is using {}. Ready to use: {}. Bots: {}.",
+        character.name,
+        brain.ais.now()?.name,
+        brain.ais.names(),
+        listed(&bots)
+    );
     let shared = Arc::new(Shared::new(bots, events.clone()));
     let key = store::secret(&config.data("link-key.txt"))?;
     let _doors = link::serve(vec![
@@ -102,7 +109,7 @@ fn ask(config: &Config, words: &str) -> Result<()> {
 }
 
 fn notify(config: &Config, title: &str, text: &str, aloud: bool) -> Result<()> {
-    let card = Card { title: title.into(), text: text.into(), aloud };
+    let card = Note { title: title.into(), text: text.into(), aloud };
     let url = format!("http://127.0.0.1:{}/notify", config.port);
     ureq::post(url).send_json(&card).context("Clank isn't running")?;
     Ok(())

@@ -3,8 +3,7 @@ use crate::audio::ears::{Ears, Whisper};
 use crate::audio::name::Spotter;
 use crate::audio::sound::{Microphone, chime, loudness};
 use crate::audio::voice::{Speaker, Voice};
-use crate::brain;
-use crate::brain::memory::{Role, Turn};
+use crate::brain::ai::Ais;
 use crate::character::Character;
 use crate::config::{Config, Provider};
 use crate::sight::camera::{Camera, Lens};
@@ -74,13 +73,11 @@ fn computer() -> Result<String> {
     healthy(heat.trim().parse::<f32>()? / 1000.0, u32::from_str_radix(flags, 16)?)
 }
 
-fn thinking(config: &Config) -> Result<String> {
+fn thinking(config: &Config) -> Vec<(String, Result<String>)> {
     if config.provider == Provider::Demo {
-        return Err(Plain::error("No AI key yet. Add one to .env."));
+        return vec![("AI".into(), Err(Plain::error("No AI key yet. Add one to .env.")))];
     }
-    let ai = brain::choose(config);
-    ai.ask("Answer with one word.", &[Turn::new(Role::User, "Ready?")], None)?;
-    Ok(format!("{} answered", ai.model()))
+    Ais::from_config(config).map_or_else(|problem| vec![("AI".into(), Err(problem))], |ais| ais.try_all())
 }
 
 fn bots(config: &Config) -> Result<String> {
@@ -107,7 +104,9 @@ pub fn run(config: &Config) {
     println!("{}", line("Hearing", hearing(config)));
     println!("{}", line("Camera", camera(config)));
     println!("{}", line("Motors", motors(config)));
-    println!("{}", line("AI", thinking(config)));
+    for (name, answer) in thinking(config) {
+        println!("{}", line(&name, answer));
+    }
     println!("{}", line("Grok Bots", bots(config)));
 }
 

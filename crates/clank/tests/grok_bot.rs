@@ -6,8 +6,9 @@ use clank::audio::sound::Meter;
 use clank::audio::voice::Voice;
 use clank::bots::link;
 use clank::bots::{Bots, NewLink, Web};
+use clank::brain::Brain;
+use clank::brain::ai::{Ai, Ais, Choice};
 use clank::brain::memory::Turn;
-use clank::brain::{Ai, Brain};
 use clank::character::Character;
 use clank::config::{Config, Settings};
 use clank::robot::{Event, Mind, Robot, Shared};
@@ -112,8 +113,10 @@ fn a_spoken_job_reaches_a_bot_and_its_question_and_answer_are_spoken_back() {
         "Book lunch.",
     ]));
     let character = Character::read("name: Clank\nvoice: x\ncolor: #000000\n\nx").unwrap();
+    let ais = vec![Choice { name: "Test".into(), ai: Box::new(Obedient) }];
+    let ais = Ais::open(ais, folder.path().join("ai.json")).unwrap();
     let mut clank = Robot {
-        brain: Brain::new(Box::new(Obedient), bots.clone(), character, folder.path()).unwrap(),
+        brain: Brain::new(ais, bots.clone(), character, folder.path()).unwrap(),
         ears: Box::new(Script(script)),
         voice: Box::new(Loud(said)),
         camera: Box::new(Blind),
