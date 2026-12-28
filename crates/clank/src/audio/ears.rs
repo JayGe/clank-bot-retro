@@ -11,6 +11,8 @@ const TICK: f32 = 0.1;
 const SILENCE_ENDS: f32 = 1.0;
 const KEPT_BEFORE: f32 = 1.5;
 const LONGEST: f32 = 20.0;
+const OVER_THE_ROOM: f32 = 2.0;
+const FAINTEST_VOICE: f32 = 0.002;
 
 pub trait Ears: Send {
     fn load(&mut self) -> Result<()>;
@@ -25,19 +27,20 @@ struct Endpoint {
     time: f32,
     quiet: f32,
     floor: Option<f32>,
+    loudest: f32,
     heard: bool,
 }
 
 impl Endpoint {
-    fn new(patience: f32) -> Self {
-        Self { patience, time: 0.0, quiet: 0.0, floor: None, heard: false }
+    fn new(patience: f32, room: Option<f32>) -> Self {
+        Self { patience, time: 0.0, quiet: 0.0, floor: room, loudest: 0.0, heard: false }
     }
 
     fn finished(&mut self, level: f32) -> bool {
         self.time += TICK;
         let floor = self.floor.map_or(level, |floor| (floor * 1.02).min(level));
-        self.floor = Some(floor);
-        if level > (floor * 3.0).max(0.008) {
+        (self.floor, self.loudest) = (Some(floor), self.loudest.max(level));
+        if level > (floor * OVER_THE_ROOM).max(FAINTEST_VOICE) {
             (self.heard, self.quiet) = (true, 0.0);
         } else {
             self.quiet += TICK;
@@ -52,6 +55,7 @@ pub struct Whisper {
     name: String,
     spotter: Option<Spotter>,
     open: Option<(Microphone, Vec<f32>)>,
+    room: Option<f32>,
 }
 
 impl Whisper {
@@ -62,6 +66,7 @@ impl Whisper {
             name: name.into(),
             spotter: None,
             open: None,
+            room: None,
         }
     }
 }
@@ -128,7 +133,7 @@ impl Ears for Whisper {
             None => (Microphone::open()?, Vec::new()),
         };
         let tick = (microphone.rate as f32 * TICK) as usize;
-        let (mut judged, mut end) = (0, Endpoint::new(patience));
+        let (mut judged, mut end) = (0, Endpoint::new(patience, self.room));
         while !stop.load(Ordering::Relaxed) {
             sound.extend(microphone.next()?);
             let mut finished = false;
@@ -143,6 +148,8 @@ impl Ears for Whisper {
             }
         }
         meter.set(0.0);
+        self.room = end.floor;
+        println!("loudest sound {:.4}, room {:.4}", end.loudest, end.floor.unwrap_or_default());
         Ok(if end.heard { shrink(&sound, microphone.rate, RATE) } else { Vec::new() })
     }
 
@@ -171,7 +178,7 @@ mod tests {
 
     #[test]
     fn listening_ends_a_second_after_speech() {
-        let mut end = Endpoint::new(6.0);
+        let mut end = Endpoint::new(6.0, None);
         let levels = [[0.001; 5].as_slice(), &[0.1; 10], &[0.001; 30]].concat();
         let stopped = levels.into_iter().position(|level| end.finished(level)).unwrap();
         assert!((23..=26).contains(&stopped));
@@ -179,8 +186,22 @@ mod tests {
 
     #[test]
     fn silence_ends_without_hearing_anything() {
-        let mut end = Endpoint::new(6.0);
+        let mut end = Endpoint::new(6.0, None);
         assert_eq!((0..200).position(|_| end.finished(0.001)), Some(60));
+        assert!(!end.heard);
+    }
+
+    #[test]
+    fn a_quiet_voice_is_heard_even_when_it_starts_at_once() {
+        let mut end = Endpoint::new(6.0, Some(0.001));
+        assert!([[0.004; 10], [0.001; 10]].concat().into_iter().any(|level| end.finished(level)) && end.heard);
+    }
+
+    #[test]
+    fn a_noisy_room_is_not_a_voice() {
+        let mut end = Endpoint::new(6.0, None);
+        let hum = [0.02, 0.024, 0.018, 0.022].into_iter().cycle();
+        assert_eq!(hum.take(200).position(|level| end.finished(level)), Some(60));
         assert!(!end.heard);
     }
 
