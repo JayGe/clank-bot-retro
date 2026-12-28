@@ -1,0 +1,26 @@
+# Connect a Grok Bot
+
+Start Clank. In a second window, run this with your Bot's name:
+
+```bash
+cargo run --release -- connect chief of staff
+```
+
+It walks you through three steps and ends with a real test message to the Bot. Then just talk:
+
+- **"Have my chief of staff find a dentist."** Clank passes it on and tells you when the answer comes.
+- **"Put me through to my chief of staff."** Now every word goes to that Bot, and Clank speaks its answers. Say
+  "goodbye" to get Clank back.
+
+A Bot starts a new run for each message, so an answer takes as long as the Bot needs. It can ask you a question or put a
+card on the screen, and its answer still arrives if Clank was restarted in between.
+
+## What a Bot can and can't do
+
+Bots answer through a public address that leads only to Clank's Bot tools, behind a key. With
+[Tailscale](https://tailscale.com) signed in, that address stays the same. Otherwise `cloudflared` opens a new one each
+time, and `clank link` shows it again.
+
+- A Bot can never use the camera or the motors.
+- A Bot can't switch the microphone on. He listens after an answer only if you had just asked that Bot something.
+- All your Bots share that key. A Bot sees only the jobs you give it, but any of them can put a card on the screen.

@@ -116,6 +116,13 @@ fn modules_only_use_earlier_layers() {
     }
 }
 
+fn headings(text: &str) -> Vec<String> {
+    let titles = text.lines().filter(|line| line.starts_with('#')).map(|line| line.trim_start_matches('#').trim());
+    let kept =
+        titles.map(|title| title.to_lowercase().replace(|c: char| !c.is_alphanumeric() && !" -".contains(c), ""));
+    kept.map(|title| title.replace(' ', "-")).collect()
+}
+
 #[test]
 fn every_link_in_the_documents_leads_somewhere() {
     let documents = tracked(&[".md"]);
@@ -123,9 +130,13 @@ fn every_link_in_the_documents_leads_somewhere() {
     for (path, text) in documents {
         let folder = PathBuf::from(HOME).join(&path);
         let links = text.split("](").skip(1).filter_map(|rest| rest.split(')').next());
-        for link in links.filter(|link| !link.starts_with("http") && !link.starts_with('#')) {
-            let place = folder.with_file_name(link.split('#').next().unwrap());
+        for link in links.filter(|link| !link.starts_with("http")) {
+            let (file, heading) = link.split_once('#').unwrap_or((link, ""));
+            let place = if file.is_empty() { folder.clone() } else { folder.with_file_name(file) };
             assert!(place.exists(), "{path} links to {link}, which is not there");
+            let found =
+                heading.is_empty() || headings(&fs::read_to_string(&place).unwrap()).contains(&heading.to_owned());
+            assert!(found, "{path} links to {link}, but that page has no such heading");
         }
     }
 }

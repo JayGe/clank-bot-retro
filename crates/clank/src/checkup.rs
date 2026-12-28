@@ -82,7 +82,7 @@ fn thinking(config: &Config) -> Vec<(String, Result<String>)> {
 
 fn bots(config: &Config) -> Result<String> {
     if config.bots.is_empty() {
-        return Err(Plain::error("None connected yet. The README shows how."));
+        return Err(Plain::error("None connected yet. docs/grok-bots.md shows how."));
     }
     let names: Vec<_> = config.bots.iter().map(|bot| bot.name.as_str()).collect();
     Ok(format!("{}; run clank bots try NAME to test one", names.join(", ")))

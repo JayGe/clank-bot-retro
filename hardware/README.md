@@ -85,7 +85,7 @@ Screw lengths come from the computer model. Buy a small assortment, because the 
 ## Try it on the table first
 
 You need only the Pi, its power supply, the card and the screen. Follow
-[Put it on the robot](../README.md#put-it-on-the-robot), then run `target/release/clank check`. It tests each part and says
+[Put the software on the robot](../docs/setup.md), then run `target/release/clank check`. It tests each part and says
 in plain words what is missing. Add the camera, the sound board and the motor board one at a time, and run it again after
 each. **Leave the servos unplugged** until the motor power has been measured.
 

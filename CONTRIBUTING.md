@@ -8,6 +8,28 @@ You don't need to have built one. Useful right now:
   it with.
 - **Fix something.** The rules are short and in [AGENTS.md](AGENTS.md). Run `scripts/check.sh` before you send it.
 
+## Find your way
+
+| Folder | What is in it |
+|---|---|
+| `characters` | Personalities, one file each |
+| `crates/clank` | The robot's software, one folder per feature |
+| `crates/clank-motion` | How the head moves and where it must stop, shared with the motor board |
+| `firmware` | The motor board's program, and an emulated chip to test it on |
+| `hardware` | Parts, wiring, 3D model and print files |
+| `deploy` | Setup for the Raspberry Pi |
+| `docs` | How to use him, set him up and fix him |
+
+## Test it
+
+| Test | What it proves |
+|---|---|
+| `scripts/check.sh` | Every part by itself, and a whole talk with a pretend Bot. Run it before each commit |
+| `scripts/firmware-try.sh` | The motor board's program, in an emulated chip |
+| `scripts/rehearse.sh` | The finished robot on a pretend Raspberry Pi: setup, start, screen, Bot, motors and button. Needs Docker or OrbStack |
+
+## Before you send it
+
 By sending something you agree that it is shared under the [Apache 2.0 license](LICENSE), software and hardware files alike.
 Found a way to reach someone's camera, microphone or keys? Please use **Report a vulnerability** on the Security tab
 instead of an issue.

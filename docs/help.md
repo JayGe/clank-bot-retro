@@ -1,0 +1,18 @@
+# If something is wrong
+
+Run `target/release/clank check` first. It tests every part and says what to do. On the robot, `journalctl -u clank -n 50`
+shows what went wrong.
+
+| What you see | Try this |
+|---|---|
+| "Hey Clank" does nothing | Is the microphone off? Press **M**, or hold the button. On a Mac, allow the microphone for your terminal |
+| He hears the wrong words | Come closer, or turn down the music. Press to talk instead of calling him |
+| He talks with a computer voice | He can't reach the online voice. Check your key, its credit and the internet |
+| He uses another AI than you chose | Yours gave an error, so he took the next one. The window or `journalctl` says why |
+| A Bot never answers | Run `clank link`. Without Tailscale the address changes at each start, so give the Bot the new one |
+| The head doesn't move | Check the 6 V adapter, the fuse and the motor board's USB cable |
+| The head moves the wrong way | Set `CLANK_PAN_BACKWARDS=on` or `CLANK_TILT_BACKWARDS=on` in `.env` |
+| He restarts, or the Pi reports low power | Use the 27 W power supply. The motors need their own 6 V adapter |
+| The screen stays black | Its maker says it is [not fully compatible with recent Raspberry Pi OS versions](https://shop.pimoroni.com/products/hyperpixel-4-square) yet. Your old settings are in `/boot/firmware/config.txt.before-clank` |
+
+Still stuck? [Open an issue](https://github.com/jon-lange/clank-bot/issues), with a picture.
