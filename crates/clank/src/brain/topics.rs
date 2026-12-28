@@ -25,10 +25,28 @@ pub fn asks_for_a_call(said: &str) -> bool {
     words.iter().any(|word| ways.contains(word)) || said.contains("get me ")
 }
 
+fn has_a_word(said: &str, wanted: &[&str]) -> bool {
+    said.to_lowercase().split(|letter: char| !letter.is_alphanumeric()).any(|word| wanted.contains(&word))
+}
+
+pub fn asks_where(said: &str) -> bool {
+    has_a_word(said, &["where", "find", "lost", "seen", "saw", "see", "left", "last", "desk", "missing", "remember"])
+}
+
+pub fn asks_to_meet(said: &str) -> bool {
+    has_a_word(said, &["face", "recognize", "recognise", "remember", "know", "meet", "name"])
+}
+
+pub fn asks_to_forget(said: &str) -> bool {
+    has_a_word(said, &["forget", "delete", "erase", "remove"])
+}
+
+pub fn asks_to_be_told(said: &str) -> bool {
+    has_a_word(said, &["when", "if", "once", "until", "watch", "watching", "lookout", "stop", "cancel"])
+}
+
 pub fn asks_to_watch(said: &str) -> bool {
-    let said = said.to_lowercase();
-    let mut words = said.split(|letter: char| !letter.is_alphanumeric());
-    words.any(|word| ["watch", "watching", "notice", "noticing", "eyes", "camera", "look", "looking"].contains(&word))
+    has_a_word(said, &["watch", "watching", "notice", "noticing", "eyes", "camera", "look", "looking"])
 }
 
 pub fn is_about_bots(said: &str, bots: &[String]) -> bool {

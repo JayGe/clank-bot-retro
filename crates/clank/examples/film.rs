@@ -2,11 +2,11 @@ use clank::character::Character;
 use clank::config::{Config, HOME, Settings};
 use clank::face::{Canvas, Face, SCREEN};
 use clank::neck::Neck;
-use clank::state::{Card, Mood, Phase, Sender, View};
+use clank::state::{Card, Company, Mood, Phase, Sender, View};
 use std::fmt::Write;
 use std::path::PathBuf;
 
-const RATE: usize = 15;
+const RATE: usize = 24;
 const SIZE: f32 = 720.0;
 
 struct Scene {
@@ -15,32 +15,50 @@ struct Scene {
     view: View,
 }
 
-fn scenes() -> Vec<Scene> {
-    let wake = Some("Clank".to_owned());
-    let idle = View { wake, clock: "09:41".into(), ..View::default() };
-    let card =
-        Card { title: "Chief of Staff".into(), text: "Your 3 pm moved to 4. I told Sam.".into(), from: Sender::Bot };
-    let said = |words: &str| words.to_owned();
+fn scene(seconds: f32, turn: (f32, f32), view: View) -> Scene {
+    Scene { seconds, turn, view }
+}
+
+fn whole_and_apart(idle: &View) -> Vec<Scene> {
+    let feels = |mood: Mood| View { mood, ..idle.clone() };
     vec![
-        Scene { seconds: 1.4, turn: (30.0, 0.0), view: idle.clone() },
-        Scene { seconds: 1.3, turn: (-30.0, 4.0), view: View { phase: Phase::Listening, ..idle.clone() } },
-        Scene {
-            seconds: 1.3,
-            turn: (-14.0, 6.0),
-            view: View { phase: Phase::Thinking, caption: said("You: anything I should know?"), ..idle.clone() },
-        },
-        Scene {
-            seconds: 1.5,
-            turn: (14.0, -6.0),
-            view: View { phase: Phase::Speaking, mood: Mood::Happy, caption: said("One thing."), ..idle.clone() },
-        },
-        Scene { seconds: 2.4, turn: (0.0, 0.0), view: View { card: Some(card), mood: Mood::Curious, ..idle.clone() } },
-        Scene {
-            seconds: 1.5,
-            turn: (0.0, -4.0),
-            view: View { mood: Mood::Smug, caption: said("You're welcome."), ..idle.clone() },
-        },
-        Scene { seconds: 0.6, turn: (0.0, 0.0), view: idle },
+        scene(1.3, (24.0, -3.0), View { company: Company::Bored, ..idle.clone() }),
+        scene(0.9, (-34.0, 5.0), feels(Mood::Surprised)),
+        scene(1.0, (10.0, 0.0), feels(Mood::Happy)),
+        scene(0.8, (0.0, -2.0), feels(Mood::Curious)),
+        scene(1.8, (0.0, 0.0), feels(Mood::Surprised)),
+        scene(5.0, (0.0, 0.0), feels(Mood::Neutral)),
+        scene(5.8, (0.0, 0.0), feels(Mood::Curious)),
+        scene(2.2, (0.0, 0.0), feels(Mood::Smug)),
+    ]
+}
+
+fn what_he_does(idle: &View) -> Vec<Scene> {
+    let says = |mood: Mood, words: &str| View { phase: Phase::Speaking, mood, caption: words.into(), ..idle.clone() };
+    let hears = |phase: Phase, words: &str| View { phase, caption: words.into(), ..idle.clone() };
+    let shows = |mood: Mood, from: Sender, title: &str, text: &str| View {
+        mood,
+        card: Some(Card { title: title.into(), text: text.into(), from }),
+        ..idle.clone()
+    };
+    vec![
+        scene(1.0, (-10.0, 3.0), hears(Phase::Listening, "")),
+        scene(0.8, (4.0, 2.0), hears(Phase::Thinking, "You: anything I should know?")),
+        scene(1.6, (6.0, -3.0), says(Mood::Smug, "Your coffee is cold.")),
+        scene(0.9, (18.0, 0.0), View { mood: Mood::Surprised, ..idle.clone() }),
+        scene(2.3, (-16.0, 2.0), says(Mood::Happy, "Sam. You're back. I counted the minutes.")),
+        scene(
+            3.2,
+            (0.0, -2.0),
+            shows(Mood::Curious, Sender::Bot, "Chief of Staff", "Your 3 pm moved to 4. I told Sam."),
+        ),
+        scene(1.0, (-26.0, -6.0), View { mood: Mood::Curious, ..idle.clone() }),
+        scene(2.4, (24.0, 6.0), shows(Mood::Happy, Sender::Clank, "Your print looks finished.", "")),
+        scene(1.4, (4.0, 0.0), says(Mood::Smug, "And another thing about smart speakers...")),
+        scene(1.8, (-4.0, -4.0), View { mood: Mood::Offended, ..idle.clone() }),
+        scene(1.0, (4.0, 2.0), hears(Phase::Listening, "You: switch to Claude")),
+        scene(2.2, (2.0, 0.0), says(Mood::Happy, "Done. Still me.")),
+        scene(3.2, (-6.0, 0.0), View { mood: Mood::Love, ..idle.clone() }),
     ]
 }
 
@@ -51,9 +69,10 @@ fn main() -> anyhow::Result<()> {
     let (mut face, mut neck) = (Face::new(character.color), Neck::default());
     let mut screen = Canvas::new(SCREEN, SIZE / SCREEN.0)?;
     let (mut frame, mut moves) = (0usize, String::new());
-    for scene in scenes() {
+    let idle = View { wake: Some("Clank".into()), clock: "09:41".into(), ..View::default() };
+    for scene in whole_and_apart(&idle).into_iter().chain(what_he_does(&idle)) {
         neck.nudge(scene.turn.0, scene.turn.1);
-        for _ in 0..(scene.seconds * RATE as f32) as usize {
+        for _ in 0..(scene.seconds * RATE as f32).round() as usize {
             let now = frame as f32 / RATE as f32;
             let loudness = 0.45 + 0.45 * (now * 17.0).sin();
             neck.step(1.0 / RATE as f32);

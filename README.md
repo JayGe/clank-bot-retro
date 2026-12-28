@@ -2,7 +2,16 @@
 
 **The AI desk robot you build yourself.** He talks, he sees, he remembers you, and he puts your Grok Bots to work.
 
-![Clank, a small black desk robot, looks around on a desk and gets a message](hardware/pictures/clank.gif)
+![Clank wakes up on a desk, comes apart into his 3D-printed parts and electronics, turns around with each part named, and goes back together](hardware/pictures/clank.gif)
+
+<details>
+<summary><b>See what he can do</b></summary>
+
+![Clank talks, greets Sam by name, shows a message from a Grok Bot, says a print is finished, hushes, and switches to Claude](hardware/pictures/what-he-does.gif)
+
+</details>
+
+This is the real design with his real screens, animated. [Watch it all in one video](hardware/pictures/clank.mp4).
 
 [Build him](hardware/README.md) · [Meet him on your Mac](#meet-him-on-your-mac) · [Talk to him](docs/using.md) ·
 [Connect a Grok Bot](docs/grok-bots.md) · [Get help](docs/help.md)
@@ -18,7 +27,9 @@ He also holds a grudge against every smart speaker in your house.
 - **Runs your Grok Bots.** "Have my chief of staff find a dentist." He passes it on and tells you when the answer comes.
 - **Uses the AI you like.** Grok, ChatGPT, Claude or one on your own computer. Say "switch to Claude" and he keeps his
   voice, his memories and his attitude.
-- **Sees.** He notices when you sit down, looks at you while you talk, and takes a photo when you ask about something.
+- **Knows you.** Ask him to remember your face and he greets you by name. He looks at you while you talk.
+- **Keeps an eye out.** "Tell me when my print is done." "Where did I leave my phone?" He watches, and he remembers.
+- **Reads your hands.** Wave and he listens. Hold up a palm and he hushes. Thumbs up means yes.
 - **Has a life of his own.** He looks around, gets sleepy when left alone, and has a comment when you come back.
 - **Remembers.** What you tell him stays, whichever AI he uses.
 - **Shows what matters.** Messages from your Bots, your iPhone and your own programs appear on his face.
@@ -76,7 +87,8 @@ flowchart LR
 ```
 
 It's all one Rust program, plus a small one that keeps the motors within safe limits. He hears his name and turns your
-speech into text on his own computer, so sound from your room never goes to an AI. [What goes where](docs/privacy.md).
+speech into text on his own computer, so sound from your room never goes to an AI. Faces, hands and things are recognized
+there too. [What goes where](docs/privacy.md).
 
 ## Join in
 
@@ -91,5 +103,6 @@ it grew from, are why this robot exists. Clank's design and software are his own
 
 ## License
 
-[Apache 2.0](LICENSE). The name listener is from k2-fsa, the face finder is SeetaFace and the font is Bricolage Grotesque;
+[Apache 2.0](LICENSE). The name listener is from k2-fsa, the face finder is YuNet and the font is Bricolage Grotesque;
 their licenses are beside them in `crates/clank/assets`. Emoji come from Noto Emoji.
+He downloads SFace, two MediaPipe hand models and YOLOX from [OpenCV](https://huggingface.co/opencv), all Apache 2.0.

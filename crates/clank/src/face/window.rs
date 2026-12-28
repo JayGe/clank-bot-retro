@@ -73,6 +73,7 @@ pub fn show(
             neck.pose(phase);
         }
         let (at, now) = (neck.at(), started.elapsed().as_secs_f32());
+        robot.face_toward(if CAMERA_TURNS { at.0 } else { 0.0 });
         if let Some((left, up)) = robot.person() {
             let place = if CAMERA_TURNS { (at.0 + left, at.1 + up) } else { (left, up) };
             idle.saw(place, now);

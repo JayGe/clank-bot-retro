@@ -24,6 +24,7 @@ clank --screen                  show only the face, as on the robot
 clank ask WORDS                 ask one question in text
 clank notify TITLE TEXT [loud]  show a card on a running Clank
 clank check                     test every part, one by one
+clank see                       print what he sees, until you press Control-C
 clank motors try                move the head a little each way and watch the button
 clank motors update             get the motor board ready for a new program
 clank connect NAME              connect one of your Grok Bots, step by step
@@ -70,12 +71,16 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
     if config.wake {
         shared.change(|view| view.wake = Some(character.name.clone()));
     }
+    let eyes = Eyes::new(Box::new(lens(config)), shared.clone(), &config.data(""))?;
+    if config.notice {
+        eyes.learn(config.data("models/vision"));
+    }
     let leaving = shared.clone();
     let robot = Robot {
         brain,
         ears: Box::new(Whisper::new(config, &character.name)),
         voice: Box::new(Speaker::new(config, &character.voice)),
-        eyes: Eyes::new(Box::new(lens(config)), shared.clone()),
+        eyes,
         shared: shared.clone(),
         chimes: true,
         wake: config.wake,
@@ -172,6 +177,7 @@ fn main() -> Result<()> {
             checkup::run(&config);
             Ok(())
         }
+        ["see"] => checkup::see(&config),
         ["motors", "try"] => motors::exercise(config.motors_port.as_deref(), config.neck),
         ["motors", "update"] => motors::prepare_update(config.motors_port.as_deref()),
         ["bots"] => show_bots(&config),

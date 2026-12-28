@@ -7,9 +7,13 @@ use crate::brain::ai::Ais;
 use crate::character::Character;
 use crate::config::{Config, Provider};
 use crate::sight::camera::{Camera, Lens};
+use crate::sight::faces::{Faces, Frame};
+use crate::sight::people::People;
+use crate::sight::watch::{Knowledge, Sight, Watcher, Witness};
 use anyhow::Result;
-use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Instant;
 
 fn microphone() -> Result<String> {
     let microphone = Microphone::open()?;
@@ -45,6 +49,58 @@ fn hearing(config: &Config) -> Result<String> {
 fn camera(config: &Config) -> Result<String> {
     let photo = Lens { flipped: config.camera_flipped }.photo()?;
     Ok(format!("took a {} by {} photo and threw it away", photo.width(), photo.height()))
+}
+
+fn vision(config: &Config) -> Result<String> {
+    let known = Knowledge::load(&config.data("models/vision"))?;
+    let faces = Faces::new()?;
+    let picture = image::RgbImage::new(1280, 720);
+    let whole = Frame { x: 0.0, y: 0.0, width: 180.0, height: 180.0 };
+    let began = Instant::now();
+    faces.find(&picture)?;
+    let face = began.elapsed().as_millis();
+    known.hands.find(&picture, &whole)?;
+    let hand = began.elapsed().as_millis() - face;
+    known.things.find(&picture)?;
+    let things = began.elapsed().as_millis() - face - hand;
+    Ok(format!("a look for faces takes {face} ms, for hands {hand} ms and for things {things} ms"))
+}
+
+struct Aloud;
+
+impl Witness for Aloud {
+    fn saw(&self, sight: Sight) {
+        match sight {
+            Sight::Face(Some((left, up))) => println!("a face, {left:.0} degrees left and {up:.0} up"),
+            Sight::Face(None) => println!("no face"),
+            Sight::Who(name) => println!("this is {}", name.as_deref().unwrap_or("nobody he knows")),
+            Sight::Gesture(gesture) => println!("a gesture: {gesture:?}"),
+            Sight::Things(things, _) => {
+                println!("things: {}", things.iter().map(|thing| thing.name).collect::<Vec<_>>().join(", "));
+            }
+            Sight::News(news) => println!("{news:?}"),
+            Sight::Met(met) => println!("{met:?}"),
+        }
+    }
+
+    fn talking(&self) -> bool {
+        false
+    }
+
+    fn facing(&self) -> f32 {
+        0.0
+    }
+}
+
+pub fn see(config: &Config) -> Result<()> {
+    println!("The first time takes a minute, to fetch what he needs to recognize things.");
+    let knowledge = Arc::new(OnceLock::from(Knowledge::load(&config.data("models/vision"))?));
+    let people = Arc::new(Mutex::new(People::open(config.data("people.json"))?));
+    let mut watcher = Watcher::new(knowledge, people, Arc::new(Aloud))?;
+    for picture in (Lens { flipped: config.camera_flipped }).watch()? {
+        watcher.look(&picture, Instant::now())?;
+    }
+    Err(Plain::error("The camera stopped."))
 }
 
 fn motors(config: &Config) -> Result<String> {
@@ -103,6 +159,7 @@ pub fn run(config: &Config) {
     println!("{}", line("Speaker", talking(config)));
     println!("{}", line("Hearing", hearing(config)));
     println!("{}", line("Camera", camera(config)));
+    println!("{}", line("Vision", vision(config)));
     println!("{}", line("Motors", motors(config)));
     for (name, answer) in thinking(config) {
         println!("{}", line(&name, answer));

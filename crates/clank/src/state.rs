@@ -101,6 +101,7 @@ pub struct View {
     pub muted: bool,
     pub watching: bool,
     pub company: Company,
+    pub still: bool,
     pub staff: String,
     pub line: Option<String>,
     pub wake: Option<String>,

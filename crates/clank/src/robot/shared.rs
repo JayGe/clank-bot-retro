@@ -1,21 +1,20 @@
 use crate::audio::sound::Meter;
 use crate::bots::{Bots, Job, Status};
 use crate::lock;
-use crate::sight::presence::{Change, Presence};
-use crate::state::{Card, Mood, Phase, Rest, Sender, View};
+use crate::state::{Card, Phase, Rest, Sender, View};
 use anyhow::Result;
 use jiff::ZonedDateTime;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
 
 const MOST_WAITING: usize = 20;
 
 pub enum Event {
     Talk,
     Called,
-    Back,
+    Back(Option<String>),
+    Noticed(String),
     Ring(String),
     Rival(&'static str),
     Card { card: Card, aloud: bool, job: Option<String> },
@@ -37,7 +36,8 @@ pub struct Shared {
     leaving: AtomicBool,
     waiting: AtomicUsize,
     person: Mutex<Option<(f32, f32)>>,
-    presence: Mutex<Presence>,
+    facing: Mutex<f32>,
+    nod: AtomicBool,
 }
 
 pub(super) fn title(name: &str) -> String {
@@ -60,7 +60,8 @@ impl Shared {
             leaving: AtomicBool::new(false),
             waiting: AtomicUsize::new(0),
             person: Mutex::default(),
-            presence: Mutex::default(),
+            facing: Mutex::default(),
+            nod: AtomicBool::new(false),
         };
         for job in shared.bots.untold() {
             shared.announce(&job);
@@ -92,32 +93,45 @@ impl Shared {
         lock(&self.view).phase
     }
 
-    pub fn saw(&self, place: Option<(f32, f32)>) {
+    pub(super) fn set_person(&self, place: Option<(f32, f32)>) {
         if place.is_some() {
             *lock(&self.person) = place;
         }
-        let (change, company) = {
-            let mut presence = lock(&self.presence);
-            (presence.look(place.is_some(), Instant::now()), presence.company())
-        };
-        self.change(|view| {
-            view.company = company;
-            if view.phase == Phase::Idle && view.card.is_none() {
-                view.mood = match change {
-                    Some(Change::Arrived { .. }) => Mood::Happy,
-                    Some(Change::Left) => Mood::Neutral,
-                    Some(Change::Bored) | None => view.mood,
-                };
-            }
-        });
-        if change == Some(Change::Arrived { missed: true }) {
-            self.tell(Event::Back);
+    }
+
+    pub fn face_toward(&self, pan: f32) {
+        *lock(&self.facing) = pan;
+    }
+
+    pub(super) fn facing(&self) -> f32 {
+        *lock(&self.facing)
+    }
+
+    pub(super) fn waved(&self) {
+        if self.phase() == Phase::Idle {
+            self.press_talk();
         }
     }
 
-    pub(super) fn stopped_watching(&self) {
-        lock(&self.presence).paused();
-        self.change(|view| (view.watching, view.company) = (false, crate::state::Company::Unknown));
+    pub(super) fn hushed(&self) {
+        if matches!(self.phase(), Phase::Speaking | Phase::Listening) {
+            self.stop.store(true, Ordering::Relaxed);
+        }
+    }
+
+    pub(super) fn nodded(&self) {
+        match self.phase() {
+            Phase::Listening => {
+                self.nod.store(true, Ordering::Relaxed);
+                self.stop.store(true, Ordering::Relaxed);
+            }
+            Phase::Idle => self.clear(),
+            _ => {}
+        }
+    }
+
+    pub(super) fn take_nod(&self) -> bool {
+        self.nod.swap(false, Ordering::Relaxed)
     }
 
     pub fn clear(&self) {

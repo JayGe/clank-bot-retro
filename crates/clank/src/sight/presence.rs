@@ -32,6 +32,12 @@ impl Presence {
         (self.company, self.glimpses, self.seen, self.alone_since) = (Company::Unknown, 0, None, None);
     }
 
+    pub fn body(&mut self, now: Instant) {
+        if self.company == Company::Here {
+            (self.seen, self.alone_since) = (Some(now), None);
+        }
+    }
+
     pub fn look(&mut self, face: bool, now: Instant) -> Option<Change> {
         let quiet = self.seen.map(|seen| now.duration_since(seen));
         if face {
@@ -118,6 +124,20 @@ mod tests {
             assert!(day.passes(170, false).is_empty() && day.passes(1, true).is_empty());
         }
         assert_eq!(day.0.company(), Company::Here);
+    }
+
+    #[test]
+    fn someone_with_their_back_turned_is_still_here_but_a_body_alone_is_no_arrival() {
+        let mut day = Day::new();
+        day.passes(5, false);
+        day.0.body(day.1);
+        assert_eq!(day.0.company(), Company::Alone);
+        day.passes(5, true);
+        for _ in 0..10 {
+            assert!(day.passes(100, false).is_empty());
+            day.0.body(day.1);
+        }
+        assert_eq!(day.passes(300, false), [Change::Left]);
     }
 
     #[test]

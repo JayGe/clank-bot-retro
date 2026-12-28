@@ -20,7 +20,7 @@ fn main() -> anyhow::Result<()> {
         brain: Brain::new(Ais::from_config(&config)?, bots, Character::load(&config)?, folder.path())?,
         ears: Box::new(Whisper::new(&config, "Clank")),
         voice: Box::new(Speaker::new(&config, "local")),
-        eyes: Eyes::new(Box::new(Lens { flipped: false }), shared.clone()),
+        eyes: Eyes::new(Box::new(Lens { flipped: false }), shared.clone(), &config.data(""))?,
         shared: shared.clone(),
         chimes: false,
         wake: false,

@@ -56,7 +56,7 @@ impl Idle {
             self.next = now + self.between(CALM.start, CALM.end);
             return (began || woke).then(|| self.person(now).unwrap_or_default());
         }
-        self.glance(view.company, now)
+        if view.still { None } else { self.glance(view.company, now) }
     }
 
     fn glance(&mut self, company: Company, now: f32) -> Option<(f32, f32)> {
@@ -122,6 +122,13 @@ mod tests {
         assert_eq!(idle.next(&asleep, (9.0, 0.0), 1.0), Some((9.0, DROOP)));
         assert!((0..9000).all(|frame| idle.next(&asleep, (9.0, 0.0), frame as f32).is_none()));
         assert_eq!(idle.next(&View::default(), (9.0, DROOP), 9001.0), Some((0.0, 0.0)));
+    }
+
+    #[test]
+    fn he_holds_still_while_he_watches_for_movement() {
+        let still = View { still: true, ..View::default() };
+        let mut idle = Idle::new(7);
+        assert!((0..9000).all(|frame| idle.next(&still, (9.0, 0.0), frame as f32 / 30.0).is_none()));
     }
 
     #[test]

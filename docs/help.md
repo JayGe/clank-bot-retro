@@ -9,6 +9,7 @@ shows what went wrong.
 | He hears the wrong words | Come closer, or turn down the music. Press to talk instead of calling him |
 | He talks with a computer voice | He can't reach the online voice. Check your key, its credit and the internet |
 | He uses another AI than you chose | Yours gave an error, so he took the next one. The window or `journalctl` says why |
+| He doesn't know you | Sit within about a meter, with light on your face, and ask him again to remember it. `clank see` shows what he sees |
 | A Bot never answers | Run `clank link`. Without Tailscale the address changes at each start, so give the Bot the new one |
 | The head doesn't move | Check the 6 V adapter, the fuse and the motor board's USB cable |
 | The head moves the wrong way | Set `CLANK_PAN_BACKWARDS=on` or `CLANK_TILT_BACKWARDS=on` in `.env` |

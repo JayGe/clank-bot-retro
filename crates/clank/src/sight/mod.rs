@@ -1,3 +1,10 @@
 pub mod camera;
-pub mod follow;
+pub mod desk;
+pub mod faces;
+pub mod hands;
+pub mod lookout;
+pub mod net;
+pub mod people;
 pub mod presence;
+pub mod things;
+pub mod watch;

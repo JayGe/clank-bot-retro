@@ -35,6 +35,20 @@ fn no_photo() -> Result<Vec<u8>> {
 }
 
 #[test]
+fn faces_and_lookouts_need_a_person_who_asked() {
+    let sight = "[happy] Sure. [meet: Sam] [forget: Alex] [when: stops | Your print is done.]";
+    let read = |said: &str| {
+        let mut reply = parse(sight);
+        reply.keep_what_was_asked(said);
+        (reply.meets.is_some(), reply.forgets.is_some(), reply.lookouts.len())
+    };
+    assert_eq!(read("what a day"), (false, false, 0));
+    assert_eq!(read("remember my face, I'm Sam"), (true, false, 0));
+    assert_eq!(read("forget Alex"), (false, true, 0));
+    assert_eq!(read("tell me when the print is done"), (false, false, 1));
+}
+
+#[test]
 fn tags_act_but_are_never_shown() {
     let reply = parse(
         "[Offended] [sigh] A HomePod. <whisper>How sad.</whisper> <script>x</script> [bot: inbox | check mail] [remember: likes tea]",

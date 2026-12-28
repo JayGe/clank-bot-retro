@@ -1,15 +1,14 @@
 use crate::Plain;
 use crate::sight::camera::{Camera, Frames, Lens, sized};
 use anyhow::Result;
-use image::{GrayImage, RgbImage, imageops};
+use image::{RgbImage, imageops};
 use nokhwa::pixel_format::RgbFormat;
 use nokhwa::utils::{CameraIndex, RequestedFormat, RequestedFormatType};
 use std::sync::mpsc::{Receiver, channel, sync_channel};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-const BETWEEN_PICTURES: Duration = Duration::from_millis(200);
-const SMALL: u32 = 640;
+const BETWEEN_PICTURES: Duration = Duration::from_millis(100);
 
 fn open() -> Result<nokhwa::Camera> {
     let (answer, answered) = channel();
@@ -32,20 +31,15 @@ fn picture(camera: &mut nokhwa::Camera, flipped: bool) -> Result<RgbImage> {
     Ok(if flipped { imageops::rotate180(&photo) } else { photo })
 }
 
-fn small(photo: &RgbImage) -> GrayImage {
-    let high = photo.height() * SMALL / photo.width().max(1);
-    imageops::resize(&imageops::grayscale(photo), SMALL, high.max(1), imageops::FilterType::Triangle)
-}
-
 struct Webcam {
-    pictures: Option<Receiver<Result<GrayImage>>>,
+    pictures: Option<Receiver<Result<RgbImage>>>,
     filming: Option<JoinHandle<()>>,
 }
 
 impl Iterator for Webcam {
-    type Item = GrayImage;
+    type Item = RgbImage;
 
-    fn next(&mut self) -> Option<GrayImage> {
+    fn next(&mut self) -> Option<RgbImage> {
         self.pictures.as_ref()?.recv().ok()?.ok()
     }
 }
@@ -86,7 +80,7 @@ impl Camera for Lens {
                 if sent.is_some_and(|sent| sent.elapsed() < BETWEEN_PICTURES) && camera.frame().is_ok() {
                     continue;
                 }
-                let shot = picture(&mut camera, flipped).map(|photo| small(&photo));
+                let shot = picture(&mut camera, flipped);
                 if sender.send(shot).is_err() {
                     break;
                 }

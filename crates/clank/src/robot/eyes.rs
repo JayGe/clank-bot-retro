@@ -1,65 +1,65 @@
+use crate::robot::senses::Senses;
 use crate::robot::shared::Shared;
 use crate::sight::camera::Camera;
-use crate::sight::follow::Follower;
-use crate::state::Phase;
+use crate::sight::watch::{Knowledge, Watcher, Watching};
 use anyhow::Result;
 use image::RgbImage;
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 const TRY_AGAIN: Duration = Duration::from_secs(60);
 
-struct Watching {
-    follower: Option<Follower>,
-    shared: Arc<Shared>,
-}
-
-impl Drop for Watching {
-    fn drop(&mut self) {
-        drop(self.follower.take());
-        self.shared.stopped_watching();
-    }
-}
-
 pub struct Eyes {
     camera: Box<dyn Camera>,
-    shared: Arc<Shared>,
+    pub senses: Arc<Senses>,
+    knowledge: Arc<OnceLock<Knowledge>>,
     watching: Option<Watching>,
     blind: Option<Instant>,
 }
 
 impl Eyes {
-    pub fn new(camera: Box<dyn Camera>, shared: Arc<Shared>) -> Self {
-        Self { camera, shared, watching: None, blind: None }
+    pub fn new(camera: Box<dyn Camera>, shared: Arc<Shared>, data: &Path) -> Result<Self> {
+        let senses = Arc::new(Senses::new(shared, data)?);
+        Ok(Self { camera, senses, knowledge: Arc::default(), watching: None, blind: None })
+    }
+
+    pub fn learn(&self, folder: PathBuf) {
+        let knowledge = self.knowledge.clone();
+        std::thread::spawn(move || match Knowledge::load(&folder) {
+            Ok(known) => drop(knowledge.set(known)),
+            Err(problem) => eprintln!("Clank can find faces, but can't recognize anything yet: {problem:#}"),
+        });
+    }
+
+    pub(super) fn can_recognize(&self) -> bool {
+        self.watching.is_some() && self.knowledge.get().is_some()
     }
 
     pub(super) fn close(&mut self) {
-        self.watching = None;
+        if self.watching.take().is_some() {
+            self.senses.watching(false);
+        }
     }
 
     pub(super) fn open(&mut self) {
-        if self.watching.as_ref().is_some_and(|now| now.follower.as_ref().is_some_and(|follower| !follower.ended())) {
+        if self.watching.as_ref().is_some_and(|watching| !watching.ended()) {
             return;
         }
-        if self.watching.take().is_some() {
+        if self.watching.is_some() {
+            self.close();
             eprintln!("The camera stopped. Clank tries again in a minute.");
             self.blind = Some(Instant::now());
         }
         if self.blind.is_some_and(|since| since.elapsed() < TRY_AGAIN) {
             return;
         }
-        self.shared.change(|view| view.watching = true);
-        let mut watching = Watching { follower: None, shared: self.shared.clone() };
-        let (seen, talking) = (self.shared.clone(), self.shared.clone());
-        let started = self.camera.watch().and_then(|frames| {
-            Follower::start(frames, move |place| seen.saw(place), move || talking.phase() != Phase::Idle)
-        });
-        match started {
-            Ok(follower) => {
-                watching.follower = Some(follower);
-                (self.watching, self.blind) = (Some(watching), None);
-            }
+        self.senses.watching(true);
+        let watcher = Watcher::new(self.knowledge.clone(), self.senses.people.clone(), self.senses.clone());
+        match watcher.and_then(|watcher| Ok(Watching::start(self.camera.watch()?, watcher))) {
+            Ok(watching) => (self.watching, self.blind) = (Some(watching), None),
             Err(problem) => {
+                self.senses.watching(false);
                 if self.blind.replace(Instant::now()).is_none() {
                     eprintln!("Clank can't watch: {problem:#}");
                 }
@@ -70,5 +70,11 @@ impl Eyes {
     pub(super) fn photo(&mut self) -> Result<RgbImage> {
         self.close();
         self.camera.photo()
+    }
+}
+
+impl Drop for Eyes {
+    fn drop(&mut self) {
+        self.close();
     }
 }

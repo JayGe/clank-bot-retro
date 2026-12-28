@@ -6,7 +6,9 @@ use crate::Plain;
 use crate::bots::Bots;
 use crate::brain::ai::{Ais, Choice};
 use crate::brain::memory::{Memory, Role, Turn, trim};
-use crate::brain::topics::{asks_for_a_call, asks_to_watch, is_about_bots, needs_eyes};
+use crate::brain::topics::{
+    asks_for_a_call, asks_to_be_told, asks_to_forget, asks_to_meet, asks_to_watch, is_about_bots, needs_eyes,
+};
 use crate::character::Character;
 use crate::dials::Dials;
 use crate::speech::{Piece, SOUNDS, pieces, plain, speakable};
@@ -51,6 +53,14 @@ If the person says good night or asks you to sleep, end with [sleep]. If they as
 down, end with [off].
 You notice when people come and go, on your own computer only. If the person asks you to stop watching or noticing \
 them, end with [watch: off]. If they ask you to start again, end with [watch: on].
+What you see is described below. If someone asks you to know or remember their face, end with [meet: their name], and only \
+if they said the name. To forget a face, end with [forget: name], for everyone [forget: all], and for the things you saw \
+[forget: desk].
+If the person asks you to tell them when something happens in front of you, end with [when: what | what you will say then]. \
+What is one of: arrives, arrives NAME, leaves, appears THING, disappears THING, moves, stops. Use stops for a machine that \
+finishes, such as a 3D printer. THING is one common word, such as cup, bottle, phone, book, laptop, cat or dog. If none of \
+these fits, say you can't watch for that. To stop watching for everything, end with [when: off].
+Example: [curious] I'll keep an eye on it. [when: stops | Your print looks finished.]
 If the person tells you a lasting fact about themselves, end with [remember: the fact].
 Nothing happens unless you write its ending, so write one for every single thing you were asked to do, one after another. \
 They are silent, so also say a short sentence in your own style. Name a timer in a word or two.
@@ -76,12 +86,15 @@ pub struct Reply {
     pub ai: Option<String>,
     pub asks: Option<(String, String)>,
     pub watch: Option<bool>,
+    pub meets: Option<String>,
+    pub forgets: Option<String>,
+    pub lookouts: Vec<(String, String)>,
     pub sleep: bool,
     pub off: bool,
 }
 
 impl Reply {
-    fn say(&mut self, words: &str) {
+    pub fn say(&mut self, words: &str) {
         self.text = format!("{} {words}", self.text).trim().into();
         self.spoken = format!("{} {words}", self.spoken).trim().into();
     }
@@ -97,7 +110,22 @@ impl Reply {
             || self.off
             || self.ai.is_some()
             || self.watch.is_some()
+            || self.meets.is_some()
+            || self.forgets.is_some()
+            || !self.lookouts.is_empty()
             || !(self.timers.is_empty() && self.cancelled.is_empty() && self.dials.is_empty())
+    }
+
+    fn keep_what_was_asked(&mut self, said: &str) {
+        if !asks_for_a_call(said) {
+            self.drop_call();
+        }
+        self.watch = self.watch.filter(|on| !on || asks_to_watch(said));
+        self.meets.take_if(|_| !asks_to_meet(said));
+        self.forgets.take_if(|_| !asks_to_forget(said));
+        if !asks_to_be_told(said) {
+            self.lookouts.clear();
+        }
     }
 
     fn never_silent(&mut self, looked: bool) {
@@ -142,6 +170,12 @@ pub fn parse(raw: &str) -> Reply {
             "ai" if !value.is_empty() => reply.ai = Some(value.into()),
             "ask" if value.contains('|') => reply.asks = Some(pair(value)),
             "watch" if matches!(value, "on" | "off") => reply.watch = Some(value == "on"),
+            "meet" if !value.is_empty() => reply.meets = Some(value.into()),
+            "forget" if !value.is_empty() => reply.forgets = Some(value.into()),
+            "when" if !value.is_empty() => {
+                let (trigger, words) = value.split_once('|').unwrap_or((value, "It happened."));
+                reply.lookouts.push((trigger.trim().into(), words.trim().into()));
+            }
             "sleep" => reply.sleep = true,
             "off" => reply.off = true,
             "remember" if !value.is_empty() => reply.facts.push(value.into()),
@@ -159,6 +193,7 @@ pub struct Brain {
     pub character: Character,
     pub timers: Timers,
     pub dials: Dials,
+    pub sees: String,
 }
 
 impl Brain {
@@ -171,6 +206,7 @@ impl Brain {
             dials: Dials::open(data.join("dials.json"), &character)?,
             bots,
             character,
+            sees: String::new(),
         })
     }
 
@@ -183,10 +219,11 @@ impl Brain {
         let facts: String = self.memory.facts().iter().map(|fact| format!("\n- {fact}")).collect();
         let known = if facts.is_empty() { facts } else { format!("\n\nWhat you remember about this person:{facts}") };
         format!(
-            "{}\n\n{}\n\nIt is {clock}. Your dials: {dials}.\n\
+            "{}\n\n{}\n\n{}\nIt is {clock}. Your dials: {dials}.\n\
 Right now your thinking is done by {} ({}). AIs you can use: {}.\nBots you can pass jobs to: {bots}.{known}{timers}",
             self.character.words,
             rules(),
+            self.sees,
             ai.name,
             ai.ai.model(),
             self.ais.names()
@@ -219,10 +256,7 @@ Right now your thinking is done by {} ({}). AIs you can use: {}.\nBots you can p
             }
             reply = parse(&self.ais.first_answer(|one| one.ai.ask(&self.system(&now, one), &turns, Some(&photo)))?);
         }
-        if !asks_for_a_call(said) {
-            reply.drop_call();
-        }
-        reply.watch = reply.watch.filter(|on| !on || asks_to_watch(said));
+        reply.keep_what_was_asked(said);
         reply.never_silent(looked);
         if let Some((name, question)) = &reply.asks {
             let words = self.ais.guest(name, &[Turn::new(Role::User, question)]);
@@ -275,7 +309,7 @@ Right now your thinking is done by {} ({}). AIs you can use: {}.\nBots you can p
     }
 }
 
-fn excuse(problem: &anyhow::Error) -> String {
+pub fn excuse(problem: &anyhow::Error) -> String {
     problem.downcast_ref::<Plain>().map_or("But something went wrong with that.".into(), Plain::to_string)
 }
 

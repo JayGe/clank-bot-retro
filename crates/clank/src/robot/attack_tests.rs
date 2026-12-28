@@ -1,10 +1,13 @@
 use super::tests::robot;
 use super::*;
+use crate::Plain;
 use crate::audio::sound::Meter;
 use crate::bots::Status;
 use crate::brain::ai::{Ai, Ais, Choice};
 use crate::brain::memory::{Role, Turn};
+use crate::state::Sender;
 use std::sync::Mutex;
+use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{Sender as Wire, channel};
 
 struct Lines {

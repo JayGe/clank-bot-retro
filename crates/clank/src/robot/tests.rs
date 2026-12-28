@@ -6,7 +6,9 @@ use crate::brain::ai::{Ai, Ais, Choice};
 use crate::brain::memory::Turn;
 use crate::character::Character;
 use crate::sight::camera::Camera;
+use crate::state::Sender;
 use std::sync::Mutex;
+use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::channel;
 
 struct Said(&'static str);
@@ -51,7 +53,7 @@ impl Camera for Mug {
         let open = Heavy(self.0.clone());
         Ok(Box::new(std::iter::repeat_with(move || {
             let _still_open = &open;
-            image::GrayImage::new(64, 48)
+            image::RgbImage::new(64, 48)
         })))
     }
 }
@@ -74,6 +76,8 @@ impl Ai for Echo {
             ("private: put me through to chatgpt", _) => Ok("[happy] Here you go. [call: chat gpt]".into()),
             ("stop watching me", _) => Ok("[sad] Fine. [watch: off]".into()),
             ("tell me a secret" | "you can watch again", _) => Ok("[smug] Sure. [watch: on]".into()),
+            ("stop watching for my print", _) => Ok("[sad] Fine. [when: off]".into()),
+            ("tell me when my print is done", _) => Ok("[happy] Sure. [when: stops | It's done.]".into()),
             ("off", _) => Ok("[sad] If I must. [off]".into()),
             ("night", _) => Ok("[sleepy] Good night. [sleep]".into()),
             ("mail", _) => Ok("[smug] My staff will do it. [bot: inbox | check mail]".into()),
@@ -118,7 +122,7 @@ x",
             brain,
             ears: Box::new(Said(said)),
             voice,
-            eyes: Eyes::new(Box::<Mug>::default(), shared.clone()),
+            eyes: Eyes::new(Box::<Mug>::default(), shared.clone(), folder.path()).unwrap(),
             shared,
             chimes: false,
             follow: false,
@@ -254,7 +258,7 @@ fn it_watches_only_during_a_conversation_and_lets_go_of_the_camera_for_a_photo()
     let folder = tempfile::tempdir().unwrap();
     let (mut clank, _, heard, _) = robot(&folder, "look");
     let in_use = Arc::new(AtomicBool::new(false));
-    (clank.eyes, clank.follow) = (Eyes::new(Box::new(Mug(in_use.clone())), clank.shared.clone()), true);
+    (clank.eyes, clank.follow) = (eyes(&clank, &folder, &in_use), true);
     clank.handle(Event::Card {
         card: Card { title: "Tea".into(), text: String::new(), from: Sender::Bot },
         aloud: false,
@@ -412,10 +416,14 @@ fn he_puts_you_through_to_another_ai_that_can_only_talk() {
     assert!(!clank.mind.asked_to_turn_off && clank.shared.view().line.is_none());
 }
 
+fn eyes(clank: &Robot, folder: &tempfile::TempDir, in_use: &Arc<AtomicBool>) -> Eyes {
+    Eyes::new(Box::new(Mug(in_use.clone())), clank.shared.clone(), folder.path()).unwrap()
+}
+
 fn noticing(folder: &tempfile::TempDir, said: &'static str) -> (Robot, Receiver<Event>, Heard, Arc<AtomicBool>) {
     let (mut clank, events, heard, _) = robot(folder, said);
     let in_use = Arc::new(AtomicBool::new(false));
-    (clank.eyes, clank.notice) = (Eyes::new(Box::new(Mug(in_use.clone())), clank.shared.clone()), true);
+    (clank.eyes, clank.notice) = (eyes(&clank, folder, &in_use), true);
     clank.watch(false);
     (clank, events, heard, in_use)
 }
@@ -457,9 +465,21 @@ fn he_greets_in_turn_without_opening_the_microphone_and_never_from_his_sleep() {
     clank.brain.character.hello = vec!["One.".into(), "Two.".into()];
     clank.chat = true;
     for _ in 0..3 {
-        clank.handle(Event::Back);
+        clank.handle(Event::Back(None));
     }
     clank.shared.change(|view| view.rest = Rest::Night);
-    clank.handle(Event::Back);
+    clank.handle(Event::Back(None));
     assert_eq!(*lock(&heard), ["One.", "Two.", "One."]);
+}
+
+#[test]
+fn he_promises_to_watch_only_when_he_may_but_always_lets_go() {
+    let says = |said: &'static str| {
+        let folder = tempfile::tempdir().unwrap();
+        let (mut clank, _events, heard, _) = robot(&folder, said);
+        clank.respond(said, None).unwrap();
+        lock(&heard).join(" ")
+    };
+    assert!(says("tell me when my print is done").contains(CANNOT_WATCH));
+    assert!(!says("stop watching for my print").contains(CANNOT_WATCH));
 }

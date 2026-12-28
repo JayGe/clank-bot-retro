@@ -32,7 +32,9 @@ About 124 mm wide and 185 mm tall. Black, with thin white trim.
 | [Inline fuse holder with a 3 A fuse](https://www.amazon.com/MGI-SpeedWare-Inline-Holder-Harness/dp/B0F3MF4JH1) | 1 | **Fit it before the motors ever run** |
 | Momentary push button for a 7 mm hole, any color | 1 | **Normally open**, also written N/O or OFF-(ON). Not "On-Off". Up to 19 mm deep |
 
-A USB microphone and any speaker are enough to talk to Clank until the reSpeaker arrives.
+**The reSpeaker sells out.** On 28 December 2026 one distributor quoted 39 days. Look at the delivery date before you pay. A
+USB microphone and any speaker are enough to talk to Clank until it arrives. The kit with the XIAO ESP32S3 has the same
+board, but needs [the USB firmware](https://wiki.seeedstudio.com/reSpeaker_usb_v3/) first.
 
 ### What it costs
 

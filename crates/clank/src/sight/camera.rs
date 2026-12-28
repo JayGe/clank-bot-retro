@@ -2,12 +2,12 @@
 use crate::Plain;
 use anyhow::Result;
 use image::codecs::jpeg::JpegEncoder;
-use image::{GrayImage, RgbImage};
+use image::{Rgb, RgbImage};
 use std::io::Read;
 
 const LONGEST_SIDE: u32 = 1024;
 
-pub type Frames = Box<dyn Iterator<Item = GrayImage> + Send>;
+pub type Frames = Box<dyn Iterator<Item = RgbImage> + Send>;
 
 pub trait Camera: Send {
     fn photo(&mut self) -> Result<RgbImage>;
@@ -58,11 +58,11 @@ impl Camera for Lens {
     }
 
     fn watch(&mut self) -> Result<Frames> {
-        let size = ["--width", "640", "--height", "360", "--mode", "2304:1296"];
-        let arguments = ["-n", "-t", "0", "--framerate", "5", "--codec", "yuv420", "--flush", "-o", "-"];
+        let size = ["--width", "1280", "--height", "720", "--mode", "2304:1296"];
+        let arguments = ["-n", "-t", "0", "--framerate", "10", "--codec", "yuv420", "--flush", "-o", "-"];
         let mut command = std::process::Command::new("rpicam-vid");
         command.args(size).args(arguments).args(turned(self.flipped));
-        Ok(Box::new(Stream::open(command, (640, 360))?))
+        Ok(Box::new(Stream::open(command, (1280, 720))?))
     }
 }
 
@@ -82,15 +82,25 @@ impl Stream {
 }
 
 impl Iterator for Stream {
-    type Item = GrayImage;
+    type Item = RgbImage;
 
-    fn next(&mut self) -> Option<GrayImage> {
+    fn next(&mut self) -> Option<RgbImage> {
         let light = (self.size.0 * self.size.1) as usize;
         let mut frame = vec![0; light + light / 2];
         self.pictures.read_exact(&mut frame).ok()?;
-        frame.truncate(light);
-        GrayImage::from_raw(self.size.0, self.size.1, frame)
+        Some(colored(&frame, self.size))
     }
+}
+
+fn colored(frame: &[u8], (width, height): (u32, u32)) -> RgbImage {
+    let (light, color) = frame.split_at((width * height) as usize);
+    let (blue, red) = color.split_at(color.len() / 2);
+    RgbImage::from_fn(width, height, |x, y| {
+        let place = (y / 2 * (width / 2) + x / 2) as usize;
+        let light = 1.164 * (f32::from(light[(y * width + x) as usize]) - 16.0);
+        let (blue, red) = (f32::from(blue[place]) - 128.0, f32::from(red[place]) - 128.0);
+        Rgb([light + 1.793 * red, light - 0.213 * blue - 0.533 * red, light + 2.112 * blue].map(|value| value as u8))
+    })
 }
 
 impl Drop for Stream {
@@ -116,16 +126,22 @@ mod tests {
     #[test]
     fn a_stream_gives_whole_pictures_and_ends_when_the_camera_does() {
         let mut command = std::process::Command::new("sh");
-        command.args(["-c", "printf 'aaaaaaaaccccbbbbbbbbccccaaa'"]);
-        let frames: Vec<_> = Stream::open(command, (4, 2)).unwrap().map(GrayImage::into_raw).collect();
-        assert_eq!(frames, [vec![b'a'; 8], vec![b'b'; 8]]);
+        command.args(["-c", r"printf 'aaaaaaaa\200\200\200\200bbbbbbbb\200\200\200\200aaa'"]);
+        let frames: Vec<_> = Stream::open(command, (4, 2)).unwrap().map(RgbImage::into_raw).collect();
+        assert_eq!(frames, [vec![94; 24], vec![95; 24]]);
+    }
+
+    #[test]
+    fn colors_survive_the_camera() {
+        let red = colored(&[63, 63, 63, 63, 102, 240], (2, 2));
+        assert!(red.pixels().all(|pixel| pixel[0] > 245 && pixel[1] < 10 && pixel[2] < 10), "{red:?}");
     }
 
     #[test]
     fn closing_a_stream_stops_the_camera() {
         let mut command = std::process::Command::new("sh");
-        command.args(["-c", "echo $$; exec sleep 60"]);
-        let mut stream = Stream::open(command, (2, 1)).unwrap();
+        command.args(["-c", "printf aaaaaa; exec sleep 60"]);
+        let mut stream = Stream::open(command, (2, 2)).unwrap();
         let id = stream.camera.id();
         assert!(stream.next().is_some());
         drop(stream);

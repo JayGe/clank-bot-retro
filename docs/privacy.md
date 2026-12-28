@@ -7,6 +7,10 @@
 | Photos | To the AI you chose. He takes one only when a question needs it, and shows it to you | Don't ask him to look |
 | His replies | To xAI to be spoken, or to OpenAI if you have no Grok key | `CLANK_VOICE=local` |
 | Your face | On the robot, he looks for a face to notice when you come and go, and to turn to you. This happens on his own computer. No picture is saved or sent, and the screen says **Camera on** | "Hey Clank, stop watching me", or hold the button. For good: `CLANK_NOTICE=off` and `CLANK_FOLLOW=off` |
+| Faces he knows | Only of people who said "remember my face" and their name. He keeps numbers that describe the face, not a picture, in `data/`. The AI is told the name | "Hey Clank, forget Sam", or "forget all faces" |
+| Things on your desk | He writes down what he saw, where and when, for two weeks, in `data/`. The AI gets that list only when you ask where something is | "Forget what you saw on my desk" |
+| Gestures | Read on his own computer and forgotten at once. **A wave switches the microphone on**, like saying his name | "Stop watching me" |
 | Smart speakers | He looks for them on your network, to be jealous of. The AI is told only the type | `CLANK_RIVALS=off` |
 | iPhone notifications | Straight from the phone to the screen, after you pair it. Never saved or sent to an AI | **Forget This Device** on the iPhone |
+| What he needs to recognize things | On the first start he downloads four files, 83 MB together, from Hugging Face. Nothing about you is sent | `CLANK_NOTICE=off` |
 | Memories, timers and Bot jobs | In `data/`, on his own computer | Delete them while he is closed |

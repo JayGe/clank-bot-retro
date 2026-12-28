@@ -1,26 +1,28 @@
 mod eyes;
 mod mind;
 mod phrases;
+mod senses;
 pub mod shared;
+mod speaking;
 
 use crate::audio::ears::Ears;
 use crate::audio::name::without_name;
-use crate::audio::sound::chime;
 use crate::audio::voice::Voice;
-use crate::brain::Brain;
+use crate::brain::topics::asks_where;
+use crate::brain::{Brain, Reply, excuse};
+use crate::lock;
 pub use crate::robot::eyes::Eyes;
 pub use crate::robot::mind::Mind;
 use crate::robot::phrases::{is_enough, is_for_him, is_goodbye, is_yes};
 use crate::robot::shared::title;
 pub use crate::robot::shared::{Event, Shared};
 use crate::sight::camera::to_jpeg;
-use crate::state::{Card, Mood, Phase, Rest, Sender, View};
-use crate::{Plain, lock};
+use crate::state::{Card, Mood, Phase, Rest, View};
 use anyhow::Result;
 use jiff::ZonedDateTime;
 use jiff::civil::Time;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 use tiny_skia::{Pixmap, PremultipliedColorU8};
@@ -29,9 +31,10 @@ const PATIENCE: f32 = 6.0;
 const CHAT_PATIENCE: f32 = 4.0;
 const TRY_MICROPHONE_AGAIN: Duration = Duration::from_secs(10);
 const LOOK_AROUND: Duration = Duration::from_millis(300);
-const RINGS: usize = 3;
 const BACK_AGAIN: &str = "It's me again.";
 const WATCHING_IS_OFF: &str = "But noticing people is off in my settings.";
+const CANNOT_WATCH: &str = "But I'm not allowed to watch right now, so I can't do that.";
+const EYES_NOT_READY: &str = "But I can't see well enough yet. Ask me again in a minute.";
 const REALLY_OFF: &str = "Shall I really turn myself off? Say yes.";
 const TURNING_OFF: &str = "Good night. Wait until my screen is dark before you unplug me.";
 
@@ -182,7 +185,7 @@ impl Robot {
                 self.shared.change(|view| view.rest = rest);
                 Ok(())
             }
-            Event::Rival(_) | Event::Back if resting => Ok(()),
+            Event::Rival(_) | Event::Back(_) if resting => Ok(()),
             event => {
                 self.wake_up();
                 self.act(event)
@@ -209,36 +212,16 @@ impl Robot {
                 Ok(())
             }
             Event::Rival(rival) => self.resent(rival),
-            Event::Back => {
-                self.greet();
+            Event::Noticed(words) => {
+                self.point_out(&words);
+                Ok(())
+            }
+            Event::Back(name) => {
+                self.greet(name.as_deref());
                 Ok(())
             }
             Event::Card { card, aloud, job } => self.show_card(card, aloud, job.as_deref()),
         }
-    }
-
-    fn ring(&mut self, words: &str) {
-        let card = Card { title: words.into(), text: String::new(), from: Sender::Clank };
-        self.shared.change(|view| {
-            (view.card, view.photo, view.mood) = (Some(card), None, Mood::Surprised);
-            view.caption.clear();
-        });
-        for _ in 0..RINGS {
-            if self.shared.stop.load(Ordering::Relaxed) {
-                break;
-            }
-            self.chime(true);
-            self.speak("", words);
-        }
-    }
-
-    fn excuse(&mut self, done: Result<()>) {
-        let Err(problem) = done else { return };
-        eprintln!("Clank had a problem: {problem:#}");
-        let words = problem.downcast_ref::<Plain>().map(Plain::to_string);
-        let words = words.unwrap_or_else(|| "Something went wrong. Please try again.".into());
-        self.shared.change(|view| (view.caption, view.mood) = (words.clone(), Mood::Sad));
-        self.speak(&words, &words);
     }
 
     fn converse(&mut self, start: Start) -> Result<()> {
@@ -282,17 +265,19 @@ impl Robot {
         }
         let patience = if matches!(start, Start::Chat) { CHAT_PATIENCE } else { PATIENCE };
         self.watch(true);
+        self.shared.take_nod();
         let sound = self.ears.record(patience, &self.shared.stop, &self.shared.meter)?;
         if lock(&self.shared.view).muted || self.shared.leaving() {
             return Ok(None);
         }
-        if matches!(start, Start::Chat) && (sound.is_empty() || self.shared.stop.load(Ordering::Relaxed)) {
+        let nodded = self.shared.take_nod() && !self.mind.asked_to_turn_off;
+        if matches!(start, Start::Chat) && !nodded && (sound.is_empty() || self.shared.stop.load(Ordering::Relaxed)) {
             return Ok(None);
         }
         self.shared.stop.store(false, Ordering::Relaxed);
         self.shared.change(|view| view.phase = Phase::Thinking);
         let began = Instant::now();
-        let heard = self.ears.transcribe(&sound)?;
+        let heard = if nodded { "Yes.".into() } else { self.ears.transcribe(&sound)? };
         println!("heard in {:.1}s", began.elapsed().as_secs_f32());
         let name = &self.brain.character.name;
         let said = if matches!(start, Start::Called) { without_name(&heard, name) } else { heard.as_str() };
@@ -359,31 +344,17 @@ impl Robot {
         if wanted && awake && !muted && self.brain.dials.watching() { self.eyes.open() } else { self.eyes.close() }
     }
 
-    fn greet(&mut self) {
-        let hello = &self.brain.character.hello;
-        let words = hello.get(self.mind.greeted % hello.len().max(1)).cloned().unwrap_or_default();
-        self.mind.greeted += 1;
-        self.shared.change(|view| view.mood = Mood::Happy);
-        self.speak(&words, &words);
-    }
-
-    fn chime(&self, rising: bool) {
-        if self.chimes
-            && let Err(problem) = chime(rising, self.brain.dials.volume())
-        {
-            eprintln!("Clank couldn't chime: {problem:#}");
-        }
-    }
-
     fn respond(&mut self, said: &str, mood: Option<Mood>) -> Result<()> {
+        self.brain.sees = self.eyes.senses.report(asks_where(said));
         let (eyes, shared, began) = (&mut self.eyes, &self.shared, Instant::now());
-        let reply = self.brain.answer(said, || {
+        let mut reply = self.brain.answer(said, || {
             shared.change(|view| view.phase = Phase::Looking);
             let photo = eyes.photo()?;
             let shown = picture(&photo).map(Arc::new);
             shared.change(|view| (view.phase, view.photo) = (Phase::Thinking, shown));
             to_jpeg(&photo)
         })?;
+        self.act_on_sight(&mut reply);
         println!("answered in {:.1}s", began.elapsed().as_secs_f32());
         self.shared.change(|view| {
             view.mood = mood.unwrap_or(reply.mood);
@@ -404,6 +375,25 @@ impl Robot {
             });
         }
         Ok(())
+    }
+
+    fn act_on_sight(&mut self, reply: &mut Reply) {
+        let new = |(trigger, _): &(String, String)| !trigger.eq_ignore_ascii_case("off");
+        let wants_eyes = reply.meets.is_some() || reply.lookouts.iter().any(new);
+        if wants_eyes && !(self.notice && self.brain.dials.watching()) {
+            return reply.say(CANNOT_WATCH);
+        }
+        self.watch(true);
+        if wants_eyes && !self.eyes.can_recognize() {
+            return reply.say(EYES_NOT_READY);
+        }
+        let senses = &self.eyes.senses;
+        let met = reply.meets.iter().map(|name| senses.meet(name));
+        let forgot = reply.forgets.iter().map(|name| senses.forget(name));
+        let waiting = reply.lookouts.iter().map(|(trigger, words)| senses.look_out(trigger, words));
+        for problem in met.chain(forgot).chain(waiting).collect::<Vec<_>>().into_iter().filter_map(Result::err) {
+            reply.say(&excuse(&problem));
+        }
     }
 
     fn resent(&mut self, rival: &str) -> Result<()> {
@@ -435,52 +425,6 @@ impl Robot {
             self.mind.hushed = self.shared.stop.load(Ordering::Relaxed);
         }
         if aloud && expected && self.may_chat() { self.converse(Start::Chat) } else { Ok(()) }
-    }
-
-    fn speak(&mut self, shown: &str, spoken: &str) {
-        if self.shared.leaving() {
-            return;
-        }
-        self.shared.change(|view| (view.phase, view.caption) = (Phase::Speaking, shown.into()));
-        if let Err(problem) = self.say(spoken) {
-            eprintln!("Clank couldn't speak: {problem:#}");
-            let why = problem.downcast_ref::<Plain>().map_or("I can't speak right now.".into(), Plain::to_string);
-            let words = if shown.is_empty() { crate::speech::plain(spoken) } else { shown.into() };
-            self.shared.change(|view| view.caption = format!("{why} {words}"));
-        }
-    }
-
-    fn say(&mut self, spoken: &str) -> Result<()> {
-        let (volume, stop, meter) = (self.brain.dials.volume(), &self.shared.stop, &self.shared.meter);
-        if !self.wake || lock(&self.shared.view).muted {
-            return self.voice.say(spoken, volume, stop, meter);
-        }
-        let muted = || lock(&self.shared.view).muted;
-        let (ears, voice, finished) = (&mut self.ears, &mut self.voice, AtomicBool::new(false));
-        ears.rest();
-        let (said, called) = std::thread::scope(|scope| {
-            let listening = scope.spawn(|| {
-                while !finished.load(Ordering::Relaxed) && !muted() {
-                    match ears.hears_name() {
-                        Ok(true) if !muted() => {
-                            stop.store(true, Ordering::Relaxed);
-                            return true;
-                        }
-                        Ok(_) => {}
-                        Err(_) => return false,
-                    }
-                }
-                false
-            });
-            let said = voice.say(spoken, volume, stop, meter);
-            finished.store(true, Ordering::Relaxed);
-            (said, listening.join().unwrap_or(false))
-        });
-        self.mind.interrupted = called;
-        if !called {
-            self.ears.rest();
-        }
-        said
     }
 }
 

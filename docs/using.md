@@ -11,6 +11,10 @@ Say "Hey Clank" and carry on. He listens a few seconds more after each answer.
 | "Switch to Claude." | Or to Grok or ChatGPT. He stays himself, with the same voice and memories |
 | "Ask ChatGPT if tea is better than coffee." | He passes on its answer |
 | "Put me through to Claude." | You talk to that AI itself, until you say "goodbye" |
+| "Remember my face, I'm Sam." | Look at him for a few seconds. From then on he greets you by name. "Forget Sam" undoes it |
+| "Where did I leave my phone?" | He says where he last saw it, and when |
+| "Tell me when my print is done." | He watches until the machine has stopped moving for a minute, then says so. Point his camera at it |
+| "Tell me when Sam comes in." | Or when anyone comes or goes, or when a cup or a cat appears or disappears |
 | "Stop watching me." | He stops noticing people, until you ask him to watch again |
 | "Good night." | He sleeps, shows the time and keeps your messages until you talk to him |
 | "Turn yourself off", then "yes" | He shuts down |
@@ -21,6 +25,25 @@ Your Grok Bots work the same way: [connect one](grok-bots.md).
 
 He looks around now and then. When you sit down he turns to you, and if you were gone for half an hour he has something
 to say about it. Left alone for a while, he gets sleepy. A greeting never switches the microphone on.
+
+## With your hands
+
+| Do this | What happens |
+|---|---|
+| Wave | He wakes up and listens |
+| Hold up an open palm | He stops talking |
+| Thumbs up, while he listens | Yes |
+
+He sees your hands only while he can see your face.
+
+## What he can and can't recognize
+
+He knows [80 everyday things](../crates/clank/src/sight/things.rs), such as a cup, a phone, a book, a laptop, scissors and a
+cat. Keys, glasses and wallets are not among them: ask "what's on my desk?" for those, and he takes a photo. He looks for
+things every 20 seconds, and can miss small ones or mix them up. He may take someone who looks like you for you, so don't use
+him as a lock.
+
+To see what he sees, run `target/release/clank see`.
 
 To try the noticing on a Mac, start him with its camera:
 
