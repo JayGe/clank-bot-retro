@@ -147,7 +147,7 @@ impl Ai for OwnServer {
         let headers: Vec<_> = key.iter().map(|key| ("Authorization", key.as_str())).collect();
         let url = format!("{}/chat/completions", self.url.trim_end_matches('/'));
         let answer = post(&url, &headers, &json!({"model": self.model, "messages": all}))?;
-        Ok(answer["choices"][0]["message"]["content"].as_str().unwrap_or_default().into())
+        Ok(without_thoughts(answer["choices"][0]["message"]["content"].as_str().unwrap_or_default()).into())
     }
 }
 
@@ -199,15 +199,25 @@ fn simple(name: &str) -> String {
     name.chars().filter(|letter| letter.is_alphanumeric()).flat_map(char::to_lowercase).collect()
 }
 
-fn same(name: &str, wanted: &str) -> bool {
-    let (name, wanted) = (simple(name), simple(wanted));
-    let other = match wanted.as_str() {
+fn usual_name(wanted: &str) -> &str {
+    match wanted {
         "openai" | "gpt" => "chatgpt",
         "anthropic" => "claude",
         "xai" => "grok",
-        _ => wanted.as_str(),
-    };
-    !name.is_empty() && name == other
+        other => other,
+    }
+}
+
+fn is_ready(choice: &Choice) -> Result<String> {
+    choice.ai.ask("Answer with one word.", &[Turn::new(Role::User, "Ready?")], None)
+}
+
+fn without_thoughts(answer: &str) -> &str {
+    match answer.rsplit_once("</think>") {
+        Some((_, said)) => said.trim_start(),
+        None if answer.trim_start().starts_with("<think>") => "",
+        None => answer,
+    }
 }
 
 impl Ais {
@@ -229,8 +239,21 @@ impl Ais {
         chosen.or(self.all.first()).ok_or_else(|| Plain::error("I have no AI yet. Add a key to my settings."))
     }
 
+    pub fn first_answer(&self, ask: impl Fn(&Choice) -> Result<String>) -> Result<String> {
+        let now = self.now()?;
+        let mut answer = ask(now);
+        for other in self.all.iter().filter(|other| other.name != now.name) {
+            let Err(problem) = &answer else { break };
+            eprintln!("{} can't answer ({problem}), so {} is asked.", now.name, other.name);
+            answer = ask(other).or(answer);
+        }
+        answer
+    }
+
     pub fn find(&self, name: &str) -> Option<&Choice> {
-        self.all.iter().find(|choice| same(&choice.name, name))
+        let wanted = simple(name);
+        let named = |wanted: &str| self.all.iter().find(|choice| !wanted.is_empty() && simple(&choice.name) == wanted);
+        named(&wanted).or_else(|| named(usual_name(&wanted)))
     }
 
     pub fn names(&self) -> String {
@@ -238,7 +261,11 @@ impl Ais {
     }
 
     pub fn switch(&mut self, name: &str) -> Result<()> {
-        let chosen = self.known(name)?.name.clone();
+        let choice = self.known(name)?;
+        let chosen = choice.name.clone();
+        if let Err(problem) = is_ready(choice) {
+            return Err(Plain::error(format!("But {chosen} doesn't work right now, so I'm not switching. {problem}")));
+        }
         let saved = Saved { chosen, instead_of: self.usual.clone() };
         store::update(&self.path, &mut self.saved, |now| *now = saved)
     }
@@ -254,10 +281,8 @@ impl Ais {
     }
 
     pub fn try_all(&self) -> Vec<(String, Result<String>)> {
-        let question = [Turn::new(Role::User, "Ready?")];
         let ask = |choice: &Choice| {
-            let answer = choice.ai.ask("Answer with one word.", &question, None);
-            (choice.name.clone(), answer.map(|_| format!("{} answered", choice.ai.model())))
+            (choice.name.clone(), is_ready(choice).map(|_| format!("{} answered", choice.ai.model())))
         };
         self.all.iter().map(ask).collect()
     }
@@ -297,7 +322,7 @@ mod tests {
                 let read = stream.read(&mut some).unwrap();
                 asked += std::str::from_utf8(&some[..read]).unwrap();
             }
-            let answer = r#"{"choices":[{"message":{"content":"[happy] Hi."}}]}"#;
+            let answer = r#"{"choices":[{"message":{"content":"<think>No [off] here.</think>[happy] Hi."}}]}"#;
             write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{answer}", answer.len()).unwrap();
             asked
         });

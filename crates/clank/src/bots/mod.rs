@@ -36,6 +36,8 @@ pub struct Job {
     pub status: Status,
     #[serde(default)]
     untold: bool,
+    #[serde(default)]
+    heard: u64,
 }
 
 fn quoted(words: &str) -> String {
@@ -155,7 +157,7 @@ impl Bots {
     pub fn talk(&self, name: &str, words: &str) -> Result<String> {
         let bot = self.known(name)?;
         let asking = |job: &Job| job.bot == bot && matches!(job.status, Status::Asking(_));
-        if let Some(job) = self.open_jobs().into_iter().rev().find(asking) {
+        if let Some(job) = self.open_jobs().into_iter().filter(asking).max_by_key(|job| job.heard) {
             return self.reply(&job.id, words).map(|()| job.id);
         }
         let earlier = self.earlier(&bot);
@@ -190,7 +192,15 @@ impl Bots {
         }
         let id = store::random_hex(8)?;
         let status = Status::Working(String::new());
-        let job = Job { id: id.clone(), bot: bot.name.clone(), task: task.into(), sent: now(), status, untold: false };
+        let job = Job {
+            id: id.clone(),
+            bot: bot.name.clone(),
+            task: task.into(),
+            sent: now(),
+            status,
+            untold: false,
+            heard: 0,
+        };
         self.change(|jobs| {
             jobs.push(job);
             let now = now();
@@ -262,7 +272,11 @@ impl Bots {
     }
 
     pub fn told(&self, id: &str) -> Result<()> {
-        self.change(|jobs| jobs.iter_mut().filter(|job| job.id == id).for_each(|job| job.untold = false))
+        self.change(|jobs| {
+            let latest = jobs.iter().map(|job| job.heard).max().unwrap_or(0) + 1;
+            let told = jobs.iter_mut().filter(|job| job.id == id);
+            told.for_each(|job| (job.untold, job.heard) = (false, latest));
+        })
     }
 
     pub fn answer(&self, id: &str) -> Result<Option<String>> {
@@ -419,6 +433,7 @@ pub mod tests {
             sent,
             status: Status::Working(String::new()),
             untold: false,
+            heard: 0,
         };
         assert!(job(1000).is_open(1000 + 23 * 3600) && !job(1000).is_open(1000 + 25 * 3600));
     }

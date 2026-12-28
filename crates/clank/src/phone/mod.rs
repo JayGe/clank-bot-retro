@@ -31,6 +31,8 @@ pub struct Inbox {
     next: Option<Asked>,
     answer: Vec<u8>,
     names: BTreeMap<String, String>,
+    current: u32,
+    gone: bool,
 }
 
 fn attributes(mut bytes: &[u8], wanted: &[u8]) -> Option<Vec<String>> {
@@ -56,7 +58,10 @@ impl Inbox {
         let Ok(id) = <[u8; 4]>::try_from(id).map(u32::from_le_bytes) else { return };
         match *event {
             ADDED if flags & WAS_THERE_ALREADY == 0 && self.waiting.len() < MOST_WAITING => self.waiting.push_back(id),
-            REMOVED => self.waiting.retain(|waiting| *waiting != id),
+            REMOVED => {
+                self.waiting.retain(|waiting| *waiting != id);
+                self.gone |= id == self.current;
+            }
             _ => {}
         }
     }
@@ -69,6 +74,7 @@ impl Inbox {
         let mut request = Vec::new();
         match &asked {
             Asked::Details(id) => {
+                (self.current, self.gone) = (*id, false);
                 request.push(DETAILS);
                 request.extend(id.to_le_bytes());
                 request.push(APP_ID);
@@ -93,13 +99,17 @@ impl Inbox {
     }
 
     pub fn piece(&mut self, piece: &[u8]) -> Option<Card> {
-        self.answer.extend(piece);
         let start = match self.asked.as_ref()? {
             Asked::Details(id) => [&[DETAILS][..], &id.to_le_bytes()].concat(),
             Asked::Name { app, .. } => [&[APP][..], app.as_bytes(), &[0]].concat(),
         };
+        self.answer.extend(piece);
         let checked = self.answer.len().min(start.len());
-        if self.answer[..checked] != start[..checked] || self.answer.len() > LONGEST_ANSWER {
+        if self.answer[..checked] != start[..checked] {
+            self.answer.clear();
+            return None;
+        }
+        if self.answer.len() > LONGEST_ANSWER {
             return self.give_up();
         }
         let rest = self.answer.get(start.len()..)?;
@@ -120,7 +130,7 @@ impl Inbox {
                 if self.names.len() < MOST_NAMES {
                     self.names.insert(app, name.clone());
                 }
-                Some(card(&name, words))
+                (!self.gone).then(|| card(&name, words))
             }
         }
     }
@@ -129,7 +139,7 @@ impl Inbox {
         let [app, title, message] = <[String; 3]>::try_from(found).ok()?;
         let words =
             if title.is_empty() || message.is_empty() { title + &message } else { format!("{title}: {message}") };
-        if words.is_empty() {
+        if words.is_empty() || self.gone {
             return None;
         }
         if let Some(name) = self.names.get(&app) {
@@ -146,7 +156,7 @@ impl Inbox {
         self.answer.clear();
         match self.asked.take()? {
             Asked::Details(_) => None,
-            Asked::Name { words, .. } => Some(card("Phone", words)),
+            Asked::Name { words, .. } => (!self.gone).then(|| card("Phone", words)),
         }
     }
 }
@@ -220,6 +230,39 @@ mod tests {
         assert_eq!(inbox.piece(&details(2, "x", "Sam", "")), None);
         inbox.request().unwrap();
         assert_eq!(inbox.give_up().unwrap(), card("Phone", "Sam".into()));
+    }
+
+    #[test]
+    fn one_late_answer_does_not_lose_the_next_messages() {
+        let mut inbox = Inbox::default();
+        (1..=5).for_each(|id| inbox.news(&news(ADDED, 0, id)));
+        inbox.names.insert("x".into(), "Messages".into());
+        inbox.request().unwrap();
+        inbox.give_up();
+        let mut shown = Vec::new();
+        for id in 1..=5 {
+            inbox.request();
+            shown.extend(feed(&mut inbox, &details(id, "x", "Sam", "a longer message than fits in one piece"), 20));
+        }
+        assert_eq!(shown.len(), 4);
+    }
+
+    #[test]
+    fn a_message_already_read_on_the_phone_is_not_shown() {
+        let mut inbox = Inbox::default();
+        inbox.news(&news(ADDED, 0, 1));
+        inbox.request().unwrap();
+        inbox.piece(&details(1, "x", "Sam", "hi"));
+        inbox.request().unwrap();
+        inbox.news(&news(REMOVED, 0, 1));
+        assert_eq!(inbox.piece(&name("x", "Messages")), None);
+    }
+
+    #[test]
+    fn data_nobody_asked_for_is_not_collected() {
+        let mut inbox = Inbox::default();
+        (0..100).for_each(|_| drop(inbox.piece(&[1; 500])));
+        assert!(inbox.answer.is_empty());
     }
 
     proptest::proptest! {

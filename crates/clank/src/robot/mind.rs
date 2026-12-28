@@ -6,6 +6,8 @@ use std::time::{Duration, Instant};
 const MOST_HELD: usize = 20;
 const MOST_TURNS: usize = 20;
 const A_LINE_LASTS: Duration = Duration::from_secs(300);
+const A_TALK_KEEPS_HIM_UP: Duration = Duration::from_secs(120);
+const A_QUIET_CARD_STAYS: Duration = Duration::from_secs(4);
 const A_CARD_KEEPS_HIM_UP: Duration = Duration::from_secs(120);
 
 #[derive(Default)]
@@ -14,6 +16,7 @@ pub struct Mind {
     held: VecDeque<Event>,
     expected: Option<String>,
     turns: usize,
+    pub(super) shown: Option<Instant>,
     pub(super) talked: Option<Instant>,
     pub(super) acted: Option<Instant>,
     pub(super) hushed: bool,
@@ -21,8 +24,8 @@ pub struct Mind {
     pub(super) asked_to_turn_off: bool,
 }
 
-fn longer_ago(moment: Option<Instant>, limit: Duration) -> bool {
-    moment.is_some_and(|moment| moment.elapsed() > limit)
+fn within(moment: Option<Instant>, limit: Duration) -> bool {
+    moment.is_some_and(|moment| moment.elapsed() <= limit)
 }
 
 impl Mind {
@@ -30,9 +33,11 @@ impl Mind {
         self.waiting.push_back(event);
     }
 
-    pub(super) fn next(&mut self) -> Option<Event> {
+    pub(super) fn next(&mut self, showing: bool) -> Option<Event> {
         let person = self.waiting.iter().position(|event| !matches!(event, Event::Card { .. }));
-        self.waiting.remove(person.unwrap_or(0))
+        let unread = showing && within(self.shown, A_QUIET_CARD_STAYS);
+        self.hushed &= !self.waiting.is_empty();
+        self.waiting.remove(person.or((!unread).then_some(0))?)
     }
 
     pub(super) fn hold(&mut self, event: Event) {
@@ -65,10 +70,13 @@ impl Mind {
     }
 
     pub(super) fn line_went_quiet(&self) -> bool {
-        longer_ago(self.talked, A_LINE_LASTS)
+        self.talked.is_some() && !within(self.talked, A_LINE_LASTS)
     }
 
     pub(super) fn should_sleep(&self, rest: Rest, showing: bool) -> bool {
-        rest == Rest::Awake && (!showing || longer_ago(self.acted, A_CARD_KEEPS_HIM_UP))
+        let up = within(self.talked, A_TALK_KEEPS_HIM_UP)
+            || self.expected.is_some() && within(self.talked, A_LINE_LASTS)
+            || showing && within(self.acted, A_CARD_KEEPS_HIM_UP);
+        rest == Rest::Awake && !up
     }
 }

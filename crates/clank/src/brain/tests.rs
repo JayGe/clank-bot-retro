@@ -85,7 +85,7 @@ fn he_remembers_what_he_did_and_not_only_what_he_said() {
     let past = &lock(&calls)[1].1[1].content;
     assert_eq!(past, "[smug] Done. [set: humor | 60] [timer: 10m | tea]");
     assert_eq!(clank.memory.turns()[3].content, "[sleepy] Night. [sleep]");
-    let system = clank.system(&ZonedDateTime::now()).unwrap();
+    let system = clank.system(&ZonedDateTime::now(), clank.ais.now().unwrap());
     assert!(system.contains("humor 60") && system.contains("\"tea\" at "));
 }
 
@@ -118,8 +118,8 @@ fn he_switches_ai_when_asked_and_stays_with_it() {
     let folder = tempfile::tempdir().unwrap();
     let (mut clank, calls) = brain(&folder, &["[smug] As you wish. [ai: openai]", "[sad] No. [ai: hal]"]);
     clank.answer("use chatgpt", no_photo).unwrap();
-    assert_eq!(clank.answer("hi", no_photo).unwrap().text, "Yes.");
-    let (system, turns, _) = &lock(&calls)[1];
+    assert_eq!(clank.answer("hi", no_photo).unwrap().text, "Hello.");
+    let (system, turns, _) = &lock(&calls)[2];
     assert!(system.contains("done by ChatGPT") && system.contains("I am Clank.") && turns.len() == 3);
     let (again, _) = brain(&folder, &["[sad] No. [ai: hal]"]);
     assert_eq!(again.ais.now().unwrap().name, "ChatGPT");

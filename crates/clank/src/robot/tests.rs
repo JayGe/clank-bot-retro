@@ -170,6 +170,8 @@ fn a_bot_job_goes_out_and_its_question_and_answer_come_back() {
 fn a_problem_is_explained_plainly_and_clank_carries_on() {
     let folder = tempfile::tempdir().unwrap();
     let (mut clank, _, _, _) = robot(&folder, "fail");
+    let alone = vec![Choice { name: "Grok".into(), ai: Box::new(Echo) }];
+    clank.brain.ais = Ais::open(alone, folder.path().join("alone.json")).unwrap();
     clank.handle(Event::Talk);
     let view = clank.shared.view();
     assert_eq!((view.phase, view.mood), (Phase::Idle, Mood::Sad));
@@ -343,6 +345,7 @@ fn a_dial_and_a_timer_can_be_set_by_talking_and_the_timer_rings_aloud() {
     clank.handle(Event::Talk);
     assert!(clank.brain.dials.report().contains("humor 60"));
     let later = ZonedDateTime::now().checked_add(jiff::Span::new().minutes(11)).unwrap();
+    clank.brain.timers = crate::timers::Timers::open(folder.path().join("timers.json")).unwrap();
     let words = clank.brain.timers.due(&later).unwrap().unwrap();
     clank.handle(Event::Ring(words));
     assert_eq!(lock(&heard)[1..], ["Time's up: tea.", "Time's up: tea.", "Time's up: tea."]);

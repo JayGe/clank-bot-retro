@@ -10,7 +10,10 @@ pub fn is_enough(said: &str) -> bool {
 pub fn is_yes(said: &str) -> bool {
     let kept = simple(said);
     let mut words = kept.split_whitespace();
-    let more = ["yes", "yeah", "please", "sure", "really", "do", "it", "turn", "off", "yourself", "clank"];
+    let more = [
+        "yes", "yeah", "please", "sure", "really", "do", "it", "turn", "off", "yourself", "clank", "go", "ahead", "im",
+        "you", "can", "good", "night", "ok", "okay",
+    ];
     matches!(words.next(), Some("yes" | "yeah" | "yep" | "sure")) && words.all(|word| more.contains(&word))
 }
 
@@ -41,6 +44,10 @@ mod tests {
     fn enough_and_yes_are_whole_answers() {
         assert!(is_enough("Stop!") && is_enough("That's all.") && !is_enough("Stop the timer."));
         assert!(is_yes("Yes, please.") && !is_yes("Not yet.") && !is_yes("Yesterday was fun."));
-        assert!(is_yes("Yes, turn yourself off.") && !is_yes("Yes, what is the weather tomorrow?"));
+        assert!(
+            is_yes("Yes, turn yourself off.")
+                && is_yes("Yes, I'm sure.")
+                && !is_yes("Yes, what is the weather tomorrow?")
+        );
     }
 }

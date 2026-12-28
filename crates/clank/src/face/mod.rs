@@ -137,8 +137,10 @@ fn status(canvas: &mut Canvas, view: &View, accent: Rgb) {
         canvas.text("Camera on", after + 22.0, 650.0, 30.0, RED);
     } else if view.card.is_none() {
         let (corner, color) = if view.staff.is_empty() { (&view.clock, GREY) } else { (&view.staff, accent) };
-        let right = SCREEN.0 - EDGE - canvas.text_width(corner, 26.0);
-        canvas.text(corner, right, 653.0, 26.0, color);
+        let room = SCREEN.0 - EDGE - left - canvas.text_width(label, 30.0) - 40.0;
+        let corner = canvas.shortened(corner, room, 26.0);
+        let right = SCREEN.0 - EDGE - canvas.text_width(&corner, 26.0);
+        canvas.text(&corner, right, 653.0, 26.0, color);
     }
 }
 
@@ -181,6 +183,38 @@ mod tests {
         };
         assert!(lowest("Tea") > 34 + 40);
         assert!((250..350).contains(&lowest(&"endless ".repeat(200))));
+    }
+
+    #[test]
+    fn long_text_stays_on_the_screen_and_says_something() {
+        let drawn = |title: &str, text: &str, staff: &str| {
+            let card = Card { title: title.into(), text: text.into(), from: Sender::App };
+            let card = staff.is_empty().then_some(card);
+            let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
+            let view = View { card, staff: staff.into(), wake: Some("Clank".into()), ..View::default() };
+            Face::default().draw(&mut canvas, &view, 1.0);
+            canvas.pixels().collect::<Vec<_>>()
+        };
+        let lit = |pixels: &[u32], across: std::ops::Range<usize>, down: std::ops::Range<usize>| {
+            down.flat_map(|y| across.clone().map(move |x| y * 720 + x)).filter(|at| pixels[*at] != 0x0010_1114).count()
+        };
+        let link =
+            drawn("Post", "Track https://www.example.com/track/parcel/1234567890/abcdefghij/today?code=4411", "");
+        assert_eq!(lit(&link, 690..720, 0..720), 0);
+        let title = drawn("com.example.averyverylongapplicationname Alerts", "Hi", "");
+        assert!(lit(&title, 300..690, 60..120) > 50 && lit(&title, 690..720, 0..720) == 0);
+        let staff = drawn("", "", "Finance: reading your statements, Inbox: looking for the invoice");
+        let canvas = Canvas::new(SCREEN, 1.0).unwrap();
+        let after = (EDGE + canvas.text_width("Say \"Hey Clank\"", 30.0)) as usize + 4;
+        assert_eq!(lit(&staff, after..after + 30, 650..690), 0, "two Bots cover the words beside them");
+    }
+
+    #[test]
+    fn emoji_never_become_broken_boxes() {
+        let canvas = Canvas::new(SCREEN, 1.0).unwrap();
+        let missing = |letter: &char| ab_glyph::Font::glyph_id(canvas.font_for(*letter), *letter).0 == 0;
+        assert_eq!(canvas.drawable("🙂❤\u{fe0f}👍🏽🎉😂🫠").collect::<String>(), "😊❤👍🎉😂•");
+        assert!(!"😊❤👍🎉😂•".chars().any(|letter| missing(&letter)));
     }
 
     #[test]

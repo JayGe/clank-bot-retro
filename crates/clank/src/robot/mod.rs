@@ -112,10 +112,10 @@ impl Robot {
             while let Ok(event) = events.try_recv() {
                 self.mind.queue(event);
             }
-            if let Some(event) = self.mind.next() {
+            let showing = lock(&self.shared.view).card.is_some();
+            if let Some(event) = self.mind.next(showing) {
                 return Some(event);
             }
-            self.mind.hushed = false;
             let listening = self.wake && !lock(&self.shared.view).muted;
             if !listening {
                 self.ears.rest();
@@ -161,13 +161,12 @@ impl Robot {
             Rest::Night if !night => self.wake_up(),
             _ => {}
         }
-        match self.brain.timers.due(&now) {
-            Ok(ring) => ring.map(Event::Ring),
-            Err(problem) => {
-                eprintln!("timers: {problem:#}");
-                None
-            }
-        }
+        self.due().map(Event::Ring)
+    }
+
+    fn due(&mut self) -> Option<String> {
+        let due = self.brain.timers.due(&ZonedDateTime::now());
+        due.inspect_err(|problem| eprintln!("timers: {problem:#}")).ok().flatten()
     }
 
     fn wake_up(&mut self) {
@@ -255,6 +254,9 @@ impl Robot {
     fn converse(&mut self, start: Start) -> Result<()> {
         let mut next = Ok(Some(start));
         while let Ok(Some(start)) = next {
+            if let Some(words) = self.due() {
+                self.ring(&words);
+            }
             next = self.exchange(start);
         }
         self.mind.asked_to_turn_off = false;
@@ -424,6 +426,7 @@ impl Robot {
         if let Some(job) = job {
             self.brain.bots.told(job)?;
         }
+        self.mind.shown = (!aloud).then(Instant::now);
         if aloud && !self.mind.hushed {
             self.speak("", &crate::speech::plain(&words));
             self.mind.hushed = self.shared.stop.load(Ordering::Relaxed);

@@ -7,7 +7,7 @@ use bluer::gatt::remote::{Characteristic, CharacteristicWriteRequest};
 use bluer::gatt::{CharacteristicReader, WriteOp};
 use bluer::{Adapter, Device, Session, Uuid};
 use std::time::Duration;
-use tokio::time::{sleep, timeout};
+use tokio::time::{Instant, sleep, sleep_until, timeout};
 
 const NOTIFICATIONS: Uuid = Uuid::from_u128(0x7905f431_b5ce_4e99_a40f_4b1e122d00d0);
 const NEWS: Uuid = Uuid::from_u128(0x9fbf120d_6301_42d9_8c58_25e699a21dbd);
@@ -29,10 +29,15 @@ async fn invite(adapter: &Adapter, name: &str) -> Result<AdvertisementHandle> {
         advertisement_type: Type::Peripheral,
         solicit_uuids: [NOTIFICATIONS].into(),
         discoverable: Some(true),
-        local_name: Some(name.chars().take(8).collect()),
+        local_name: Some(name.into()),
         ..Advertisement::default()
     };
     Ok(adapter.advertise(invitation).await?)
+}
+
+fn short(name: &str) -> String {
+    let short: String = name.chars().filter(char::is_ascii).take(8).collect();
+    if short.trim().is_empty() { "Clank".into() } else { short }
 }
 
 async fn paired_phone(adapter: &Adapter) -> Result<Option<Device>> {
@@ -72,13 +77,15 @@ async fn listen(device: &Device, show: &impl Fn(Card)) -> Result<()> {
     let news = part(device, NEWS).await?.notify_io().await?;
     let with_reply = CharacteristicWriteRequest { op_type: WriteOp::Request, ..CharacteristicWriteRequest::default() };
     let mut inbox = Inbox::default();
+    let mut limit = Instant::now();
     loop {
-        if let Some(request) = inbox.request()
-            && let Err(problem) = requests.write_ext(&request, &with_reply).await
-        {
-            eprintln!("phone: {problem}");
-            inbox.give_up().into_iter().for_each(show);
-            continue;
+        if let Some(request) = inbox.request() {
+            limit = Instant::now() + ANSWER_WITHIN;
+            if let Err(problem) = requests.write_ext(&request, &with_reply).await {
+                eprintln!("phone: {problem}");
+                inbox.give_up().into_iter().for_each(show);
+                continue;
+            }
         }
         let card = tokio::select! {
             packet = heard(&news) => {
@@ -86,7 +93,7 @@ async fn listen(device: &Device, show: &impl Fn(Card)) -> Result<()> {
                 None
             }
             piece = heard(&answers) => inbox.piece(&piece?),
-            () = sleep(ANSWER_WITHIN), if inbox.is_waiting() => inbox.give_up(),
+            () = sleep_until(limit), if inbox.is_waiting() => inbox.give_up(),
         };
         card.into_iter().for_each(show);
     }
@@ -119,8 +126,14 @@ async fn follow(name: &str, show: &impl Fn(Card)) -> Result<()> {
 
 pub fn watch(runtime: &tokio::runtime::Runtime, name: String, show: impl Fn(Card) + Send + Sync + 'static) {
     runtime.spawn(async move {
-        if let Err(problem) = follow(&name, &show).await {
-            eprintln!("Clank can't show phone notifications: {problem:#}");
+        let mut before = String::new();
+        while let Err(problem) = follow(&short(&name), &show).await {
+            let problem = format!("{problem:#}");
+            if problem != before {
+                eprintln!("Clank can't show phone notifications: {problem}");
+                before = problem;
+            }
+            sleep(LOOK_AGAIN).await;
         }
     });
 }
@@ -139,6 +152,9 @@ async fn meet(name: &str) -> Result<()> {
         request_confirmation: Some(Box::new(|asked| Box::pin(is_same_code(asked.passkey)))),
         ..Agent::default()
     };
+    while let Some(old) = paired_phone(&adapter).await? {
+        adapter.remove_device(old.address()).await?;
+    }
     let _agent = session.register_agent(agent).await?;
     let _invitation = invite(&adapter, name).await?;
     adapter.set_pairable(true).await?;
@@ -162,5 +178,8 @@ async fn meet(name: &str) -> Result<()> {
 }
 
 pub fn pair(name: &str) -> Result<()> {
-    tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(meet(name))
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+    let met = runtime.block_on(meet(&short(name)));
+    runtime.shutdown_background();
+    met
 }

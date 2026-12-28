@@ -22,6 +22,7 @@ pub struct Canvas {
     scale: f32,
     font: FontRef<'static>,
     spare: FontRef<'static>,
+    emoji: FontRef<'static>,
 }
 
 pub(super) type Word = (String, Rgb);
@@ -50,13 +51,18 @@ fn paint(color: Rgb) -> Paint<'static> {
     paint
 }
 
+fn is_invisible(letter: char) -> bool {
+    matches!(letter, '\u{200b}'..='\u{200f}' | '\u{fe00}'..='\u{fe0f}' | '\u{1f3fb}'..='\u{1f3ff}')
+}
+
 impl Canvas {
     pub fn new(size: (f32, f32), scale: f32) -> Result<Self> {
         let (width, height) = ((size.0 * scale) as u32, (size.1 * scale) as u32);
         let map = Pixmap::new(width, height).ok_or_else(|| anyhow::anyhow!("the picture has no size"))?;
         let font = FontRef::try_from_slice(include_bytes!("../../assets/BricolageGrotesque-Medium.ttf"))?;
         let spare = FontRef::try_from_slice(epaint_default_fonts::UBUNTU_LIGHT)?;
-        Ok(Self { map, scale, font, spare })
+        let emoji = FontRef::try_from_slice(epaint_default_fonts::NOTO_EMOJI_REGULAR)?;
+        Ok(Self { map, scale, font, spare, emoji })
     }
 
     pub fn size(&self) -> (usize, usize) {
@@ -129,7 +135,18 @@ impl Canvas {
     }
 
     pub(super) fn font_for(&self, letter: char) -> &FontRef<'static> {
-        if self.font.glyph_id(letter).0 == 0 { &self.spare } else { &self.font }
+        let has = |font: &&FontRef<'static>| font.glyph_id(letter).0 != 0;
+        [&self.font, &self.spare, &self.emoji].into_iter().find(has).unwrap_or(&self.spare)
+    }
+
+    pub(super) fn drawable<'a>(&'a self, text: &'a str) -> impl Iterator<Item = char> + 'a {
+        let known = |letter: char| self.font_for(letter).glyph_id(letter).0 != 0;
+        text.chars().filter(|letter| !is_invisible(*letter)).map(move |letter| match letter {
+            _ if known(letter) => letter,
+            '🙂' => '😊',
+            '\u{1f000}'..='\u{1faff}' => '•',
+            _ => letter,
+        })
     }
 
     pub(super) fn text_width(&self, text: &str, size: f32) -> f32 {
@@ -137,13 +154,13 @@ impl Canvas {
             let font = self.font_for(letter).as_scaled(PxScale::from(size));
             font.h_advance(font.glyph_id(letter))
         };
-        text.chars().map(advance).sum()
+        self.drawable(text).map(advance).sum()
     }
 
     pub(super) fn text(&mut self, text: &str, x: f32, y: f32, size: f32, color: Rgb) {
         let scale = PxScale::from(size * self.scale);
         let mut pen = point(x * self.scale, y * self.scale + self.font.as_scaled(scale).ascent());
-        for letter in text.chars() {
+        for letter in self.drawable(text).collect::<Vec<_>>() {
             let font = self.font_for(letter).clone();
             let font = font.as_scaled(scale);
             let id = font.glyph_id(letter);
@@ -184,17 +201,48 @@ impl Canvas {
         rows
     }
 
+    pub(super) fn shortened(&self, text: &str, width: f32, size: f32) -> String {
+        if self.text_width(text, size) <= width {
+            return text.into();
+        }
+        let mut kept = text.to_owned();
+        while kept.pop().is_some() && self.text_width(&format!("{kept}…"), size) > width {}
+        format!("{}…", kept.trim_end())
+    }
+
+    fn split(&self, (word, color): &Word, width: f32, size: f32) -> Vec<Word> {
+        let mut parts = vec![(String::new(), *color)];
+        let mut used = 0.0;
+        for letter in word.chars() {
+            let wide = self.text_width(letter.encode_utf8(&mut [0; 4]), size);
+            if used > 0.0 && used + wide > width {
+                parts.push((String::new(), *color));
+                used = 0.0;
+            }
+            used += wide;
+            parts.last_mut().into_iter().for_each(|part| part.0.push(letter));
+        }
+        parts
+    }
+
     pub(super) fn message(&mut self, words: &[Word], area: &Area, sizes: &[f32]) {
+        let smallest = sizes.last().copied().unwrap_or(30.0);
+        let words: Vec<Word> = words.iter().flat_map(|word| self.split(word, area.width, smallest)).collect();
         let most = |size: f32| (area.height / (size * LEADING)) as usize;
         let fits = |size: &f32| {
-            self.wrap(words, area.width, *size).len() <= most(*size)
+            self.wrap(&words, area.width, *size).len() <= most(*size)
                 && words.iter().all(|word| self.text_width(&word.0, *size) <= area.width)
         };
-        let size = sizes.iter().copied().find(fits).or(sizes.last().copied()).unwrap_or(30.0);
-        let mut rows = self.wrap(words, area.width, size);
+        let size = sizes.iter().copied().find(fits).unwrap_or(smallest);
+        let mut rows = self.wrap(&words, area.width, size);
         if rows.len() > most(size) {
             rows.truncate(most(size));
-            rows.last_mut().and_then(|row| row.last_mut()).into_iter().for_each(|word| word.0 = "…".into());
+            if let Some((last, before)) = rows.last_mut().and_then(|row| row.split_last_mut()) {
+                let used: f32 = before.iter().map(|word| self.text_width(&format!("{} ", word.0), size)).sum();
+                let ellipsis = self.text_width("…", size);
+                last.0 =
+                    self.shortened(&last.0, area.width - used - ellipsis, size).trim_end_matches('…').to_owned() + "…";
+            }
         }
         for (index, row) in rows.iter().enumerate() {
             let (mut x, y) = (area.x, area.y + index as f32 * size * LEADING);

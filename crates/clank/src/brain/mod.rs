@@ -3,7 +3,7 @@ pub mod memory;
 
 use crate::Plain;
 use crate::bots::Bots;
-use crate::brain::ai::Ais;
+use crate::brain::ai::{Ais, Choice};
 use crate::brain::memory::{Memory, Role, Turn, trim};
 use crate::character::Character;
 use crate::dials::Dials;
@@ -40,7 +40,7 @@ You can think with any of the AIs listed below. If the person asks you to switch
 yourself. If they want to know what another one says, end with [ask: name | the full question]. If they want to talk to \
 it themselves, use [call: name], as for a Bot.
 For a timer, alarm or reminder, end with [timer: when | what for]. When is a length such as 90s, 10m or 1h30m, a time \
-such as 15:30, or a day and time such as 2026-01-31 15:30. To cancel one, end with [cancel: what for] or [cancel: all].
+such as 15:30, or a day and time such as 2026-01-31 15:30. To cancel one, end with [cancel: what for], [cancel: timer] for one without a name, or [cancel: all].
 You have dials from 0 to 100. Humor is how much you joke and tease: at 0 not at all, at 100 constantly. Honesty is how \
 blunt you are: lower means more tactful, and you never say anything false at any setting. Follow them. When the person \
 asks for a change, even just \"quieter\", end with [set: volume | 40], [set: humor | 60] or [set: honesty | 95].
@@ -160,8 +160,7 @@ impl Brain {
         })
     }
 
-    fn system(&self, now: &ZonedDateTime) -> Result<String> {
-        let ai = self.ais.now()?;
+    fn system(&self, now: &ZonedDateTime, ai: &Choice) -> String {
         let timers = self.timers.report(now);
         let timers = if timers.is_empty() { timers } else { format!("\n\nTimers and reminders set:{timers}") };
         let (clock, dials) = (now.strftime("%A %-d %B %Y, %H:%M"), self.dials.report());
@@ -169,7 +168,7 @@ impl Brain {
         let bots = if bots.is_empty() { "none connected yet".into() } else { bots.join(", ") };
         let facts: String = self.memory.facts().iter().map(|fact| format!("\n- {fact}")).collect();
         let known = if facts.is_empty() { facts } else { format!("\n\nWhat you remember about this person:{facts}") };
-        Ok(format!(
+        format!(
             "{}\n\n{}\n\nIt is {clock}. Your dials: {dials}.\n\
 Right now your thinking is done by {} ({}). AIs you can use: {}.\nBots you can pass jobs to: {bots}.{known}{timers}",
             self.character.words,
@@ -177,25 +176,25 @@ Right now your thinking is done by {} ({}). AIs you can use: {}.\nBots you can p
             ai.name,
             ai.ai.model(),
             self.ais.names()
-        ))
+        )
     }
 
     pub fn answer(&mut self, said: &str, mut look: impl FnMut() -> Result<Vec<u8>>) -> Result<Reply> {
         let now = ZonedDateTime::now();
-        let system = self.system(&now)?;
         let past = self.memory.turns();
         let mut turns = past[past.len().saturating_sub(TURNS_SENT)..].to_vec();
         let jobs = self.bots.report();
         let asked = if jobs.is_empty() { said.into() } else { format!("{said}\n\n{JOBS_NOTE}{jobs}") };
         turns.push(Turn::new(Role::User, &asked));
-        let mut reply = parse(&self.ais.now()?.ai.ask(&(system.clone() + LOOK_RULE), &turns, None)?);
+        let mut reply =
+            parse(&self.ais.first_answer(|one| one.ai.ask(&(self.system(&now, one) + LOOK_RULE), &turns, None))?);
         let looked = reply.look;
         if looked {
             let photo = look()?;
             if let Some(last) = turns.last_mut() {
                 last.content = format!("{asked}\n\n{PHOTO_NOTE}");
             }
-            reply = parse(&self.ais.now()?.ai.ask(&system, &turns, Some(&photo))?);
+            reply = parse(&self.ais.first_answer(|one| one.ai.ask(&self.system(&now, one), &turns, Some(&photo)))?);
         }
         reply.never_silent(looked);
         if let Some((name, question)) = &reply.asks {
@@ -233,7 +232,7 @@ Right now your thinking is done by {} ({}). AIs you can use: {}.\nBots you can p
 
     pub fn talk_to(&mut self, name: &str, said: &str) -> Result<String> {
         self.aside.push(Turn::new(Role::User, said));
-        trim(&mut self.aside, TURNS_SENT);
+        trim(&mut self.aside, TURNS_SENT - 1);
         match self.ais.guest(name, &self.aside) {
             Ok(words) => {
                 self.aside.push(Turn::new(Role::Assistant, &words));

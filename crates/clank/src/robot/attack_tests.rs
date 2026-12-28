@@ -3,7 +3,7 @@ use super::*;
 use crate::audio::sound::Meter;
 use crate::bots::Status;
 use crate::brain::ai::{Ai, Ais, Choice};
-use crate::brain::memory::Turn;
+use crate::brain::memory::{Role, Turn};
 use std::sync::Mutex;
 use std::sync::mpsc::{Sender as Wire, channel};
 
@@ -249,4 +249,115 @@ fn a_full_list_of_jobs_refuses_new_ones_and_forgets_none() {
     assert_eq!((0..30).filter(|_| clank.shared.bots.send("inbox", "x").is_ok()).count(), 19);
     assert!(clank.shared.job_changed(&first, Status::Done("Done.".into())).unwrap());
     clank.shared.bots.send("inbox", "x").unwrap();
+}
+
+#[test]
+fn in_quiet_hours_he_stays_up_for_the_answer_you_just_asked_for() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, events, heard, _) = robot(&folder, "");
+    let hours = |count: i64| ZonedDateTime::now().checked_add(jiff::Span::new().hours(count)).unwrap().time();
+    clank.quiet = Some((hours(-1), hours(1)));
+    hears(&mut clank, &["how much did I spend?"]);
+    clank.shared.change(|view| view.line = Some("finance".into()));
+    clank.handle(Event::Talk);
+    clank.mind.talked = Instant::now().checked_sub(Duration::from_secs(200));
+    clank.keep_time();
+    let id = clank.shared.bots.open_jobs()[0].id.clone();
+    clank.shared.job_changed(&id, Status::Done("Forty.".into())).unwrap();
+    clank.handle(events.try_recv().unwrap());
+    assert_eq!(*lock(&heard), ["Forty."]);
+    clank.keep_time();
+    clank.mind.talked = Instant::now().checked_sub(Duration::from_secs(200));
+    clank.mind.acted = clank.mind.talked;
+    clank.keep_time();
+    assert_eq!(clank.shared.view().rest, Rest::Night);
+}
+
+#[test]
+fn a_timer_rings_during_a_talk() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _, heard, _) = robot(&folder, "");
+    let saved = format!(r#"[{{"at": {}, "label": "pasta"}}]"#, ZonedDateTime::now().timestamp().as_second());
+    std::fs::write(folder.path().join("timers.json"), saved).unwrap();
+    hears(&mut clank, &["hello"; 3]);
+    clank.handle(Event::Talk);
+    assert_eq!(lock(&heard)[0], "Time's up: pasta.");
+    assert_eq!(lock(&heard).len(), 6, "the talk stopped: {:?}", lock(&heard));
+}
+
+#[test]
+fn quiet_cards_stay_long_enough_to_be_read() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _events, _, _) = robot(&folder, "");
+    for title in ["Mum", "Bank"] {
+        clank.mind.queue(card(title, false));
+    }
+    let first = clank.mind.next(false).unwrap();
+    clank.handle(first);
+    assert!(clank.mind.next(true).is_none(), "the first card was gone at once");
+    clank.mind.queue(Event::Talk);
+    assert!(matches!(clank.mind.next(true), Some(Event::Talk)));
+    clank.mind.shown = Instant::now().checked_sub(Duration::from_secs(5));
+    assert!(clank.mind.next(true).is_some());
+}
+
+#[test]
+fn a_reply_goes_to_the_question_just_heard() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, events, _, web) = robot(&folder, "Yes, four.");
+    let ids = ["book a table", "pay the rent"].map(|task| clank.shared.bots.send("finance", task).unwrap());
+    for (id, question) in [(&ids[1], "Pay it now?"), (&ids[0], "For how many people?")] {
+        clank.shared.job_changed(id, Status::Asking(question.into())).unwrap();
+        clank.handle(events.try_recv().unwrap());
+    }
+    clank.shared.change(|view| view.line = Some("finance".into()));
+    clank.handle(Event::Talk);
+    assert_eq!(lock(&web.1).last().unwrap().1["your_question"], "For how many people?");
+}
+
+struct Refused;
+
+impl Ai for Refused {
+    fn model(&self) -> &str {
+        "refused"
+    }
+    fn ask(&self, _: &str, _: &[Turn], _: Option<&[u8]>) -> Result<String> {
+        Err(Plain::error("My AI key was not accepted."))
+    }
+}
+
+struct Working;
+
+impl Ai for Working {
+    fn model(&self) -> &str {
+        "working"
+    }
+    fn ask(&self, _: &str, turns: &[Turn], _: Option<&[u8]>) -> Result<String> {
+        anyhow::ensure!(turns[0].role == Role::User, "a talk starts with the person");
+        let wants = turns.last().unwrap().content.contains("claude");
+        Ok(if wants { "[happy] Fine. [ai: claude]" } else { "[happy] Still here." }.into())
+    }
+}
+
+#[test]
+fn a_broken_ai_never_locks_him_out() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _events, heard, _) = robot(&folder, "switch to claude");
+    let open = |saved: &str| {
+        let all: [(&str, Box<dyn Ai>); 3] =
+            [("Grok", Box::new(Working)), ("Claude", Box::new(Refused)), ("GPT", Box::new(Working))];
+        let all = all.map(|(name, ai)| Choice { name: name.into(), ai });
+        Ais::open(all.into(), folder.path().join(saved)).unwrap()
+    };
+    clank.brain.ais = open("a.json");
+    clank.handle(Event::Talk);
+    assert!(lock(&heard)[0].contains("I'm not switching"), "{:?}", lock(&heard));
+    assert_eq!(clank.brain.ais.now().unwrap().name, "Grok");
+    clank.brain.ais.switch("gpt").unwrap();
+    std::fs::write(folder.path().join("b.json"), r#"{"chosen": "Claude", "instead_of": "Grok"}"#).unwrap();
+    clank.brain.ais = open("b.json");
+    clank.ears = Box::new(Lines { lines: vec!["hello"], recorded: Arc::default() });
+    clank.handle(Event::Talk);
+    assert_eq!(lock(&heard)[1], "Still here.");
+    assert!((0..30).all(|_| clank.brain.talk_to("grok", "and?").is_ok()));
 }

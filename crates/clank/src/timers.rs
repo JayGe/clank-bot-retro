@@ -62,7 +62,10 @@ impl Timers {
 
     pub fn cancel(&mut self, label: &str) -> Result<()> {
         let label = label.trim().to_lowercase();
-        let exact = |timer: &Timer| label == "all" || timer.label.to_lowercase() == label;
+        let exact = |timer: &Timer| {
+            let named = timer.label.to_lowercase();
+            label == "all" || !label.is_empty() && (named == label || named.is_empty() && label == "timer")
+        };
         let similar = |timer: &Timer| {
             let named = timer.label.to_lowercase();
             let mut words = label.split_whitespace().peekable();
@@ -166,6 +169,8 @@ mod tests {
         }
         timers.cancel("tea").unwrap();
         assert!(timers.cancel("tea").is_err() && timers.cancel(" ").is_err());
+        timers.add("10m", "", &now()).unwrap();
+        timers.cancel("timer").unwrap();
         timers.cancel("green").unwrap();
         assert_eq!(
             timers.waiting.iter().map(|timer| timer.label.as_str()).collect::<Vec<_>>(),
