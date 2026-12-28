@@ -17,6 +17,7 @@ meet him before you buy anything.
 | Talking, hearing his name, seeing and remembering, on a Mac | Anything on the real robot |
 | Setup and start on a pretend Raspberry Pi, with the real Pi packages | The real screen, camera and sound board |
 | Grok Bots, against a pretend Bot over real connections | A long run with a real Bot |
+| Grok, ChatGPT and Claude, with real accounts | Notifications from a real iPhone |
 | The motor program, in an emulated chip | The real motors and their strength |
 | The design, in a computer model | How the real parts fit |
 
@@ -75,7 +76,16 @@ Add `loud` at the end and he reads it aloud. Any program on the same computer ca
 curl http://127.0.0.1:8765/notify --json '{"title": "Laundry", "text": "Done.", "aloud": true}'
 ```
 
-Your Grok Bots can show cards too. He cannot read your phone's notifications yet.
+Your Grok Bots can show cards too.
+
+**From your iPhone**, once he runs on the robot. Pair them over Bluetooth, with no app and no cloud:
+
+```bash
+target/release/clank phone
+```
+
+He then shows each new notification, silently. Think about who can see your desk: that includes messages and codes. Stop it
+with **Forget This Device** on the iPhone. Nobody has tried this with a real iPhone yet, and Android isn't supported.
 
 ## Give him a personality
 
@@ -174,6 +184,7 @@ yet. The setup saves your old settings in `/boot/firmware/config.txt.before-clan
 - On the robot, the camera also looks for your face while you talk, so he can turn to you. The screen says **Camera on**,
   and those pictures are never kept or sent. `CLANK_FOLLOW=off` stops it.
 - He looks for smart speakers on your network, to be jealous of. The AI is told only the type. `CLANK_RIVALS=off` stops it.
+- iPhone notifications come straight from the phone, only after you pair it. They are shown, never saved or sent to an AI.
 - Memories, timers and Bot jobs are in `data/`. Delete them while he is closed.
 
 ## Find your way

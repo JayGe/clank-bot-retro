@@ -7,6 +7,7 @@ pub mod config;
 pub mod dials;
 pub mod face;
 pub mod neck;
+pub mod phone;
 pub mod rivals;
 pub mod robot;
 pub mod sight;

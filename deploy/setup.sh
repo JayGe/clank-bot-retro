@@ -10,7 +10,7 @@ case "$folder" in *[!A-Za-z0-9/._-]*) echo "Move this folder to a place without 
 
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends \
-  build-essential cmake clang libclang-dev pkg-config libasound2-dev libudev-dev libssl-dev \
+  build-essential cmake clang libclang-dev pkg-config libasound2-dev libudev-dev libssl-dev libdbus-1-dev bluez \
   libx11-6 libxcursor1 xwayland cage rpicam-apps-lite alsa-utils espeak-ng curl ca-certificates
 
 settings=/boot/firmware/config.txt
@@ -30,7 +30,7 @@ if [ -n "$card" ]; then
 else
   echo "No USB sound board found. Plug it in, then run this again."
 fi
-sudo usermod -aG audio,video,render,input,dialout "$USER"
+sudo usermod -aG audio,bluetooth,video,render,input,dialout "$USER"
 
 may_turn_off="$(mktemp)"
 printf '%s ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff\n' "$USER" >"$may_turn_off"

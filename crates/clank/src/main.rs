@@ -29,6 +29,7 @@ clank motors update             get the motor board ready for a new program
 clank connect NAME              connect one of your Grok Bots, step by step
 clank bots                      list your Grok Bots and their jobs
 clank bots try NAME             send a Bot a harmless test job
+clank phone                     show your iPhone's notifications, on the robot
 clank link                      open a public address so Bots can answer, until you press Control-C";
 
 fn bots(config: &Config) -> Result<Arc<Bots>> {
@@ -60,10 +61,11 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
     );
     let shared = Arc::new(Shared::new(bots, events.clone()));
     let key = store::secret(&config.data("link-key.txt"))?;
-    let _doors = link::serve(vec![
+    let doors = link::serve(vec![
         (config.port, link::for_this_computer(shared.clone())),
         (config.link_port, link::for_bots(shared.clone(), &key)),
     ])?;
+    show_phone(&doors, &shared, &character.name);
     let _lookout = if config.rivals { Some(rivals::watch(&events)?) } else { None };
     if config.wake {
         shared.change(|view| view.wake = Some(character.name.clone()));
@@ -93,6 +95,26 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
     let stopped = done.recv_timeout(FINISH_WITHIN);
     anyhow::ensure!(stopped != Err(RecvTimeoutError::Disconnected), "Clank stopped unexpectedly");
     shown
+}
+
+#[cfg(target_os = "linux")]
+fn show_phone(runtime: &tokio::runtime::Runtime, shared: &Arc<Shared>, name: &str) {
+    let shared = shared.clone();
+    let show = move |card: clank::state::Card| {
+        shared.card(card.from, &card.title, &card.text, false);
+    };
+    clank::phone::bluetooth::watch(runtime, name.into(), show);
+}
+
+#[cfg(not(target_os = "linux"))]
+fn show_phone(_: &tokio::runtime::Runtime, _: &Arc<Shared>, _: &str) {}
+
+fn pair_phone(config: &Config) -> Result<()> {
+    let name = Character::load(config)?.name;
+    #[cfg(target_os = "linux")]
+    return clank::phone::bluetooth::pair(&name);
+    #[cfg(not(target_os = "linux"))]
+    Err(clank::Plain::error(format!("{name} can show your iPhone's notifications only on the robot itself.")))
 }
 
 fn turn_off(shared: &Shared) -> Result<()> {
@@ -154,6 +176,7 @@ fn main() -> Result<()> {
         ["bots"] => show_bots(&config),
         ["bots", "try", name @ ..] if !name.is_empty() => connect::try_bot(&*bots(&config)?, &name.join(" ")),
         ["connect", name @ ..] if !name.is_empty() => connect::guide(&config, &*bots(&config)?, &name.join(" ")),
+        ["phone"] => pair_phone(&config),
         ["link"] => open_link(&config),
         _ => {
             println!("{HELP}");
