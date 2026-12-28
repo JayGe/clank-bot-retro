@@ -120,7 +120,7 @@ impl Ai for Demo {
         Ok(match (photo, wants_eyes) {
             (Some(_), _) => "[surprised] I took a photo, but I need an AI key to tell you what it shows.".into(),
             (None, true) => "[look]".into(),
-            (None, false) => format!("[happy] I heard you say: {said} Add an AI key and I can really answer."),
+            (None, false) => format!("[happy] I heard you say: \"{said}\". Add an AI key and I can really answer."),
         })
     }
 }
