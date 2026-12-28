@@ -1,3 +1,5 @@
+use crate::brain::topics::needs_eyes;
+
 fn simple(said: &str) -> String {
     said.chars().filter(|letter| letter.is_alphabetic() || *letter == ' ').collect::<String>().to_lowercase()
 }
@@ -32,21 +34,7 @@ pub fn is_for_him(said: &str, name: &str) -> bool {
     let greeted = ["hey ", "hi ", "okay ", "ok "].iter().find_map(|hello| words.strip_prefix(hello));
     let named =
         greeted.unwrap_or(&words).strip_prefix(&name).is_some_and(|rest| rest.is_empty() || rest.starts_with(' '));
-    let sights = [
-        "what do you see",
-        "what can you see",
-        "what are you seeing",
-        "what are you looking at",
-        "what am i holding",
-        "what am i wearing",
-        "can you see me",
-        "can you see this",
-        "do you see me",
-        "do you see this",
-        "look at me",
-        "look at this",
-    ];
-    named || sights.iter().any(|sight| words.starts_with(sight))
+    named || needs_eyes(said)
 }
 
 #[cfg(test)]

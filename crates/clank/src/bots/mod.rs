@@ -13,6 +13,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 const MOST_JOBS: usize = 20;
 const REMEMBERED_IN_A_TALK: usize = 6;
 const A_TALK_LASTS: u64 = 3600;
+const A_QUESTION_LASTS: u64 = 120;
 const GIVE_UP_AFTER_HOURS: u64 = 24;
 const HOW_TO_ANSWER: &str = "Use the Clank tools with this job id. Call update_job if the work takes more than a \
 minute. If you need a choice or a missing detail, call ask_about_job and end this run; the reply comes as a new \
@@ -38,6 +39,8 @@ pub struct Job {
     untold: bool,
     #[serde(default)]
     heard: u64,
+    #[serde(default)]
+    told_at: u64,
 }
 
 fn quoted(words: &str) -> String {
@@ -200,6 +203,7 @@ impl Bots {
             status,
             untold: false,
             heard: 0,
+            told_at: 0,
         };
         self.change(|jobs| {
             jobs.push(job);
@@ -275,7 +279,7 @@ impl Bots {
         self.change(|jobs| {
             let latest = jobs.iter().map(|job| job.heard).max().unwrap_or(0) + 1;
             let told = jobs.iter_mut().filter(|job| job.id == id);
-            told.for_each(|job| (job.untold, job.heard) = (false, latest));
+            told.for_each(|job| (job.untold, job.heard, job.told_at) = (false, latest, now()));
         })
     }
 
@@ -297,8 +301,17 @@ impl Bots {
     }
 
     pub fn report(&self) -> String {
-        let now = now();
-        lock(&self.jobs).iter().map(|job| format!("\n- {}", job.describe(now))).collect()
+        self.describe(|_, _| true)
+    }
+
+    pub fn just_asked(&self) -> String {
+        let fresh = |job: &Job, now: u64| now.saturating_sub(job.told_at) < A_QUESTION_LASTS;
+        self.describe(|job, now| matches!(job.status, Status::Asking(_)) && job.is_open(now) && fresh(job, now))
+    }
+
+    fn describe(&self, wanted: impl Fn(&Job, u64) -> bool) -> String {
+        let (now, jobs) = (now(), lock(&self.jobs));
+        jobs.iter().filter(|job| wanted(job, now)).map(|job| format!("\n- {}", job.describe(now))).collect()
     }
 }
 
@@ -434,6 +447,7 @@ pub mod tests {
             status: Status::Working(String::new()),
             untold: false,
             heard: 0,
+            told_at: 0,
         };
         assert!(job(1000).is_open(1000 + 23 * 3600) && !job(1000).is_open(1000 + 25 * 3600));
     }

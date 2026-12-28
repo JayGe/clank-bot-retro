@@ -105,6 +105,7 @@ fn a_spoken_reply_reaches_the_bot_that_asked() {
     staff.send("finance", "book lunch").unwrap();
     let id = staff.open_jobs()[0].id.clone();
     staff.set(&id, Status::Asking("What time?".into())).unwrap();
+    staff.told(&id).unwrap();
     let answer: &'static str = Box::leak(format!("[smug] Noon, obviously. [reply: {id} | noon]").into_boxed_str());
     let (mut clank, calls) = brain(&folder, &[answer]);
     clank.bots = Arc::new(staff);
@@ -152,4 +153,31 @@ fn he_never_starts_a_call_nobody_asked_for() {
     assert_eq!(brain.answer("What do you think of my Google Home?", no_photo).unwrap().call, None);
     assert!(!brain.memory.turns().last().unwrap().content.contains("[call"), "he would copy it next time");
     assert!(brain.answer("Put me through to ChatGPT.", no_photo).unwrap().call.is_some());
+}
+
+#[test]
+fn a_waiting_job_never_drowns_out_other_questions() {
+    let folder = tempfile::tempdir().unwrap();
+    let (staff, _) = bots(&folder, "https://example.test");
+    let id = staff.send("finance", "book lunch").unwrap();
+    staff.set(&id, Status::Asking("What time?".into())).unwrap();
+    let (mut clank, calls) = brain(&folder, &["[neutral] Finance is waiting.", "[happy] Fine.", "[happy] Noon."]);
+    clank.bots = Arc::new(staff);
+    clank.answer("What are my bots doing?", no_photo).unwrap();
+    clank.answer("How are you?", no_photo).unwrap();
+    clank.bots.told(&id).unwrap();
+    clank.answer("Noon.", no_photo).unwrap();
+    let calls = lock(&calls);
+    assert!(calls[0].1[0].content.contains("book lunch"));
+    let said: Vec<_> = calls[1].1.iter().map(|turn| turn.content.as_str()).collect();
+    assert_eq!(said, ["How are you?"], "he was reminded of the job");
+    assert!(calls[2].1.last().unwrap().content.contains("What time?"), "he forgot who just asked");
+}
+
+#[test]
+fn a_question_about_his_eyes_always_uses_the_camera() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, calls) = brain(&folder, &["[happy] A mug."]);
+    assert_eq!(clank.answer("What do you see?", || Ok(vec![1])).unwrap().text, "A mug.");
+    assert!(lock(&calls).len() == 1 && lock(&calls)[0].2);
 }

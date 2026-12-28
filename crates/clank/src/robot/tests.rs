@@ -62,7 +62,9 @@ impl Ai for Echo {
         "echo"
     }
     fn ask(&self, _: &str, turns: &[Turn], photo: Option<&[u8]>) -> Result<String> {
-        let said = turns.last().map_or("", |turn| turn.content.split("\n\n").next().unwrap());
+        let said = turns
+            .last()
+            .map_or("", |turn| turn.content.split("\n\n").find(|part| !part.starts_with('(')).unwrap_or(""));
         match (said, photo) {
             ("fail", _) => anyhow::bail!("secret details"),
             ("look", None) => Ok("[look]".into()),

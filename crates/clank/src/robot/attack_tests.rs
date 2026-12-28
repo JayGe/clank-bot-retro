@@ -364,13 +364,13 @@ fn a_broken_ai_never_locks_him_out() {
 
 #[test]
 fn during_a_bot_call_clank_answers_what_is_meant_for_him() {
-    for said in ["What do you see?", "Clank, what is this?", "Hey Clank, look here."] {
+    for (said, answer) in [("What do you see?", "A mug."), ("Hey Clank, how are you?", "[sigh] Indeed.")] {
         let folder = tempfile::tempdir().unwrap();
         let (mut clank, _, heard, web) = robot(&folder, said);
         clank.shared.change(|view| view.line = Some("finance".into()));
         clank.handle(Event::Talk);
         assert!(lock(&web.1).is_empty(), "{said} went to the Bot");
-        assert_eq!(*lock(&heard), ["[sigh] Indeed."]);
+        assert_eq!(*lock(&heard), [answer]);
         assert_eq!(clank.shared.view().line.as_deref(), Some("finance"));
     }
 }
