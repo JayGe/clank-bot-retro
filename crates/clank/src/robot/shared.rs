@@ -1,18 +1,21 @@
 use crate::audio::sound::Meter;
 use crate::bots::{Bots, Job, Status};
 use crate::lock;
-use crate::state::{Card, Phase, Rest, Sender, View};
+use crate::sight::presence::{Change, Presence};
+use crate::state::{Card, Mood, Phase, Rest, Sender, View};
 use anyhow::Result;
 use jiff::ZonedDateTime;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 const MOST_WAITING: usize = 20;
 
 pub enum Event {
     Talk,
     Called,
+    Back,
     Ring(String),
     Rival(&'static str),
     Card { card: Card, aloud: bool, job: Option<String> },
@@ -33,7 +36,8 @@ pub struct Shared {
     pub(super) stop: AtomicBool,
     leaving: AtomicBool,
     waiting: AtomicUsize,
-    pub(super) person: Mutex<Option<(f32, f32)>>,
+    person: Mutex<Option<(f32, f32)>>,
+    presence: Mutex<Presence>,
 }
 
 pub(super) fn title(name: &str) -> String {
@@ -56,6 +60,7 @@ impl Shared {
             leaving: AtomicBool::new(false),
             waiting: AtomicUsize::new(0),
             person: Mutex::default(),
+            presence: Mutex::default(),
         };
         for job in shared.bots.untold() {
             shared.announce(&job);
@@ -81,6 +86,38 @@ impl Shared {
 
     pub fn person(&self) -> Option<(f32, f32)> {
         lock(&self.person).take()
+    }
+
+    pub fn phase(&self) -> Phase {
+        lock(&self.view).phase
+    }
+
+    pub fn saw(&self, place: Option<(f32, f32)>) {
+        if place.is_some() {
+            *lock(&self.person) = place;
+        }
+        let (change, company) = {
+            let mut presence = lock(&self.presence);
+            (presence.look(place.is_some(), Instant::now()), presence.company())
+        };
+        self.change(|view| {
+            view.company = company;
+            if view.phase == Phase::Idle && view.card.is_none() {
+                view.mood = match change {
+                    Some(Change::Arrived { .. }) => Mood::Happy,
+                    Some(Change::Left) => Mood::Neutral,
+                    Some(Change::Bored) | None => view.mood,
+                };
+            }
+        });
+        if change == Some(Change::Arrived { missed: true }) {
+            self.tell(Event::Back);
+        }
+    }
+
+    pub(super) fn stopped_watching(&self) {
+        lock(&self.presence).paused();
+        self.change(|view| (view.watching, view.company) = (false, crate::state::Company::Unknown));
     }
 
     pub fn clear(&self) {

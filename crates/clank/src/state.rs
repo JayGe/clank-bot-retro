@@ -67,6 +67,15 @@ pub enum Rest {
     Night,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Company {
+    #[default]
+    Unknown,
+    Here,
+    Alone,
+    Bored,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sender {
     Bot,
@@ -91,6 +100,7 @@ pub struct View {
     pub card: Option<Card>,
     pub muted: bool,
     pub watching: bool,
+    pub company: Company,
     pub staff: String,
     pub line: Option<String>,
     pub wake: Option<String>,

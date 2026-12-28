@@ -7,7 +7,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 
 const MODEL: &[u8] = include_bytes!("../../assets/faces.bin");
-const ACROSS: f32 = 102.0;
+const ACROSS: f32 = if cfg!(target_os = "macos") { 65.0 } else { 102.0 };
+const CALM_EVERY: usize = 3;
 const SURE: f64 = 3.0;
 
 pub fn detector() -> Result<Box<dyn Detector>> {
@@ -33,18 +34,28 @@ pub struct Follower {
 }
 
 impl Follower {
-    pub fn start(frames: Frames, seen: impl Fn((f32, f32)) + Send + 'static) -> Result<Self> {
+    pub fn start(
+        frames: Frames,
+        seen: impl Fn(Option<(f32, f32)>) + Send + 'static,
+        hurried: impl Fn() -> bool + Send + 'static,
+    ) -> Result<Self> {
         let (detector, stop) = (detector()?, Arc::new(AtomicBool::new(false)));
         let done = stop.clone();
         let watching = std::thread::spawn(move || {
-            for frame in frames {
+            for (count, frame) in frames.enumerate() {
                 if done.load(Ordering::Relaxed) {
                     break;
                 }
-                direction(detector.as_ref(), &frame).into_iter().for_each(&seen);
+                if count % CALM_EVERY == 0 || hurried() {
+                    seen(direction(detector.as_ref(), &frame));
+                }
             }
         });
         Ok(Self { stop, watching: Some(watching) })
+    }
+
+    pub fn ended(&self) -> bool {
+        self.watching.as_ref().is_none_or(JoinHandle::is_finished)
     }
 }
 
@@ -106,6 +117,20 @@ mod tests {
     }
 
     #[test]
+    fn a_camera_that_stops_is_noticed_and_calm_watching_checks_fewer_pictures() {
+        for (hurried, checks) in [(false, 2), (true, 6)] {
+            let (sender, seen) = channel();
+            let pictures = std::iter::repeat_n(GrayImage::new(64, 48), 6);
+            let seen_by = move |place| sender.send(place).unwrap();
+            let follower = Follower::start(Box::new(pictures), seen_by, move || hurried).unwrap();
+            assert_eq!(seen.iter().collect::<Vec<_>>(), vec![None; checks]);
+            while !follower.ended() {
+                std::thread::yield_now();
+            }
+        }
+    }
+
+    #[test]
     fn watching_ends_with_the_follower() {
         let (sender, seen) = channel();
         let (alive, camera) = channel::<()>();
@@ -113,11 +138,11 @@ mod tests {
             let _still_open = &alive;
             scene(240, 100)
         });
-        let follower = Follower::start(Box::new(endless), move |place| {
+        let seen_by = move |place| {
             let _ = sender.send(place);
-        })
-        .unwrap();
-        seen.recv_timeout(std::time::Duration::from_secs(20)).unwrap();
+        };
+        let follower = Follower::start(Box::new(endless), seen_by, || false).unwrap();
+        assert!(seen.recv_timeout(std::time::Duration::from_secs(20)).unwrap().is_some() && !follower.ended());
         drop(follower);
         assert!(camera.recv().is_err(), "the camera was left on");
     }

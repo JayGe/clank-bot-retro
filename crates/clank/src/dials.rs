@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 const VOLUME: &str = "volume";
+const WATCHING: &str = "watching";
 const QUIETEST: u8 = 10;
 
 pub struct Dials {
@@ -30,6 +31,14 @@ impl Dials {
 
     pub fn volume(&self) -> f32 {
         (f32::from(self.value(VOLUME, 100).max(QUIETEST)) / 100.0).powi(2)
+    }
+
+    pub fn watching(&self) -> bool {
+        self.changed.get(WATCHING) != Some(&0)
+    }
+
+    pub fn watch(&mut self, on: bool) -> Result<()> {
+        store::update(&self.path, &mut self.changed, |changed| changed.insert(WATCHING.into(), on.into())).map(drop)
     }
 
     pub fn set(&mut self, dial: &str, value: &str) -> Result<()> {
@@ -66,6 +75,17 @@ mod tests {
         dials.set("volume", "50").unwrap();
         assert_eq!(open("Clank").report(), "volume 50, humor 75, honesty 90");
         assert_eq!(open("Juno").report(), "volume 50, humor 60, honesty 90");
+    }
+
+    #[test]
+    fn told_to_stop_watching_he_still_does_not_after_a_restart() {
+        let folder = tempfile::tempdir().unwrap();
+        let open = |name: &str| Dials::open(folder.path().join("dials.json"), &character(name)).unwrap();
+        assert!(open("Clank").watching());
+        open("Clank").watch(false).unwrap();
+        assert!(!open("Clank").watching() && !open("Juno").watching());
+        open("Clank").watch(true).unwrap();
+        assert!(open("Clank").watching());
     }
 
     #[test]

@@ -9,8 +9,11 @@ pub struct Character {
     pub color: [u8; 3],
     pub humor: u8,
     pub honesty: u8,
+    pub hello: Vec<String>,
     pub words: String,
 }
+
+const HELLO: &str = "There you are. | You're back. | Finally, company.";
 
 fn color(value: &str) -> Option<[u8; 3]> {
     let digits = value.strip_prefix('#').filter(|digits| digits.len() == 6)?;
@@ -55,6 +58,7 @@ impl Character {
             color: shade,
             humor: dial("humor", 75)?,
             honesty: dial("honesty", 90)?,
+            hello: optional("hello").unwrap_or(HELLO).split('|').map(|hello| hello.trim().to_owned()).collect(),
             words: words.trim().into(),
         })
     }

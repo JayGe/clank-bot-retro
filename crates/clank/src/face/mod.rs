@@ -11,6 +11,7 @@ use crate::state::{Card, Phase, Rest, Sender, View};
 const COLORS: [Rgb; 6] = [CORAL, [95, 168, 211], [108, 194, 74], [236, 180, 72], [169, 132, 220], [224, 122, 160]];
 const EDGE: f32 = 44.0;
 const ACROSS: f32 = SCREEN.0 - 2.0 * EDGE;
+const CAMERA_ON: &str = "Camera on";
 const BADGE: f32 = 92.0;
 
 fn words(text: &str, color: Rgb) -> impl Iterator<Item = Word> {
@@ -107,7 +108,7 @@ fn asleep(canvas: &mut Canvas, view: &View) {
     let width = canvas.text_width(&view.clock, 84.0);
     canvas.text(&view.clock, 360.0 - width / 2.0, 470.0, 84.0, GREY);
     if view.muted {
-        canvas.text("Microphone off", EDGE, 650.0, 30.0, RED);
+        canvas.text("Not listening or watching", EDGE, 650.0, 30.0, RED);
     }
 }
 
@@ -117,7 +118,7 @@ fn status(canvas: &mut Canvas, view: &View, accent: Rgb) {
     canvas.message(&caption, &Area { x: EDGE, y: 478.0, width: across, height: 158.0 }, &[42.0, 36.0, 30.0, 26.0]);
     let hello = format!("Say \"Hey {}\"", view.wake.as_deref().unwrap_or_default());
     let (label, color) = match view.phase {
-        _ if view.muted => ("Microphone off", RED),
+        _ if view.muted => ("Not listening or watching", RED),
         Phase::Idle => (view.wake.as_ref().map_or("Press to talk", |_| hello.as_str()), GREY),
         Phase::Listening => ("Listening", GREEN),
         Phase::Thinking => ("Thinking", GREY),
@@ -131,14 +132,16 @@ fn status(canvas: &mut Canvas, view: &View, accent: Rgb) {
     }
     let left = if live { EDGE + 30.0 } else { EDGE };
     canvas.text(label, left, 650.0, 30.0, color);
+    let mut used = left + canvas.text_width(label, 30.0);
     if view.watching {
-        let after = left + canvas.text_width(label, 30.0) + 34.0;
-        canvas.circle(after, 668.0, 9.0, RED, None);
-        canvas.text("Camera on", after + 22.0, 650.0, 30.0, RED);
-    } else if view.card.is_none() {
+        canvas.circle(used + 34.0, 668.0, 9.0, RED, None);
+        let shade = if view.phase == Phase::Idle { GREY } else { RED };
+        canvas.text(CAMERA_ON, used + 56.0, 650.0, 30.0, shade);
+        used += 56.0 + canvas.text_width(CAMERA_ON, 30.0);
+    }
+    if view.card.is_none() {
         let (corner, color) = if view.staff.is_empty() { (&view.clock, GREY) } else { (&view.staff, accent) };
-        let room = SCREEN.0 - EDGE - left - canvas.text_width(label, 30.0) - 40.0;
-        let corner = canvas.shortened(corner, room, 26.0);
+        let corner = canvas.shortened(corner, SCREEN.0 - EDGE - used - 40.0, 26.0);
         let right = SCREEN.0 - EDGE - canvas.text_width(&corner, 26.0);
         canvas.text(&corner, right, 653.0, 26.0, color);
     }
@@ -224,7 +227,7 @@ mod tests {
             Face::default().draw(&mut canvas, &view, 1.0);
             canvas.pixels().filter(|pixel| *pixel == 0x00e6_463c).count()
         };
-        for phase in [Phase::Listening, Phase::Thinking, Phase::Speaking] {
+        for phase in [Phase::Idle, Phase::Listening, Phase::Thinking, Phase::Speaking] {
             assert!(reds(View { phase, watching: true, staff: "x".repeat(300), ..View::default() }) > 200);
             assert_eq!(reds(View { phase, ..View::default() }), 0);
         }

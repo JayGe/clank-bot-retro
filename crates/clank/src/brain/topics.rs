@@ -25,6 +25,12 @@ pub fn asks_for_a_call(said: &str) -> bool {
     words.iter().any(|word| ways.contains(word)) || said.contains("get me ")
 }
 
+pub fn asks_to_watch(said: &str) -> bool {
+    let said = said.to_lowercase();
+    let mut words = said.split(|letter: char| !letter.is_alphanumeric());
+    words.any(|word| ["watch", "watching", "notice", "noticing", "eyes", "camera", "look", "looking"].contains(&word))
+}
+
 pub fn is_about_bots(said: &str, bots: &[String]) -> bool {
     let (said, bots) = (said.to_lowercase(), bots.join(" ").to_lowercase());
     let named: Vec<_> = bots.split_whitespace().filter(|word| word.len() > 3).collect();

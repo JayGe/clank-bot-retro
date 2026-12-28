@@ -10,7 +10,7 @@ use clank::character::Character;
 use clank::config::{Config, HOME};
 use clank::face::window;
 use clank::neck::motors;
-use clank::robot::{Mind, Robot, Shared};
+use clank::robot::{Eyes, Mind, Robot, Shared};
 use clank::sight::camera::{Camera, Lens, to_jpeg};
 use clank::{checkup, rivals, store};
 use std::path::PathBuf;
@@ -75,12 +75,13 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
         brain,
         ears: Box::new(Whisper::new(config, &character.name)),
         voice: Box::new(Speaker::new(config, &character.voice)),
-        camera: Box::new(lens(config)),
+        eyes: Eyes::new(Box::new(lens(config)), shared.clone()),
         shared: shared.clone(),
         chimes: true,
         wake: config.wake,
         chat: config.chat,
         follow: config.follow,
+        notice: config.notice,
         quiet: config.quiet,
         power_off: Box::new(move || turn_off(&leaving)),
         mind: Mind::default(),

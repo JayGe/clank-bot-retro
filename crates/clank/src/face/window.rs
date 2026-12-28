@@ -3,6 +3,7 @@ use crate::config::Config;
 use crate::face::desk::{DESK, draw_desk};
 use crate::face::{Canvas, Face, SCREEN};
 use crate::neck::Neck;
+use crate::neck::idle::Idle;
 use crate::neck::motors::{Motors, find};
 use crate::robot::Shared;
 use crate::state::Phase;
@@ -11,6 +12,8 @@ use clank_motion::Press;
 use minifb::{Key, KeyRepeat, MouseButton, ScaleMode, Window, WindowOptions};
 use std::sync::Arc;
 use std::time::Instant;
+
+const CAMERA_TURNS: bool = cfg!(not(target_os = "macos"));
 
 fn press(key: Key, robot: &Shared, neck: &mut Neck) {
     match key {
@@ -54,6 +57,7 @@ pub fn show(
     let (mut screen, mut desk) = (Canvas::new(SCREEN, scale)?, Canvas::new(size, scale)?);
     let (mut face, mut neck, mut phase) = (Face::new(character.color), Neck::default(), Phase::Idle);
     let (started, mut last, mut held) = (Instant::now(), Instant::now(), false);
+    let mut idle = Idle::new(std::process::id());
     let mut pixels = Vec::new();
     while awake() && window.is_open() && !window.is_key_down(Key::Escape) {
         for key in window.get_keys_pressed(KeyRepeat::No) {
@@ -68,13 +72,23 @@ pub fn show(
         if view.phase != std::mem::replace(&mut phase, view.phase) {
             neck.pose(phase);
         }
-        if let Some(place) = robot.person().filter(|_| matches!(phase, Phase::Listening | Phase::Speaking)) {
-            neck.follow(place);
+        let (at, now) = (neck.at(), started.elapsed().as_secs_f32());
+        if let Some((left, up)) = robot.person() {
+            let place = if CAMERA_TURNS { (at.0 + left, at.1 + up) } else { (left, up) };
+            idle.saw(place, now);
+            if matches!(phase, Phase::Listening | Phase::Speaking) {
+                neck.follow((place.0 - at.0, place.1 - at.1));
+            }
+        }
+        if config.lively
+            && let Some((pan, tilt)) = idle.next(&view, at, now)
+        {
+            neck.face(pan, tilt);
         }
         neck.step(last.elapsed().as_secs_f32());
         last = Instant::now();
         motors.aim(neck.target());
-        face.draw(&mut screen, &view, started.elapsed().as_secs_f32());
+        face.draw(&mut screen, &view, now);
         let shown = if whole_robot {
             draw_desk(&mut desk, &screen, &neck);
             &desk

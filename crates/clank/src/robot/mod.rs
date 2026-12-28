@@ -1,3 +1,4 @@
+mod eyes;
 mod mind;
 mod phrases;
 pub mod shared;
@@ -7,12 +8,12 @@ use crate::audio::name::without_name;
 use crate::audio::sound::chime;
 use crate::audio::voice::Voice;
 use crate::brain::Brain;
+pub use crate::robot::eyes::Eyes;
 pub use crate::robot::mind::Mind;
 use crate::robot::phrases::{is_enough, is_for_him, is_goodbye, is_yes};
 use crate::robot::shared::title;
 pub use crate::robot::shared::{Event, Shared};
-use crate::sight::camera::{Camera, to_jpeg};
-use crate::sight::follow::Follower;
+use crate::sight::camera::to_jpeg;
 use crate::state::{Card, Mood, Phase, Rest, Sender, View};
 use crate::{Plain, lock};
 use anyhow::Result;
@@ -30,6 +31,7 @@ const TRY_MICROPHONE_AGAIN: Duration = Duration::from_secs(10);
 const LOOK_AROUND: Duration = Duration::from_millis(300);
 const RINGS: usize = 3;
 const BACK_AGAIN: &str = "It's me again.";
+const WATCHING_IS_OFF: &str = "But noticing people is off in my settings.";
 const REALLY_OFF: &str = "Shall I really turn myself off? Say yes.";
 const TURNING_OFF: &str = "Good night. Wait until my screen is dark before you unplug me.";
 
@@ -49,35 +51,17 @@ fn picture(photo: &image::RgbImage) -> Option<Pixmap> {
     Some(picture)
 }
 
-struct Watching {
-    follower: Option<Follower>,
-    shared: Arc<Shared>,
-}
-
-impl Watching {
-    fn new(follower: Follower, shared: Arc<Shared>) -> Self {
-        shared.change(|view| view.watching = true);
-        Self { follower: Some(follower), shared }
-    }
-}
-
-impl Drop for Watching {
-    fn drop(&mut self) {
-        drop(self.follower.take());
-        self.shared.change(|view| view.watching = false);
-    }
-}
-
 pub struct Robot {
     pub brain: Brain,
     pub ears: Box<dyn Ears>,
     pub voice: Box<dyn Voice>,
-    pub camera: Box<dyn Camera>,
+    pub eyes: Eyes,
     pub shared: Arc<Shared>,
     pub chimes: bool,
     pub wake: bool,
     pub chat: bool,
     pub follow: bool,
+    pub notice: bool,
     pub quiet: Option<(Time, Time)>,
     pub power_off: Box<dyn FnMut() -> Result<()> + Send>,
     pub mind: Mind,
@@ -109,6 +93,7 @@ impl Robot {
             if let Some(ring) = self.keep_time() {
                 return Some(ring);
             }
+            self.watch(false);
             while let Ok(event) = events.try_recv() {
                 self.mind.queue(event);
             }
@@ -197,7 +182,7 @@ impl Robot {
                 self.shared.change(|view| view.rest = rest);
                 Ok(())
             }
-            Event::Rival(_) if resting => Ok(()),
+            Event::Rival(_) | Event::Back if resting => Ok(()),
             event => {
                 self.wake_up();
                 self.act(event)
@@ -211,6 +196,7 @@ impl Robot {
             self.excuse(done);
         }
         self.shared.change(|view| view.phase = Phase::Idle);
+        self.watch(false);
     }
 
     fn act(&mut self, event: Event) -> Result<()> {
@@ -223,6 +209,10 @@ impl Robot {
                 Ok(())
             }
             Event::Rival(rival) => self.resent(rival),
+            Event::Back => {
+                self.greet();
+                Ok(())
+            }
             Event::Card { card, aloud, job } => self.show_card(card, aloud, job.as_deref()),
         }
     }
@@ -281,6 +271,8 @@ impl Robot {
                     muted: view.muted,
                     line: view.line.take(),
                     wake: view.wake.take(),
+                    watching: view.watching,
+                    company: view.company,
                     ..View::default()
                 };
             }
@@ -289,7 +281,7 @@ impl Robot {
             self.chime(true);
         }
         let patience = if matches!(start, Start::Chat) { CHAT_PATIENCE } else { PATIENCE };
-        let mut watching = self.watch();
+        self.watch(true);
         let sound = self.ears.record(patience, &self.shared.stop, &self.shared.meter)?;
         if lock(&self.shared.view).muted || self.shared.leaving() {
             return Ok(None);
@@ -324,11 +316,11 @@ impl Robot {
             (self.power_off)()?;
             return Ok(None);
         }
-        let waiting = self.route(said, matches!(start, Start::Called), &mut watching)?;
+        let waiting = self.route(said, matches!(start, Start::Called))?;
         Ok((!waiting && self.may_chat()).then_some(Start::Chat))
     }
 
-    fn route(&mut self, said: &str, called: bool, watching: &mut Option<Watching>) -> Result<bool> {
+    fn route(&mut self, said: &str, called: bool) -> Result<bool> {
         let line = lock(&self.shared.view).line.clone();
         let name = &self.brain.character.name;
         match line {
@@ -346,7 +338,7 @@ impl Robot {
                 self.shared.change(|view| view.mood = Mood::Neutral);
                 self.speak(&words, &words);
             }
-            _ => self.respond(said, None, watching)?,
+            _ => self.respond(said, None)?,
         }
         Ok(false)
     }
@@ -358,19 +350,21 @@ impl Robot {
             && !lock(&self.shared.view).muted
     }
 
-    fn watch(&mut self) -> Option<Watching> {
-        if !self.follow {
-            return None;
-        }
-        let shared = self.shared.clone();
-        let seen = move |place| *lock(&shared.person) = Some(place);
-        match self.camera.watch().and_then(|frames| Follower::start(frames, seen)) {
-            Ok(follower) => Some(Watching::new(follower, self.shared.clone())),
-            Err(problem) => {
-                eprintln!("Clank can't follow your face: {problem:#}");
-                None
-            }
-        }
+    fn watch(&mut self, talking: bool) {
+        let (awake, muted) = {
+            let view = lock(&self.shared.view);
+            (view.rest == Rest::Awake, view.muted)
+        };
+        let wanted = self.notice || talking && self.follow;
+        if wanted && awake && !muted && self.brain.dials.watching() { self.eyes.open() } else { self.eyes.close() }
+    }
+
+    fn greet(&mut self) {
+        let hello = &self.brain.character.hello;
+        let words = hello.get(self.mind.greeted % hello.len().max(1)).cloned().unwrap_or_default();
+        self.mind.greeted += 1;
+        self.shared.change(|view| view.mood = Mood::Happy);
+        self.speak(&words, &words);
     }
 
     fn chime(&self, rising: bool) {
@@ -381,12 +375,11 @@ impl Robot {
         }
     }
 
-    fn respond(&mut self, said: &str, mood: Option<Mood>, watching: &mut Option<Watching>) -> Result<()> {
-        let (camera, shared, began) = (&mut self.camera, &self.shared, Instant::now());
+    fn respond(&mut self, said: &str, mood: Option<Mood>) -> Result<()> {
+        let (eyes, shared, began) = (&mut self.eyes, &self.shared, Instant::now());
         let reply = self.brain.answer(said, || {
-            drop(watching.take());
             shared.change(|view| view.phase = Phase::Looking);
-            let photo = camera.photo()?;
+            let photo = eyes.photo()?;
             let shown = picture(&photo).map(Arc::new);
             shared.change(|view| (view.phase, view.photo) = (Phase::Thinking, shown));
             to_jpeg(&photo)
@@ -397,11 +390,15 @@ impl Robot {
             view.line = reply.call.or(view.line.take());
         });
         self.speak(&reply.text, &reply.spoken);
+        if reply.watch == Some(true) && !self.notice {
+            self.speak(WATCHING_IS_OFF, WATCHING_IS_OFF);
+        }
         if reply.off {
             self.mind.asked_to_turn_off = true;
             self.speak(REALLY_OFF, REALLY_OFF);
         }
         if reply.sleep {
+            self.eyes.close();
             self.shared.change(|view| {
                 *view = View { rest: Rest::Asked, muted: view.muted, wake: view.wake.take(), ..View::default() };
             });
@@ -414,7 +411,7 @@ impl Robot {
         let noticed = format!(
             "(Nobody spoke. You just detected a rival nearby on the home network: {rival}. React in one line.)"
         );
-        self.respond(&noticed, Some(Mood::Offended), &mut None)
+        self.respond(&noticed, Some(Mood::Offended))
     }
 
     fn show_card(&mut self, card: Card, aloud: bool, job: Option<&str>) -> Result<()> {

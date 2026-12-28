@@ -19,6 +19,7 @@ pub struct Mind {
     pub(super) shown: Option<Instant>,
     pub(super) talked: Option<Instant>,
     pub(super) acted: Option<Instant>,
+    pub(super) greeted: usize,
     pub(super) hushed: bool,
     pub(super) interrupted: bool,
     pub(super) asked_to_turn_off: bool,

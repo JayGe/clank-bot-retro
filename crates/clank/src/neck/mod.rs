@@ -1,3 +1,4 @@
+pub mod idle;
 pub mod motors;
 
 use crate::state::Phase;

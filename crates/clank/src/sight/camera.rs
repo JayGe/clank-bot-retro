@@ -1,3 +1,4 @@
+#[cfg(not(target_os = "macos"))]
 use crate::Plain;
 use anyhow::Result;
 use image::codecs::jpeg::JpegEncoder;
@@ -19,7 +20,7 @@ pub fn to_jpeg(photo: &RgbImage) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn sized(photo: RgbImage) -> RgbImage {
+pub(crate) fn sized(photo: RgbImage) -> RgbImage {
     if photo.width().max(photo.height()) <= LONGEST_SIDE {
         return photo;
     }
@@ -33,39 +34,7 @@ pub struct Lens {
 }
 
 #[cfg(target_os = "macos")]
-impl Camera for Lens {
-    fn photo(&mut self) -> Result<RgbImage> {
-        use nokhwa::pixel_format::RgbFormat;
-        use nokhwa::utils::{CameraIndex, RequestedFormat, RequestedFormatType};
-        use std::sync::mpsc::channel;
-        use std::time::{Duration, Instant};
-
-        let (answer, answered) = channel();
-        nokhwa::nokhwa_initialize(move |allowed| {
-            let _ = answer.send(allowed);
-        });
-        if !answered.recv_timeout(Duration::from_secs(60)).unwrap_or(false) {
-            return Err(Plain::error(
-                "I'm not allowed to use the camera. Turn it on in System Settings, Privacy and Security, Camera.",
-            ));
-        }
-        let format = RequestedFormat::new::<RgbFormat>(RequestedFormatType::AbsoluteHighestFrameRate);
-        let mut camera = nokhwa::Camera::new(CameraIndex::Index(0), format)?;
-        camera.open_stream()?;
-        let settled = Instant::now() + Duration::from_millis(1200);
-        let mut frame = camera.frame()?;
-        while Instant::now() < settled {
-            frame = camera.frame()?;
-        }
-        camera.stop_stream()?;
-        let photo = sized(frame.decode_image::<RgbFormat>()?);
-        Ok(if self.flipped { image::imageops::rotate180(&photo) } else { photo })
-    }
-
-    fn watch(&mut self) -> Result<Frames> {
-        Err(Plain::error("Following a face works on the robot only."))
-    }
-}
+mod webcam;
 
 #[cfg(not(target_os = "macos"))]
 const CAMERA_TROUBLE: &str = "I can't use the camera. Check its ribbon cable.";

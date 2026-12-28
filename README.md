@@ -18,7 +18,8 @@ He also holds a grudge against every smart speaker in your house.
 - **Runs your Grok Bots.** "Have my chief of staff find a dentist." He passes it on and tells you when the answer comes.
 - **Uses the AI you like.** Grok, ChatGPT, Claude or one on your own computer. Say "switch to Claude" and he keeps his
   voice, his memories and his attitude.
-- **Sees.** He looks at you while you talk, and takes a photo when you ask about something.
+- **Sees.** He notices when you sit down, looks at you while you talk, and takes a photo when you ask about something.
+- **Has a life of his own.** He looks around, gets sleepy when left alone, and has a comment when you come back.
 - **Remembers.** What you tell him stays, whichever AI he uses.
 - **Shows what matters.** Messages from your Bots, your iPhone and your own programs appear on his face.
 - **Has a personality.** It's one text file. Turn his humor up to 100, or write someone new.

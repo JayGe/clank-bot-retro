@@ -6,7 +6,7 @@ use crate::Plain;
 use crate::bots::Bots;
 use crate::brain::ai::{Ais, Choice};
 use crate::brain::memory::{Memory, Role, Turn, trim};
-use crate::brain::topics::{asks_for_a_call, is_about_bots, needs_eyes};
+use crate::brain::topics::{asks_for_a_call, asks_to_watch, is_about_bots, needs_eyes};
 use crate::character::Character;
 use crate::dials::Dials;
 use crate::speech::{Piece, SOUNDS, pieces, plain, speakable};
@@ -49,6 +49,8 @@ blunt you are: lower means more tactful, and you never say anything false at any
 asks for a change, even just \"quieter\", end with [set: volume | 40], [set: humor | 60] or [set: honesty | 95].
 If the person says good night or asks you to sleep, end with [sleep]. If they ask you to turn yourself off or shut \
 down, end with [off].
+You notice when people come and go, on your own computer only. If the person asks you to stop watching or noticing \
+them, end with [watch: off]. If they ask you to start again, end with [watch: on].
 If the person tells you a lasting fact about themselves, end with [remember: the fact].
 Nothing happens unless you write its ending, so write one for every single thing you were asked to do, one after another. \
 They are silent, so also say a short sentence in your own style. Name a timer in a word or two.
@@ -73,6 +75,7 @@ pub struct Reply {
     pub dials: Vec<(String, String)>,
     pub ai: Option<String>,
     pub asks: Option<(String, String)>,
+    pub watch: Option<bool>,
     pub sleep: bool,
     pub off: bool,
 }
@@ -93,6 +96,7 @@ impl Reply {
         self.sleep
             || self.off
             || self.ai.is_some()
+            || self.watch.is_some()
             || !(self.timers.is_empty() && self.cancelled.is_empty() && self.dials.is_empty())
     }
 
@@ -137,6 +141,7 @@ pub fn parse(raw: &str) -> Reply {
             "set" if value.contains('|') => reply.dials.push(pair(value)),
             "ai" if !value.is_empty() => reply.ai = Some(value.into()),
             "ask" if value.contains('|') => reply.asks = Some(pair(value)),
+            "watch" if matches!(value, "on" | "off") => reply.watch = Some(value == "on"),
             "sleep" => reply.sleep = true,
             "off" => reply.off = true,
             "remember" if !value.is_empty() => reply.facts.push(value.into()),
@@ -217,6 +222,7 @@ Right now your thinking is done by {} ({}). AIs you can use: {}.\nBots you can p
         if !asks_for_a_call(said) {
             reply.drop_call();
         }
+        reply.watch = reply.watch.filter(|on| !on || asks_to_watch(said));
         reply.never_silent(looked);
         if let Some((name, question)) = &reply.asks {
             let words = self.ais.guest(name, &[Turn::new(Role::User, question)]);
@@ -239,8 +245,10 @@ Right now your thinking is done by {} ({}). AIs you can use: {}.\nBots you can p
         let cancelled = reply.cancelled.iter().map(|label| self.timers.cancel(label));
         let cancelled: Vec<_> = cancelled.collect();
         let set = reply.timers.iter().map(|(when, label)| self.timers.add(when, label, &now));
+        let watched = reply.watch.map(|on| self.dials.watch(on));
         let turned = reply.dials.iter().map(|(dial, value)| self.dials.set(dial, value));
-        let done = [sent, replied, called, switched].into_iter().flatten().chain(cancelled).chain(set).chain(turned);
+        let done =
+            [sent, replied, called, switched, watched].into_iter().flatten().chain(cancelled).chain(set).chain(turned);
         for problem in done.collect::<Vec<_>>().into_iter().filter_map(Result::err) {
             reply.say(&excuse(&problem));
         }

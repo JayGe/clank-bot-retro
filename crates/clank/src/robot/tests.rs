@@ -5,6 +5,7 @@ use crate::bots::tests::{Fake, bots};
 use crate::brain::ai::{Ai, Ais, Choice};
 use crate::brain::memory::Turn;
 use crate::character::Character;
+use crate::sight::camera::Camera;
 use std::sync::Mutex;
 use std::sync::mpsc::channel;
 
@@ -71,6 +72,8 @@ impl Ai for Echo {
             (_, Some(_)) => Ok("[surprised] A mug.".into()),
             ("humor", _) => Ok("[smug] Fine. [set: humor | 60] [timer: 10m | tea]".into()),
             ("private: put me through to chatgpt", _) => Ok("[happy] Here you go. [call: chat gpt]".into()),
+            ("stop watching me", _) => Ok("[sad] Fine. [watch: off]".into()),
+            ("tell me a secret" | "you can watch again", _) => Ok("[smug] Sure. [watch: on]".into()),
             ("off", _) => Ok("[sad] If I must. [off]".into()),
             ("night", _) => Ok("[sleepy] Good night. [sleep]".into()),
             ("mail", _) => Ok("[smug] My staff will do it. [bot: inbox | check mail]".into()),
@@ -115,10 +118,11 @@ x",
             brain,
             ears: Box::new(Said(said)),
             voice,
-            camera: Box::<Mug>::default(),
+            eyes: Eyes::new(Box::<Mug>::default(), shared.clone()),
             shared,
             chimes: false,
             follow: false,
+            notice: false,
             wake: false,
             chat: false,
             quiet: None,
@@ -250,7 +254,7 @@ fn it_watches_only_during_a_conversation_and_lets_go_of_the_camera_for_a_photo()
     let folder = tempfile::tempdir().unwrap();
     let (mut clank, _, heard, _) = robot(&folder, "look");
     let in_use = Arc::new(AtomicBool::new(false));
-    (clank.camera, clank.follow) = (Box::new(Mug(in_use.clone())), true);
+    (clank.eyes, clank.follow) = (Eyes::new(Box::new(Mug(in_use.clone())), clank.shared.clone()), true);
     clank.handle(Event::Card {
         card: Card { title: "Tea".into(), text: String::new(), from: Sender::Bot },
         aloud: false,
@@ -406,4 +410,56 @@ fn he_puts_you_through_to_another_ai_that_can_only_talk() {
     }
     assert_eq!(*lock(&heard), ["Here you go.", "Turn 1.", "Turn 3.", "It's me again."]);
     assert!(!clank.mind.asked_to_turn_off && clank.shared.view().line.is_none());
+}
+
+fn noticing(folder: &tempfile::TempDir, said: &'static str) -> (Robot, Receiver<Event>, Heard, Arc<AtomicBool>) {
+    let (mut clank, events, heard, _) = robot(folder, said);
+    let in_use = Arc::new(AtomicBool::new(false));
+    (clank.eyes, clank.notice) = (Eyes::new(Box::new(Mug(in_use.clone())), clank.shared.clone()), true);
+    clank.watch(false);
+    (clank, events, heard, in_use)
+}
+
+#[test]
+fn he_watches_between_talks_and_admits_it_until_he_is_muted_or_asleep() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _events, _, in_use) = noticing(&folder, "night");
+    let watching = |clank: &Robot| (in_use.load(Ordering::Relaxed), clank.shared.view().watching);
+    assert_eq!(watching(&clank), (true, true));
+    clank.shared.toggle_mute();
+    clank.watch(false);
+    assert_eq!(watching(&clank), (false, false));
+    clank.shared.toggle_mute();
+    clank.watch(false);
+    assert_eq!(watching(&clank), (true, true));
+    clank.handle(Event::Talk);
+    assert_eq!((clank.shared.view().rest, watching(&clank)), (Rest::Asked, (false, false)));
+}
+
+#[test]
+fn told_to_stop_watching_he_closes_his_eyes_and_only_the_person_can_open_them() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _events, _, in_use) = noticing(&folder, "stop watching me");
+    clank.handle(Event::Talk);
+    assert!(!in_use.load(Ordering::Relaxed) && !clank.brain.dials.watching());
+    clank.ears = Box::new(Said("tell me a secret"));
+    clank.handle(Event::Talk);
+    assert!(!in_use.load(Ordering::Relaxed), "an AI switched the camera on by itself");
+    clank.ears = Box::new(Said("you can watch again"));
+    clank.handle(Event::Talk);
+    assert!(in_use.load(Ordering::Relaxed));
+}
+
+#[test]
+fn he_greets_in_turn_without_opening_the_microphone_and_never_from_his_sleep() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _events, heard, _) = noticing(&folder, "never heard");
+    clank.brain.character.hello = vec!["One.".into(), "Two.".into()];
+    clank.chat = true;
+    for _ in 0..3 {
+        clank.handle(Event::Back);
+    }
+    clank.shared.change(|view| view.rest = Rest::Night);
+    clank.handle(Event::Back);
+    assert_eq!(*lock(&heard), ["One.", "Two.", "One."]);
 }

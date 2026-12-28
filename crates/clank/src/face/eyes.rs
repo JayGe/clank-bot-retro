@@ -1,5 +1,5 @@
 use crate::face::canvas::{Bent, Canvas, Rgb, WHITE};
-use crate::state::{Mood, Phase, View};
+use crate::state::{Company, Mood, Phase, View};
 use std::f32::consts::PI;
 
 const WIDE: f32 = 100.0;
@@ -59,6 +59,8 @@ fn pose(view: &View, now: f32) -> Marks {
         return [dot(-1.0), dot(0.0), dot(1.0)];
     }
     let mood = if matches!(view.phase, Phase::Listening | Phase::Looking) { Mood::Neutral } else { view.mood };
+    let bored = view.phase == Phase::Idle && view.company == Company::Bored;
+    let mood = if bored { Mood::Sleepy } else { mood };
     [self::mood(mood, -1.0), middle, self::mood(mood, 1.0)]
 }
 

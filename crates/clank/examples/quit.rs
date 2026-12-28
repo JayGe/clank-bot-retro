@@ -5,7 +5,7 @@ use clank::brain::Brain;
 use clank::brain::ai::Ais;
 use clank::character::Character;
 use clank::config::{Config, HOME};
-use clank::robot::{Mind, Robot, Shared};
+use clank::robot::{Eyes, Mind, Robot, Shared};
 use clank::sight::camera::Lens;
 use clank::state::Mood;
 use std::sync::{Arc, mpsc::channel};
@@ -20,12 +20,13 @@ fn main() -> anyhow::Result<()> {
         brain: Brain::new(Ais::from_config(&config)?, bots, Character::load(&config)?, folder.path())?,
         ears: Box::new(Whisper::new(&config, "Clank")),
         voice: Box::new(Speaker::new(&config, "local")),
-        camera: Box::new(Lens { flipped: false }),
+        eyes: Eyes::new(Box::new(Lens { flipped: false }), shared.clone()),
         shared: shared.clone(),
         chimes: false,
         wake: false,
         chat: false,
         follow: false,
+        notice: false,
         quiet: None,
         power_off: Box::new(|| Ok(())),
         mind: Mind::default(),

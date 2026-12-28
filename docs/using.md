@@ -11,23 +11,37 @@ Say "Hey Clank" and carry on. He listens a few seconds more after each answer.
 | "Switch to Claude." | Or to Grok or ChatGPT. He stays himself, with the same voice and memories |
 | "Ask ChatGPT if tea is better than coffee." | He passes on its answer |
 | "Put me through to Claude." | You talk to that AI itself, until you say "goodbye" |
+| "Stop watching me." | He stops noticing people, until you ask him to watch again |
 | "Good night." | He sleeps, shows the time and keeps your messages until you talk to him |
 | "Turn yourself off", then "yes" | He shuts down |
 
 Your Grok Bots work the same way: [connect one](grok-bots.md).
+
+## When nobody is talking
+
+He looks around now and then. When you sit down he turns to you, and if you were gone for half an hour he has something
+to say about it. Left alone for a while, he gets sleepy. A greeting never switches the microphone on.
+
+To try the noticing on a Mac, start him with its camera:
+
+```bash
+CLANK_NOTICE=on cargo run --release
+```
+
+`CLANK_LIVELY=off` keeps his head still between talks.
 
 ## Buttons and keys
 
 | On the robot | What it does |
 |---|---|
 | Press the button | Talk. Press again to finish early, or to interrupt |
-| Hold the button | Microphone off or on |
+| Hold the button | Microphone and watching off or on |
 | Touch the screen | Put a card away. Otherwise the same as the button |
 
 | On a Mac | What it does |
 |---|---|
 | Space, or click | Talk. Press again to finish early, or to interrupt |
-| M | Microphone off or on |
+| M | Microphone and watching off or on |
 | Arrows | Move the head |
 | C | Clear the card or photo |
 | Esc | Quit |
