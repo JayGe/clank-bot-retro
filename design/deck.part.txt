@@ -6,9 +6,12 @@ part "Deck" {
   // Clamps the steel, with a thin foam strip under it. Carries the speaker bracket and the sound board's holder.
   sketch p on xy(12.9 mm) { d = circle(d: 99 mm) + rect(20 mm, 56 mm, center: [-38 mm, 0]) - rect(12 mm, 40 mm, center: [14 mm, -4 mm], corner: 4 mm) - rect(20 mm, 30 mm, center: [-10 mm, 49 mm], corner: 3 mm) - repeat(circle(d: 10 mm), at: [[37.477 mm, 37.477 mm], [-32.63 mm, 41.765 mm], [-32.63 mm, -41.765 mm], [37.477 mm, -37.477 mm]]) }
   deck = extrude(p, 2.6 mm)
-  sketch h on xy(20 mm) { h = repeat(circle(d: 2.9 mm), at: [[24.5 mm, 37 mm], [-24.5 mm, 37 mm], [24.5 mm, -33 mm], [-24.5 mm, -33 mm]]) + repeat(circle(d: 2.2 mm), at: [[-43 mm, 24 mm], [-43 mm, -24 mm], [-4 mm, 8 mm], [-4 mm, -8 mm], [32 mm, -22 mm], [32 mm, 2 mm]]) }
+  // Come up through the sound board holder, for more thread
+  sketch bs on xy(15 mm) { b = repeat(circle(d: 7 mm), at: [[32 mm, -22 mm], [32 mm, 2 mm]]) }
+  bosses = extrude(bs, 3.1 mm)
+  sketch h on xy(20 mm) { h = repeat(circle(d: 2.9 mm), at: [[24.5 mm, 37 mm], [-24.5 mm, 37 mm], [-24.5 mm, -33 mm], [30.5 mm, -33 mm]]) + repeat(circle(d: 2.1 mm), at: [[-43 mm, 24 mm], [-43 mm, -24 mm], [-4 mm, 8 mm], [-4 mm, -8 mm], [32 mm, -22 mm], [32 mm, 2 mm]]) }
   holes = cut(h)
-  sketch sk on xy(20 mm) { h = repeat(circle(d: 5.2 mm), at: [[24.5 mm, 37 mm], [-24.5 mm, 37 mm], [24.5 mm, -33 mm], [-24.5 mm, -33 mm]]) }
+  sketch sk on xy(20 mm) { h = repeat(circle(d: 5.2 mm), at: [[24.5 mm, 37 mm], [-24.5 mm, 37 mm], [-24.5 mm, -33 mm]]) }
   sinks = cut(sk, depth: 5.9 mm)
   frame origin = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
   frame print_bed = place(origin: [0, 0, 12.9 mm], z: [0, 0, -1], x: [1, 0, 0])

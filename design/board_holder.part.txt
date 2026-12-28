@@ -8,11 +8,11 @@ part "Sound board holder" {
   plate = extrude(p, 2.6 mm)
   sketch b on yz(22.1 mm) { c = circle(d: 5 mm, center: [-43 mm, 18.1 mm]) + circle(d: 5 mm, center: [14.7 mm, 47 mm]) }
   pads = extrude(b, 3.2 mm)
-  sketch f on xy(15.5 mm) { f = rect(11.6 mm, 40 mm, center: [30.8 mm, -10 mm]) }
+  sketch f on xy(15.5 mm) { f = rect(14 mm, 40 mm, center: [32 mm, -10 mm]) }
   foot = extrude(f, 2.8 mm)
   sketch h on yz(30 mm) { c = circle(d: 1.7 mm, center: [-43 mm, 18.1 mm]) + circle(d: 1.7 mm, center: [14.7 mm, 47 mm]) }
   board_screws = cut(h, depth: 12 mm)
-  sketch fh on xy(20 mm) { c = repeat(circle(d: 2.9 mm), at: [[32 mm, -22 mm], [32 mm, 2 mm]]) }
+  sketch fh on xy(20 mm) { c = repeat(circle(d: 7.6 mm), at: [[32 mm, -22 mm], [32 mm, 2 mm]]) }
   screws = cut(fh)
   frame origin = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
   frame print_bed = place(origin: [27.6 mm, 0, 30 mm], z: [1, 0, 0], x: [0, 1, 0])

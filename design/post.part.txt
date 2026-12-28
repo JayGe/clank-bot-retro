@@ -32,11 +32,16 @@ part "Neck post" {
   gear_room = cut(gear_plan, depth: 9 mm)
   sketch tilt_horn_plan on yz(7 mm) { horn = circle(d: 7.4 mm, center: [0, axis_z]) + polygon([[-3.1 mm, axis_z], [-2.2 mm, axis_z - 14.5 mm], [-2.2 mm, axis_z - 17.2 mm], [2.2 mm, axis_z - 17.2 mm], [2.2 mm, axis_z - 14.5 mm], [3.1 mm, axis_z]]) }
   tilt_horn = cut(tilt_horn_plan, depth: 10 mm)
-  sketch pivot_plan on yz(-10 mm) { pivot = circle(d: 4 mm, center: [0, axis_z]) }
-  pivot = cut(pivot_plan, depth: 11 mm, both: true)
+  // Stands 0.3 off the frame's ear. Room for a 4 mm long insert, and for the screw's tip behind it
+  sketch pb_plan on xz(-4.5 mm) { b = polygon([[-7 mm, axis_z + 5 mm], [-9.9 mm, axis_z + 5 mm], [-9.9 mm, axis_z - 4.5 mm], [-7 mm, axis_z - 7.4 mm]]) }
+  pivot_boss = extrude(pb_plan, 9 mm)
+  sketch pivot_plan on yz(-5.5 mm) { pivot = circle(d: 4 mm, center: [0, axis_z]) }
+  pivot = cut(pivot_plan, depth: 10 mm)
+  sketch tip_plan on yz(-4.2 mm) { tip = circle(d: 2.7 mm, center: [0, axis_z]) }
+  tip_room = cut(tip_plan, depth: 10 mm)
   sketch seat_plan on xy(14 mm) { seat = rect(6 mm, 8 mm, center: [0, 13.6 mm]) }
   stop_seat = cut(seat_plan, depth: 4.2 mm)
-  sketch stop_plan on xy(high) { stop = circle(d: 2.2 mm, center: [0, 12 mm]) }
+  sketch stop_plan on xy(high) { stop = circle(d: 2.1 mm, center: [0, 12 mm]) }
   stop_hole = cut(stop_plan)
   frame turn = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
   frame tilt = place(origin: [0, 0, axis_z], z: [1, 0, 0], x: [0, 1, 0])

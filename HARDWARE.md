@@ -36,18 +36,18 @@ button**, heat-shrink tubing, and the small parts below.
 
 ## Small parts
 
-Screw lengths come from the computer model and are being corrected, so buy an assortment.
+Screw lengths come from the computer model. Buy a small assortment, because the real parts may need another length.
 
 | Part | Need | Where |
 |---|---|---|
 | M3 x 8 button head screws | 10 | Base, neck cover, head |
 | M3 x 12 button head screws | 6 | Head |
-| M2.5 screws, assorted 5 to 12 mm | 30 | Most inside parts |
+| M2.5 x 5 / x 6 / x 8 / x 12 screws | 4 / 6 / 17 / 1 | Most inside parts. The x 12 holds the cable spool |
 | M2.5 x 18 and x 22 screws | 3 and 1 | Pi and screen |
 | M2 x 6 screws for plastic | 6 | Camera 4, reSpeaker 2 |
 | M3 heat-set inserts, up to 4 mm long | 16 | Follow the seller's hole size. The model has 4 mm holes |
-| M2.5 heat-set inserts, up to 4 mm long, one up to 3 mm | 9 | Same |
-| Stick-on **steel** wheel weights, 7 g, up to 19 x 12 x 3.9 mm | 56 | Base, two layers. They keep Clank from tipping |
+| M2.5 heat-set inserts, up to 4 mm long | 9 | Same |
+| Stick-on **steel** wheel weights, 7 g, up to 19 x 12 x 3.9 mm | 56 | Base, two layers, **packed tight up to the deck**. They stop Clank tipping and hold the deck up |
 | Rubber feet, 10 x 2.5 mm | 8 | Under the base |
 | Foam, 1 mm | 1 sheet | Speaker, motor board, over the steel |
 | Zip ties, up to 3.5 mm wide | 2 | Fuse |
@@ -83,10 +83,9 @@ Servo wire colors differ between makers. Check yours before connecting them.
 For a Bambu P1S with a 0.4 mm nozzle, in PETG.
 
 1. **Now:** both plates in `print/1-fit-test/`.
-2. **Not yet:** the robot itself. The check found a cable spool without its screw holes and a few weak screw holes. The
-   corrected plates will go in `print/2-robot/`.
+2. **After the parts fit:** the five plates in `print/2-robot/`.
 
-Measure these while you wait:
+Measure these before step 2:
 
 | Measure | Because |
 |---|---|
@@ -110,12 +109,12 @@ A first draft from the computer model. Nobody has tried this order yet.
 7. Feed the cables through the neck and press in the joint cover.
 8. Fit the button plate and socket plate to the body, then the crown.
 9. Connect the base wiring and screw on the foot.
-10. Fit the other servo and its mount to the head frame, and join it to the neck post.
+10. Fit the other servo to its mount and join that to the neck post. Then fit the head frame to it.
 11. Fit the cable spool, motor board tray, spacers, Pi and screen.
 12. Fit the camera to the head front and wind its cable on the spool.
 13. Screw the frame into the head front. Connect everything and test it.
 14. Fit the head back, side caps and white pieces.
 
-`design/` holds the 3D model, before those corrections, and `pictures/` shows the result.
+`design/` holds the 3D model and `pictures/` shows the result.
 
 ![Clank](pictures/clank.png)

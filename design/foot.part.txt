@@ -8,13 +8,13 @@ part "Foot" {
   tray = revolve(plan, axis: y)
   sketch cp on xy(4 mm) { c = repeat(circle(d: 9 mm), at: [[37.477 mm, 37.477 mm], [-32.63 mm, 41.765 mm], [-32.63 mm, -41.765 mm], [37.477 mm, -37.477 mm]]) }
   cols = extrude(cp, 4.5 mm)
-  sketch dp on xy(4 mm) { c = repeat(circle(d: 7 mm), at: [[24.5 mm, 37 mm], [-24.5 mm, 37 mm], [24.5 mm, -33 mm], [-24.5 mm, -33 mm]]) }
+  sketch dp on xy(4 mm) { c = repeat(circle(d: 7 mm), at: [[24.5 mm, 37 mm], [-24.5 mm, 37 mm], [-24.5 mm, -33 mm], [30.5 mm, -33 mm]]) }
   posts = extrude(dp, 8.8 mm)
   sketch ch on xy(20 mm) { c = repeat(circle(d: 3.3 mm), at: [[37.477 mm, 37.477 mm], [-32.63 mm, 41.765 mm], [-32.63 mm, -41.765 mm], [37.477 mm, -37.477 mm]]) }
   screws = cut(ch)
   sketch cs on xy(5.1 mm) { c = repeat(circle(d: 6.2 mm), at: [[37.477 mm, 37.477 mm], [-32.63 mm, 41.765 mm], [-32.63 mm, -41.765 mm], [37.477 mm, -37.477 mm]]) }
-  sinks = cut(cs)
-  sketch dh on xy(13 mm) { c = repeat(circle(d: 2.3 mm), at: [[24.5 mm, 37 mm], [-24.5 mm, 37 mm], [24.5 mm, -33 mm], [-24.5 mm, -33 mm]]) }
+  sinks = cut(cs, depth: 10 mm)
+  sketch dh on xy(13 mm) { c = repeat(circle(d: 2.1 mm), at: [[24.5 mm, 37 mm], [-24.5 mm, 37 mm], [-24.5 mm, -33 mm], [30.5 mm, -33 mm]]) }
   deck_holes = cut(dh, depth: 8.6 mm)
   sketch n0_plan on place(origin: [41.012 mm, 41.012 mm, 20 mm], z: [0, 0, 1], x: [0.70711, 0.70711, 0]) { n = rect(12 mm, 9.6 mm) }
   notch0 = cut(n0_plan, depth: 11.4 mm)
