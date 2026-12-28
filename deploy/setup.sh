@@ -8,6 +8,11 @@ folder="$PWD"
 case "$folder" in *[!A-Za-z0-9/._-]*) echo "Move this folder to a place without spaces or signs in its name."; exit 1 ;; esac
 [ ! -f .env ] || chmod 600 .env
 
+sudo -v
+while sleep 60; do sudo -n -v; done 2>/dev/null &
+keep_sudo=$!
+trap 'kill "$keep_sudo"' EXIT
+
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends \
   build-essential cmake clang libclang-dev pkg-config libasound2-dev libudev-dev libssl-dev libdbus-1-dev bluez \
