@@ -68,7 +68,7 @@ impl Ai for Obedient {
     }
     fn ask(&self, _: &str, turns: &[Turn], _: Option<&[u8]>) -> Result<String> {
         let content = &turns.last().unwrap().content;
-        let said = content.split("\n\n").next().unwrap();
+        let said = content.split("\n\n").last().unwrap();
         if said.starts_with("Put me through") {
             return Ok("[smug] Fine. [call: chief of staff]".into());
         }
