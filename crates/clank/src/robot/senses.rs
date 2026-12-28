@@ -196,6 +196,7 @@ impl Witness for Senses {
             Sight::Met(Met::NoGoodLook(name)) => self
                 .shared
                 .tell(Event::Noticed(format!("I couldn't get a good look, {name}. Sit closer and ask me again."))),
+            Sight::Hand(_) => {}
             Sight::Gesture(Gesture::Wave) => self.shared.waved(),
             Sight::Gesture(Gesture::Stop) => self.shared.hushed(),
             Sight::Gesture(Gesture::Yes) => self.shared.nodded(),

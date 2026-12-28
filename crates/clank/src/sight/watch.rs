@@ -1,7 +1,7 @@
 use crate::lock;
 use crate::sight::camera::Frames;
 use crate::sight::faces::{Face, Faces, direction};
-use crate::sight::hands::{Gesture, Gestures, Hands};
+use crate::sight::hands::{Gesture, Gestures, Hand, Hands};
 use crate::sight::lookout::{Motion, News};
 use crate::sight::net::Point;
 use crate::sight::people::{Met, People, Recognizer};
@@ -36,6 +36,7 @@ pub enum Sight {
     Face(Option<Point>),
     Who(Option<String>),
     Met(Met),
+    Hand(Hand),
     Gesture(Gesture),
     Things(Vec<Thing>, (u32, u32)),
     News(News),
@@ -112,6 +113,9 @@ impl Watcher {
         let Some(known) = knowledge.get() else { return Ok(()) };
         if let Some(face) = self.nearest {
             let hand = known.hands.find(picture, &face.frame)?;
+            if let Some(hand) = hand {
+                self.witness.saw(Sight::Hand(hand));
+            }
             if let Some(gesture) = self.gestures.look(hand, now) {
                 self.witness.saw(Sight::Gesture(gesture));
             }

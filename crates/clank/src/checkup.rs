@@ -74,6 +74,10 @@ impl Witness for Aloud {
             Sight::Face(Some((left, up))) => println!("a face, {left:.0} degrees left and {up:.0} up"),
             Sight::Face(None) => println!("no face"),
             Sight::Who(name) => println!("this is {}", name.as_deref().unwrap_or("nobody he knows")),
+            Sight::Hand(hand) => {
+                let shape = hand.shown.map_or("no sign he knows".into(), |shown| format!("{shown:?}"));
+                println!("a hand: {shape}, {:.0} across, {:.0} big", hand.middle.0, hand.size);
+            }
             Sight::Gesture(gesture) => println!("a gesture: {gesture:?}"),
             Sight::Things(things, _) => {
                 println!("things: {}", things.iter().map(|thing| thing.name).collect::<Vec<_>>().join(", "));
