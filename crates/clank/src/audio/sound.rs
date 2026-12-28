@@ -64,6 +64,11 @@ impl Stretch {
     }
 }
 
+fn blame(problem: &anyhow::Error, part: &str) -> anyhow::Error {
+    eprintln!("sound: {problem:#}");
+    Plain::error(part)
+}
+
 pub struct Microphone {
     _stream: Stream,
     blocks: Receiver<Vec<f32>>,
@@ -72,6 +77,10 @@ pub struct Microphone {
 
 impl Microphone {
     pub fn open() -> Result<Self> {
+        Self::start().map_err(|problem| blame(&problem, NO_MICROPHONE))
+    }
+
+    fn start() -> Result<Self> {
         let device = cpal::default_host().default_input_device().ok_or_else(|| Plain::error(NO_MICROPHONE))?;
         let usual = device.default_input_config()?;
         let (sender, blocks) = sync_channel(256);
@@ -161,6 +170,10 @@ fn talk<T: SizedSample + FromSample<f32>>(
 
 impl Playback {
     pub fn open(rate: u32, volume: f32, meter: Arc<Meter>) -> Result<Self> {
+        Self::start(rate, volume, meter).map_err(|problem| blame(&problem, NO_SPEAKER))
+    }
+
+    fn start(rate: u32, volume: f32, meter: Arc<Meter>) -> Result<Self> {
         let device = cpal::default_host().default_output_device().ok_or_else(|| Plain::error(NO_SPEAKER))?;
         let usual = device.default_output_config()?;
         let (blocks, queue) = sync_channel(6);

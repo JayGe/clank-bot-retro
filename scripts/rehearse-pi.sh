@@ -87,6 +87,7 @@ step "Test his parts, with none connected"
 target/release/clank check >/tmp/check.txt 2>&1 || fail "the check itself broke"
 cat /tmp/check.txt
 grep -q '^PROBLEM  Motors: No motor board' /tmp/check.txt || fail "a missing motor board was not explained"
+grep -q "^PROBLEM  Speaker: I can't find a working speaker" /tmp/check.txt || fail "a missing speaker was not explained"
 ! grep -qi 'panicked' /tmp/check.txt /tmp/clank.log || fail "something crashed"
 step "Stop him the way the Pi does"
 kill "$cage"
