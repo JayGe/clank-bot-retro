@@ -2,6 +2,7 @@ use crate::{Fit, Neck, Order};
 
 const TRUST: f32 = 0.5;
 const REST: f32 = 5.0;
+const MOST_PER_SECOND: f32 = 1200.0;
 const SETTLED: f32 = 0.03;
 const HELD: f32 = 1.2;
 const LONGEST_LINE: usize = 64;
@@ -12,6 +13,7 @@ pub struct Board {
     fit: Fit,
     silent: f32,
     awake: bool,
+    sent: Option<(u16, u16)>,
 }
 
 impl Board {
@@ -30,7 +32,17 @@ impl Board {
             self.neck.halt(seconds);
         }
         self.awake &= self.silent < REST;
-        self.awake.then(|| self.fit.pulses(self.neck.at()))
+        self.awake.then(|| {
+            let wanted = self.fit.pulses(self.neck.at());
+            let most = (MOST_PER_SECOND * seconds) as u16 + 1;
+            let lost = self.silent >= TRUST;
+            let near = |wanted: u16, last: u16| match wanted.abs_diff(last) > most {
+                true if lost => last,
+                _ => wanted.clamp(last.saturating_sub(most), last.saturating_add(most)),
+            };
+            let now = self.sent.map_or(wanted, |last| (near(wanted.0, last.0), near(wanted.1, last.1)));
+            *self.sent.insert(now)
+        })
     }
 }
 
@@ -130,6 +142,31 @@ mod tests {
         assert_eq!(pulses[260], None);
         board.obey(aim(60.0));
         assert!(board.step(TICK).unwrap().0.abs_diff(stopped.0) < 10, "it jumped when the connection came back");
+    }
+
+    #[test]
+    fn changing_the_fit_turns_the_head_gently_and_stops_without_a_connection() {
+        let mut board = Board::default();
+        let mut follow = |order: Order, orders: usize| {
+            let step = |at| {
+                if at < orders {
+                    board.obey(order);
+                }
+                board.step(TICK).unwrap().0
+            };
+            (0..150).map(step).collect::<Vec<_>>()
+        };
+        assert_eq!(follow(aim(60.0), 150)[149], 2167);
+        let backwards = Fit { pan_backwards: true, ..Fit::default() };
+        let order = Order::Aim { pan: 60.0, tilt: 0.0, fit: backwards };
+        let interrupted = follow(order, 1);
+        assert_eq!(interrupted[149], interrupted[30], "it kept turning without a connection");
+        assert!((1400..1700).contains(&interrupted[149]), "{}", interrupted[149]);
+        let turned = follow(order, 150);
+        assert_eq!(turned[149], 833);
+        for pulses in [interrupted, turned] {
+            assert!(pulses.windows(2).all(|pair| pair[0].abs_diff(pair[1]) <= 25), "it jumped");
+        }
     }
 
     #[test]

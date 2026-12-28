@@ -66,12 +66,13 @@ impl Ai for Obedient {
     fn model(&self) -> &str {
         "obedient"
     }
-    fn ask(&self, system: &str, turns: &[Turn], _: Option<&[u8]>) -> Result<String> {
-        let said = turns.last().unwrap().content.clone();
+    fn ask(&self, _: &str, turns: &[Turn], _: Option<&[u8]>) -> Result<String> {
+        let content = &turns.last().unwrap().content;
+        let said = content.split("\n\n").next().unwrap();
         if said.starts_with("Put me through") {
             return Ok("[smug] Fine. [call: chief of staff]".into());
         }
-        let waiting = system.lines().find(|line| line.contains("waiting for the person to answer: Noon"));
+        let waiting = content.lines().find(|line| line.contains("waiting for the person to answer: \"Noon"));
         let Some(job) = waiting.and_then(|line| line.split_whitespace().nth(2)) else {
             return Ok(format!("[smug] My staff will handle it. [bot: chief of staff | {said}]"));
         };

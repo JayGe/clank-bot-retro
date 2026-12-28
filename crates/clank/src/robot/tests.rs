@@ -62,7 +62,7 @@ impl Ai for Echo {
         "echo"
     }
     fn ask(&self, _: &str, turns: &[Turn], photo: Option<&[u8]>) -> Result<String> {
-        let said = turns.last().map_or("", |turn| turn.content.as_str());
+        let said = turns.last().map_or("", |turn| turn.content.split("\n\n").next().unwrap());
         match (said, photo) {
             ("fail", _) => anyhow::bail!("secret details"),
             ("look", None) => Ok("[look]".into()),
@@ -250,6 +250,7 @@ fn it_watches_only_during_a_conversation_and_lets_go_of_the_camera_for_a_photo()
     clank.handle(Event::Card {
         card: Card { title: "Tea".into(), text: String::new(), from: Sender::Bot },
         aloud: false,
+        job: None,
     });
     assert!(!in_use.load(Ordering::Relaxed), "a card switched the camera on");
     clank.handle(Event::Talk);
@@ -264,6 +265,7 @@ fn a_touch_puts_a_card_away_before_it_starts_a_talk() {
     clank.handle(Event::Card {
         card: Card { title: "Tea".into(), text: "Ready.".into(), from: Sender::Bot },
         aloud: false,
+        job: None,
     });
     clank.shared.touch();
     assert!(clank.shared.view().card.is_none() && events.try_recv().is_err());
@@ -355,6 +357,7 @@ fn asleep_he_holds_messages_until_someone_wakes_him() {
     clank.handle(Event::Card {
         card: Card { title: "Finance".into(), text: "Paid.".into(), from: Sender::Bot },
         aloud: true,
+        job: None,
     });
     clank.handle(Event::Rival("Apple HomePod"));
     assert_eq!(*lock(&heard), ["Good night."]);

@@ -1,7 +1,6 @@
 pub mod connect;
 pub mod link;
 
-use crate::brain::memory::trim;
 use crate::config::{BotLink, Key};
 use crate::{Plain, lock, store};
 use anyhow::Result;
@@ -35,6 +34,19 @@ pub struct Job {
     pub task: String,
     pub sent: u64,
     pub status: Status,
+    #[serde(default)]
+    untold: bool,
+}
+
+fn quoted(words: &str) -> String {
+    let harmless = |letter: char| match letter {
+        '[' | '<' => '(',
+        ']' | '>' => ')',
+        '"' => '\'',
+        letter if letter.is_whitespace() || letter.is_control() => ' ',
+        letter => letter,
+    };
+    format!("\"{}\"", words.chars().map(harmless).collect::<String>())
 }
 
 impl Job {
@@ -45,13 +57,13 @@ impl Job {
     fn describe(&self, now: u64) -> String {
         let minutes = now.saturating_sub(self.sent) / 60;
         let status = match &self.status {
-            Status::Asking(question) => format!("is waiting for the person to answer: {question}"),
-            Status::Done(answer) => format!("finished with: {answer}"),
+            Status::Asking(question) => format!("is waiting for the person to answer: {}", quoted(question)),
+            Status::Done(answer) => format!("finished with: {}", quoted(answer)),
             Status::Working(_) if !self.is_open(now) => "never answered".into(),
             Status::Working(note) if note.is_empty() => "is still working".into(),
-            Status::Working(note) => format!("is still working: {note}"),
+            Status::Working(note) => format!("is still working: {}", quoted(note)),
         };
-        format!("job {} given to {} {minutes} minutes ago ({}) {status}", self.id, self.bot, self.task)
+        format!("job {} given to {} {minutes} minutes ago ({}) {status}", self.id, self.bot, quoted(&self.task))
     }
 }
 
@@ -140,14 +152,14 @@ impl Bots {
         found.ok_or_else(|| Plain::error(format!("But I don't have a Bot called {name}.")))
     }
 
-    pub fn talk(&self, name: &str, words: &str) -> Result<()> {
+    pub fn talk(&self, name: &str, words: &str) -> Result<String> {
         let bot = self.known(name)?;
         let asking = |job: &Job| job.bot == bot && matches!(job.status, Status::Asking(_));
         if let Some(job) = self.open_jobs().into_iter().rev().find(asking) {
-            return self.reply(&job.id, words);
+            return self.reply(&job.id, words).map(|()| job.id);
         }
         let earlier = self.earlier(&bot);
-        self.start(&bot, words, &earlier).map(drop)
+        self.start(&bot, words, &earlier)
     }
 
     fn earlier(&self, bot: &str) -> Vec<Value> {
@@ -173,12 +185,20 @@ impl Bots {
         let Some(bot) = named.or(links.first()) else {
             return Err(Plain::error("But no Grok Bot is connected yet, so I couldn't send it."));
         };
-        let id = store::random_hex(4)?;
+        if self.open_jobs().len() >= MOST_JOBS {
+            return Err(Plain::error("But my Bots have too many open jobs already."));
+        }
+        let id = store::random_hex(8)?;
         let status = Status::Working(String::new());
-        let job = Job { id: id.clone(), bot: bot.name.clone(), task: task.into(), sent: now(), status };
+        let job = Job { id: id.clone(), bot: bot.name.clone(), task: task.into(), sent: now(), status, untold: false };
         self.change(|jobs| {
             jobs.push(job);
-            trim(jobs, MOST_JOBS);
+            let now = now();
+            while jobs.len() > MOST_JOBS
+                && let Some(old) = jobs.iter().position(|job| !job.is_open(now))
+            {
+                jobs.remove(old);
+            }
         })?;
         let mut body = json!({"job": id, "task": task, "how_to_answer": HOW_TO_ANSWER});
         if !earlier.is_empty() {
@@ -231,9 +251,18 @@ impl Bots {
         let now = now();
         self.change(|jobs| {
             let job = jobs.iter_mut().find(|job| job.id == id && job.is_open(now))?;
+            job.untold = !matches!(status, Status::Working(_));
             job.status = status;
             Some(job.clone())
         })
+    }
+
+    pub fn untold(&self) -> Vec<Job> {
+        lock(&self.jobs).iter().filter(|job| job.untold).cloned().collect()
+    }
+
+    pub fn told(&self, id: &str) -> Result<()> {
+        self.change(|jobs| jobs.iter_mut().filter(|job| job.id == id).for_each(|job| job.untold = false))
     }
 
     pub fn answer(&self, id: &str) -> Result<Option<String>> {
@@ -296,7 +325,7 @@ pub mod tests {
         assert_eq!(restarted.set(id, done.clone()).unwrap().unwrap().bot, "inbox");
         assert_eq!(restarted.set(id, done).unwrap(), None);
         assert_eq!(restarted.open_jobs().len(), 1);
-        assert!(restarted.report().contains("(mail?) finished with: Two urgent."));
+        assert!(restarted.report().contains("(\"mail?\") finished with: \"Two urgent.\""));
     }
 
     #[test]
@@ -389,6 +418,7 @@ pub mod tests {
             task: "t".into(),
             sent,
             status: Status::Working(String::new()),
+            untold: false,
         };
         assert!(job(1000).is_open(1000 + 23 * 3600) && !job(1000).is_open(1000 + 25 * 3600));
     }

@@ -288,7 +288,11 @@ mod tests {
             use std::io::{Read, Write};
             let (mut stream, _) = listener.accept().unwrap();
             let mut asked = String::new();
-            while !asked.ends_with("\"llama\"}") {
+            let whole = |asked: &str| {
+                let count = |sign: char| asked.matches(sign).count();
+                count('{') > 0 && count('{') == count('}')
+            };
+            while !whole(&asked) {
                 let mut some = [0; 2048];
                 let read = stream.read(&mut some).unwrap();
                 asked += std::str::from_utf8(&some[..read]).unwrap();
@@ -301,6 +305,8 @@ mod tests {
         assert_eq!(own.ask("s", &[Turn::new(Role::User, "hi")], None).unwrap(), "[happy] Hi.");
         let asked = served.join().unwrap();
         assert!(asked.starts_with("POST /v1/chat/completions ") && !asked.to_lowercase().contains("authorization"));
-        assert!(asked.contains(r#""role":"system""#) && asked.contains(r#""content":"hi""#));
+        let body: Value = serde_json::from_str(&asked[asked.find('{').unwrap()..]).unwrap();
+        let messages = json!([{"role": "system", "content": "s"}, {"role": "user", "content": "hi"}]);
+        assert_eq!(body, json!({"model": "llama", "messages": messages}));
     }
 }

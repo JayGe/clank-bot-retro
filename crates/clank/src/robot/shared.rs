@@ -4,16 +4,18 @@ use crate::lock;
 use crate::state::{Card, Phase, Rest, Sender, View};
 use anyhow::Result;
 use jiff::ZonedDateTime;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
+
+const MOST_WAITING: usize = 20;
 
 pub enum Event {
     Talk,
     Called,
     Ring(String),
     Rival(&'static str),
-    Card { card: Card, aloud: bool },
+    Card { card: Card, aloud: bool, job: Option<String> },
     Quit,
 }
 
@@ -30,6 +32,7 @@ pub struct Shared {
     pub(super) view: Mutex<View>,
     pub(super) stop: AtomicBool,
     leaving: AtomicBool,
+    waiting: AtomicUsize,
     pub(super) person: Mutex<Option<(f32, f32)>>,
 }
 
@@ -44,15 +47,20 @@ fn short(text: &str, most: usize) -> String {
 
 impl Shared {
     pub fn new(bots: Arc<Bots>, events: mpsc::Sender<Event>) -> Self {
-        Self {
+        let shared = Self {
             bots,
             meter: Arc::default(),
             events,
             view: Mutex::default(),
             stop: AtomicBool::new(false),
             leaving: AtomicBool::new(false),
+            waiting: AtomicUsize::new(0),
             person: Mutex::default(),
+        };
+        for job in shared.bots.untold() {
+            shared.announce(&job);
         }
+        shared
     }
 
     pub fn change(&self, change: impl FnOnce(&mut View)) {
@@ -118,22 +126,43 @@ impl Shared {
     }
 
     pub(super) fn tell(&self, event: Event) {
+        if matches!(event, Event::Card { .. }) {
+            self.waiting.fetch_add(1, Ordering::Relaxed);
+        }
         if self.events.send(event).is_err() {
             eprintln!("Clank has stopped listening to events.");
         }
     }
 
-    pub fn card(&self, from: Sender, title: &str, text: &str, aloud: bool) {
-        self.tell(Event::Card { card: Card { title: short(title, 60), text: short(text, 600), from }, aloud });
+    pub fn card(&self, from: Sender, title: &str, text: &str, aloud: bool) -> bool {
+        let room = self.waiting.load(Ordering::Relaxed) < MOST_WAITING;
+        if room {
+            self.show(from, title, text, aloud, None);
+        }
+        room
+    }
+
+    pub(super) fn card_taken(&self) {
+        let fewer = |waiting: usize| waiting.checked_sub(1);
+        let _ = self.waiting.try_update(Ordering::Relaxed, Ordering::Relaxed, fewer);
+    }
+
+    fn show(&self, from: Sender, title: &str, text: &str, aloud: bool, job: Option<String>) {
+        self.tell(Event::Card { card: Card { title: short(title, 60), text: short(text, 600), from }, aloud, job });
+    }
+
+    fn announce(&self, job: &Job) {
+        let (name, id) = (title(&job.bot), Some(job.id.clone()));
+        match &job.status {
+            Status::Working(_) => {}
+            Status::Asking(question) => self.show(Sender::Bot, &format!("{name} asks"), question, true, id),
+            Status::Done(answer) => self.show(Sender::Bot, &name, answer, true, id),
+        }
     }
 
     pub fn job_changed(&self, id: &str, status: Status) -> Result<bool> {
         let Some(job) = self.bots.set(id, status)? else { return Ok(false) };
-        match &job.status {
-            Status::Working(_) => {}
-            Status::Asking(question) => self.card(Sender::Bot, &format!("{} asks", title(&job.bot)), question, true),
-            Status::Done(answer) => self.card(Sender::Bot, &title(&job.bot), answer, true),
-        }
+        self.announce(&job);
         Ok(true)
     }
 }

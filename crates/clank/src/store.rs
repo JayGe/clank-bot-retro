@@ -1,15 +1,35 @@
-use anyhow::{Context, Result};
+use anyhow::Result;
 use serde::{Serialize, de::DeserializeOwned};
 use std::io::{ErrorKind, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 
-pub fn load<T: DeserializeOwned + Default>(path: &Path) -> Result<T> {
-    match std::fs::read_to_string(path) {
-        Ok(text) => serde_json::from_str(&text).with_context(|| format!("{} is damaged", path.display())),
-        Err(missing) if missing.kind() == ErrorKind::NotFound => Ok(T::default()),
-        Err(problem) => Err(problem.into()),
+const SHORTEST_SECRET: usize = 32;
+
+pub fn load<T: Serialize + DeserializeOwned + Default>(path: &Path) -> Result<T> {
+    let mut held = T::default();
+    refresh(path, &mut held)?;
+    Ok(held)
+}
+
+pub fn refresh<T: Serialize + DeserializeOwned + Default>(path: &Path, held: &mut T) -> Result<()> {
+    let bytes = match std::fs::read(path) {
+        Err(missing) if missing.kind() == ErrorKind::NotFound => {
+            *held = T::default();
+            return Ok(());
+        }
+        other => other?,
+    };
+    match serde_json::from_slice(&bytes) {
+        Ok(saved) => *held = saved,
+        Err(problem) => {
+            let aside = path.with_extension("damaged");
+            std::fs::rename(path, &aside)?;
+            write_private(path, &serde_json::to_vec_pretty(held)?)?;
+            eprintln!("{} was damaged ({problem}). It is kept as {}.", path.display(), aside.display());
+        }
     }
+    Ok(())
 }
 
 pub fn update<T: Serialize + DeserializeOwned + Default, R>(
@@ -22,7 +42,7 @@ pub fn update<T: Serialize + DeserializeOwned + Default, R>(
     }
     let turn = std::fs::File::create(path.with_extension("lock"))?;
     turn.lock()?;
-    *held = load(path)?;
+    refresh(path, held)?;
     let changed = change(held);
     write_private(path, &serde_json::to_vec_pretty(held)?)?;
     Ok(changed)
@@ -46,10 +66,14 @@ pub fn random_hex(bytes: usize) -> Result<String> {
 }
 
 pub fn secret(path: &Path) -> Result<String> {
-    if !path.exists() {
-        write_private(path, random_hex(32)?.as_bytes())?;
+    if let Ok(known) = std::fs::read_to_string(path)
+        && known.trim().len() >= SHORTEST_SECRET
+    {
+        return Ok(known.trim().into());
     }
-    Ok(std::fs::read_to_string(path)?.trim().into())
+    let fresh = random_hex(32)?;
+    write_private(path, fresh.as_bytes())?;
+    Ok(fresh)
 }
 
 #[cfg(test)]
@@ -67,11 +91,17 @@ mod tests {
     }
 
     #[test]
-    fn a_damaged_file_is_an_error_and_not_forgotten() {
+    fn a_damaged_file_is_set_aside_and_he_carries_on() {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("memory.json");
+        for damage in ["{oops", "", "[\"tea\""] {
+            std::fs::write(&path, damage).unwrap();
+            assert_eq!(load::<Vec<String>>(&path).unwrap(), [""; 0]);
+            assert_eq!(std::fs::read_to_string(path.with_extension("damaged")).unwrap(), damage);
+        }
         std::fs::write(&path, "{oops").unwrap();
-        assert!(load::<Vec<String>>(&path).is_err());
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{oops");
+        let mut held = vec!["tea".to_owned()];
+        update(&path, &mut held, |held| held.push("milk".into())).unwrap();
+        assert_eq!(load::<Vec<String>>(&path).unwrap(), ["tea", "milk"]);
     }
 }

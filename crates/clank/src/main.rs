@@ -15,8 +15,10 @@ use clank::sight::camera::{Camera, Lens, to_jpeg};
 use clank::{checkup, rivals, store};
 use std::path::PathBuf;
 use std::process::Command;
-use std::sync::{Arc, mpsc::channel};
+use std::sync::{Arc, mpsc::RecvTimeoutError, mpsc::channel};
+use std::time::Duration;
 
+const FINISH_WITHIN: Duration = Duration::from_secs(3);
 const HELP: &str = "clank                           start Clank in a window
 clank --screen                  show only the face, as on the robot
 clank ask WORDS                 ask one question in text
@@ -81,10 +83,15 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
         power_off: Box::new(move || turn_off(&leaving)),
         mind: Mind::default(),
     };
-    let working = std::thread::spawn(move || robot.run(&waiting));
+    let (finished, done) = channel();
+    let working = std::thread::spawn(move || {
+        robot.run(&waiting);
+        finished.send(())
+    });
     let shown = window::show(&shared, config, &character, whole_robot, || !working.is_finished());
     shared.quit();
-    working.join().map_err(|_| anyhow::anyhow!("Clank stopped unexpectedly"))?;
+    let stopped = done.recv_timeout(FINISH_WITHIN);
+    anyhow::ensure!(stopped != Err(RecvTimeoutError::Disconnected), "Clank stopped unexpectedly");
     shown
 }
 

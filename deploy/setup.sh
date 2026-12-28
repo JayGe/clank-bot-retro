@@ -5,6 +5,9 @@ folder="$PWD"
 [ "$(id -u)" != 0 ] || { echo "Run this as your normal user, without sudo."; exit 1; }
 [ "$(uname -m)" = aarch64 ] || { echo "This needs a Raspberry Pi with the 64-bit system."; exit 1; }
 
+case "$folder" in *[!A-Za-z0-9/._-]*) echo "Move this folder to a place without spaces or signs in its name."; exit 1 ;; esac
+[ ! -f .env ] || chmod 600 .env
+
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends \
   build-essential cmake clang libclang-dev pkg-config libasound2-dev libudev-dev libssl-dev \

@@ -62,12 +62,29 @@ impl Timers {
 
     pub fn cancel(&mut self, label: &str) -> Result<()> {
         let label = label.trim().to_lowercase();
+        let exact = |timer: &Timer| label == "all" || timer.label.to_lowercase() == label;
+        let similar = |timer: &Timer| {
+            let named = timer.label.to_lowercase();
+            let mut words = label.split_whitespace().peekable();
+            words.peek().is_some() && words.all(|word| named.split_whitespace().any(|known| known == word))
+        };
         let found = store::update(&self.path, &mut self.waiting, |waiting| {
-            let before = waiting.len();
-            waiting.retain(|timer| label != "all" && !timer.label.to_lowercase().contains(&label));
-            waiting.len() < before
+            let found = waiting.iter().filter(|timer| exact(timer)).count();
+            if found > 0 {
+                waiting.retain(|timer| !exact(timer));
+                return found.min(1);
+            }
+            let found = waiting.iter().filter(|timer| similar(timer)).count();
+            if found == 1 {
+                waiting.retain(|timer| !similar(timer));
+            }
+            found
         })?;
-        if found { Ok(()) } else { Err(Plain::error("I couldn't find that timer.")) }
+        match found {
+            0 => Err(Plain::error("I couldn't find that timer.")),
+            1 => Ok(()),
+            _ => Err(Plain::error("More than one timer fits that. Tell me which one.")),
+        }
     }
 
     pub fn due(&mut self, now: &ZonedDateTime) -> Result<Option<String>> {
@@ -75,7 +92,7 @@ impl Timers {
             return Ok(None);
         }
         self.looked = Some(Instant::now());
-        self.waiting = store::load(&self.path)?;
+        store::refresh(&self.path, &mut self.waiting)?;
         let second = now.timestamp().as_second();
         if self.waiting.first().is_none_or(|timer| timer.at > second) {
             return Ok(None);
@@ -138,6 +155,22 @@ mod tests {
         assert_eq!(open().due(&later(6)).unwrap().unwrap(), "Time's up: eggs.");
         assert_eq!(open().due(&later(6)).unwrap(), None);
         assert_eq!(open().due(&later(60)).unwrap().unwrap(), "I was away when this was due: tea.");
+    }
+
+    #[test]
+    fn cancelling_one_timer_leaves_the_others() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut timers = Timers::open(folder.path().join("timers.json")).unwrap();
+        for label in ["steak", "tea", "team call", "green tea", "black tea"] {
+            timers.add("10m", label, &now()).unwrap();
+        }
+        timers.cancel("tea").unwrap();
+        assert!(timers.cancel("tea").is_err() && timers.cancel(" ").is_err());
+        timers.cancel("green").unwrap();
+        assert_eq!(
+            timers.waiting.iter().map(|timer| timer.label.as_str()).collect::<Vec<_>>(),
+            ["steak", "team call", "black tea"]
+        );
     }
 
     #[test]

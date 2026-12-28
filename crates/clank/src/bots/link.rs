@@ -3,8 +3,8 @@ use crate::robot::Shared;
 use crate::state::Sender;
 use anyhow::Result;
 use axum::extract::{Request, State};
-use axum::http::{StatusCode, header::AUTHORIZATION};
-use axum::middleware::{Next, from_fn_with_state};
+use axum::http::{StatusCode, header::AUTHORIZATION, header::HOST, header::ORIGIN};
+use axum::middleware::{Next, from_fn, from_fn_with_state};
 use axum::response::Response;
 use axum::routing::post;
 use axum::{Json, Router};
@@ -18,6 +18,7 @@ use std::sync::Arc;
 use subtle::ConstantTimeEq;
 
 const UNKNOWN_JOB: &str = "Clank is not waiting for that job, so nothing was shown.";
+const FULL: &str = "Too many messages are waiting, so this one was not shown.";
 const NOT_SAVED: &str = "Clank could not save that. Try again.";
 
 #[derive(Deserialize, JsonSchema)]
@@ -79,14 +80,14 @@ impl Tools {
 
     #[tool(description = "Show a short notification on Clank's screen.")]
     async fn show_card(&self, Parameters(card): Parameters<Note>) -> String {
-        self.robot.card(Sender::Bot, &card.title, &card.text, card.aloud);
-        "Clank will show it.".into()
+        let shown = self.robot.card(Sender::Bot, &card.title, &card.text, card.aloud);
+        if shown { "Clank will show it.".into() } else { FULL.into() }
     }
 
-    #[tool(description = "See what Clank is doing and which jobs are open.")]
+    #[tool(description = "See what Clank is doing and how many jobs are open.")]
     async fn status(&self) -> String {
         let view = self.robot.view();
-        serde_json::json!({"doing": view.phase.word(), "muted": view.muted, "jobs": self.robot.bots.open_jobs()})
+        serde_json::json!({"doing": view.phase.word(), "muted": view.muted, "open_jobs": self.robot.bots.open_jobs().len()})
             .to_string()
     }
 }
@@ -111,12 +112,19 @@ pub fn for_bots(robot: Arc<Shared>, key: &str) -> Router {
 }
 
 async fn notify(State(robot): State<Arc<Shared>>, Json(card): Json<Note>) -> StatusCode {
-    robot.card(Sender::App, &card.title, &card.text, card.aloud);
-    StatusCode::NO_CONTENT
+    let shown = robot.card(Sender::App, &card.title, &card.text, card.aloud);
+    if shown { StatusCode::NO_CONTENT } else { StatusCode::TOO_MANY_REQUESTS }
+}
+
+async fn no_web_pages(request: Request, next: Next) -> Result<Response, StatusCode> {
+    let host = request.headers().get(HOST).and_then(|host| host.to_str().ok()).unwrap_or_default();
+    let host = host.rsplit_once(':').map_or(host, |(name, _)| name);
+    let local = matches!(host, "127.0.0.1" | "localhost") && !request.headers().contains_key(ORIGIN);
+    if local { Ok(next.run(request).await) } else { Err(StatusCode::FORBIDDEN) }
 }
 
 pub fn for_this_computer(robot: Arc<Shared>) -> Router {
-    Router::new().route("/notify", post(notify)).with_state(robot)
+    Router::new().route("/notify", post(notify)).with_state(robot).layer(from_fn(no_web_pages))
 }
 
 pub fn serve(doors: Vec<(u16, Router)>) -> Result<tokio::runtime::Runtime> {
@@ -175,10 +183,12 @@ mod tests {
             said["result"]["content"][0]["text"].as_str().unwrap().to_owned()
         };
         assert_eq!(answer("made-up"), UNKNOWN_JOB);
+        let status = call(port, "secret", "tools/call", json!({"name": "status", "arguments": {}})).1.to_string();
+        assert!(status.contains("open_jobs") && !status.contains(&id) && !status.contains("spending"), "{status}");
         assert!(events.try_recv().is_err());
         assert_eq!(answer(&id), "Clank will say it.");
         assert!(
-            matches!(events.try_recv(), Ok(Event::Card { card, aloud: true }) if card.title == "Finance" && card.from == Sender::Bot)
+            matches!(events.try_recv(), Ok(Event::Card { card, aloud: true, job: Some(_) }) if card.title == "Finance" && card.from == Sender::Bot)
         );
     }
 
@@ -191,7 +201,13 @@ mod tests {
         let url = format!("http://127.0.0.1:{port}/notify");
         assert!(ureq::post(&url).content_type("text/plain").send("{\"title\":\"x\"}").is_err());
         assert!(events.try_recv().is_err());
+        for (header, value) in [("Host", "evil.example:8765"), ("Origin", "http://evil.example")] {
+            assert!(ureq::post(&url).header(header, value).send_json(json!({"title": "Your bank"})).is_err());
+        }
+        assert!(events.try_recv().is_err());
         ureq::post(&url).send_json(json!({"title": "Tea"})).unwrap();
-        assert!(matches!(events.try_recv(), Ok(Event::Card { card, aloud: false }) if card.from == Sender::App));
+        assert!(
+            matches!(events.try_recv(), Ok(Event::Card { card, aloud: false, job: None }) if card.from == Sender::App)
+        );
     }
 }

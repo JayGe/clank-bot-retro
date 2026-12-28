@@ -109,7 +109,7 @@ fn a_spoken_reply_reaches_the_bot_that_asked() {
     let (mut clank, calls) = brain(&folder, &[answer]);
     clank.bots = Arc::new(staff);
     assert_eq!(clank.answer("Say noon.", no_photo).unwrap().text, "Noon, obviously.");
-    assert!(lock(&calls)[0].0.contains("What time?"));
+    assert!(lock(&calls)[0].1[0].content.contains("What time?") && !lock(&calls)[0].0.contains("What time?"));
     assert_eq!(lock(&web.1).last().unwrap().1["their_reply"], "noon");
 }
 
