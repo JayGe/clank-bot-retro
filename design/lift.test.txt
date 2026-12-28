@@ -1,0 +1,55 @@
+{
+ "title": "Lifted by the head",
+ "format": "5.160",
+ "target": 2,
+ "body": "head",
+ "inputs": [
+  "head.wide",
+  "head.tall",
+  "weights_r.mass"
+ ],
+ "partMaterial": "PETG",
+ "madeFor": {
+  "loads": "source=d1q1k9df2166136261;axis=z;parts=1y3aj,2,1 4h9r5,2,1 4w1e5,1,0 5jfcp,1,0 7w25x,1,1 7w3wf,2,0 7zqun,1,1 a4b53,1,0 fh292,1,1 ho8i0,1,0 ojlhd,1,0 p1ejs,1,0 qnuvs,1,0 ssfip,1,0 syq3g,1,1 taaaw,1,0 v46oo,2,0 vxbn6,1,1 wz857,2,0 y568m,1,0;1y3aj:contact=-57.5,57.5,-1,3.1 -19,27,-3.7,4.6 -28,62,-16.6,3.7;4h9r5:contact=-57.5,57.5,-0.2,31 -19,27,-6.1,6.1 -28,62,-10.8,21.8;7w25x:contact=-57.5,57.5,-12.5,12.5 -19,27,-17.2,-4.8 -28,62,32.2,56.1;7zqun:contact=-57.5,57.5,-54,54 -19,27,-19,-7 -28,62,40.4,59;fh292:contact=-57.5,57.5,-33,33 -19,27,-19,27 -28,62,-28,10.8;syq3g:contact=-57.5,57.5,-54.2,54.2 -19,27,-19,-8.2 -28,62,-25.1,40;vxbn6:contact=-57.5,57.5,-31.5,31.5 -19,27,-19,-19 -28,62,-15.2,26.9;fh292:material=PETG;head.wide @ head.wide:mm1:115 @ head.wide=115;head.tall @ head.tall:mm1:90 @ head.tall=90;weights_r.mass @ weights_r.mass:g1:315 @ weights_r.mass=315;wz857:layout=5510,73,0,6.2,-116.7,115,46,90;making=5yb4ae;weighed=bed1nz,3xya6z;#=1x2hkst",
+  "touches": "0=1;0:fh292=1;1=1;1:fh292=1;1:4h9r5=1;2=1;2:4h9r5=1;3=0",
+  "strength": "formed=",
+  "answer": "source=d1q1k9df2166136261;axis=z;solid=4265320563;strength=1461031258;up=[0,-0.07,0.998];asked=1067437050;seconds=16"
+ },
+ "partBox": [
+  [-57.5,-19,-28],
+  [57.5,27,62]
+ ],
+ "partUp": [0,-0.07,0.998],
+ "down": [0,0,-1],
+ "loadDuration": 0,
+ "clamps": [
+  {
+   "name": "Pivot screw",
+   "faces": [
+    "pivot hole [-1,0,0] from [-13.3,-1.45,-1.45] to [-10.1,1.45,1.45] 0t7z-lpm3-314-@e1lk"
+   ]
+  },
+  {
+   "name": "Servo screw, low",
+   "faces": [
+    "servo_opening hole [-1,0,0] from [7.3,-0.85,-9.25] to [10.5,0.85,-7.55] 0t7z-m3x4-314-iy14-@0qt8"
+   ]
+  },
+  {
+   "name": "Servo screw, high",
+   "faces": [
+    "servo_opening hole [-1,0,0] from [7.3,-0.85,18.55] to [10.5,0.85,20.25] 0t7z-bt4j-314-n8dl-@9xwt"
+   ]
+  }
+ ],
+ "forces": [
+  {
+   "name": "Hands, twice the weight",
+   "faces": [
+    "block flat [1,0,0] from [57.5,-19,-24] to [57.5,24,58] 0t7z-n300-84-b7kn-@ymeg",
+    "block flat [-1,0,0] from [-57.5,-19,-24] to [-57.5,24,58] 0t7z-n300-85-qs3l-@5l87"
+   ],
+   "force": [0,0,"26 N"]
+  }
+ ]
+}

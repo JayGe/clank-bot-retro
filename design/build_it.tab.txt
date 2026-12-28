@@ -1,0 +1,404 @@
+{
+"title": "Build it",
+"about": "Print ten flat pieces, fit the electronics, screw it together",
+"show": "build",
+"format": "4.160",
+"buy": [
+{
+"name": "{material} filament, terracotta",
+"parts": [
+"body.part",
+"lid.part",
+"head.part",
+"arm.part"
+],
+"note": "About 0.35 kg with waste, for: {parts}",
+"inputs": [
+"material = PETG"
+]
+},
+{
+"name": "{material} filament, near-black",
+"parts": [
+"pod.part",
+"face.part",
+"neck.part",
+"post.part"
+],
+"note": "About 0.15 kg with waste, for: {parts}, and the fit test",
+"inputs": [
+"material = PETG"
+]
+},
+{
+"name": "M2.5 × 8 mm machine screws, pan head",
+"count": 35,
+"note": "It uses 26. Heads up to 5 mm wide."
+},
+{
+"name": "M2.5 × 4 mm brass heat-set inserts, 4.6 mm wide, for a 4.0 mm hole",
+"count": 25,
+"note": "It uses 19, and one for the test. Check the seller's hole size: some M2.5 inserts are narrower and would be loose."
+},
+{
+"name": "Stick-on steel wheel weights, 1/4 oz (7 g) pieces, 3/4 in (19 mm) wide",
+"count": 90,
+"note": "45 in each pod, about 315 g. Often sold as strips of 12."
+},
+{
+"name": "Raspberry Pi 27 W USB-C power supply",
+"count": 1
+},
+{
+"name": "5 V, 3 A power adapter, 5.5 × 2.1 mm round plug, center positive",
+"count": 1,
+"note": "For the servos only. It must say 5 V: a 9 V or 12 V one of the same plug would burn them out."
+},
+{
+"name": "MicroSD card, 32 GB or larger",
+"count": 1
+},
+{
+"name": "Camera cable for Raspberry Pi 5, 15-pin to 22-pin, 30 cm",
+"count": 1,
+"note": "The camera's own cable may not fit a Pi 5."
+},
+{
+"name": "Display cable for Raspberry Pi 5, 30 cm",
+"count": 1,
+"note": "Only if the one that comes with the screen is shorter than 25 cm. Match its plugs."
+},
+{
+"name": "Servo extension lead, 15 cm",
+"count": 1,
+"note": "For the tilting servo."
+},
+{
+"name": "Jumper wires, 20 cm, socket to socket and pin to socket",
+"count": 20,
+"note": "Servo board to Pi, and to lengthen the screen's power lead."
+},
+{
+"name": "Short USB-A to USB-C data cable, right-angle plugs at both ends",
+"count": 1,
+"note": "Each plug has to stick out less than 14 mm."
+},
+{
+"name": "Double-sided foam tape, 1 mm thick",
+"count": 1
+},
+{
+"name": "Black cloth or gaffer tape, 50 mm wide",
+"count": 1
+}
+],
+"tools": [
+"Bambu Lab P1S, 0.4 mm nozzle",
+"Soldering iron with adjustable heat",
+"Insert tip for M2.5, or a fine cone tip",
+"Small screwdriver, 80 mm shaft, under 5.5 mm wide",
+"Calipers"
+],
+"inputs": [],
+"before": [
+{
+"title": "Print the first test",
+"note": "Print first-test-print.3mf, which came with this design in the chat.\nTextured plate, PETG, 0.2 mm layers, no supports.\nMelt an insert into the block's big hole. It should end up flush and tight.\nDrive a screw into the three small holes: 2.1, 2.2 and 2.3 mm. The design uses 2.2."
+},
+{
+"title": "Measure the real parts before the last pieces",
+"note": "The servo should drop into its opening, with its ears on the plate and its screws in the two small holes. Its horn should fit the pocket snugly.\nThe camera's lens should show in the strip.\nIf one doesn't fit, change it before you print the lid, neck, post, head and strip."
+},
+{
+"title": "Try the electronics on the table",
+"note": "Clip the cooler on the Pi and put the card in, with Raspberry Pi OS.\nConnect the screen, camera, sound board, speaker and servos, and check each one.\nTouch MUTE to GND and check that the red light comes on and the sound stops.\nUnplug the power before you move a ribbon."
+}
+],
+"making": [
+{
+"parts": [
+"body.part",
+"lid.part",
+"head.part",
+"arm.part"
+],
+"inputs": [
+"method = print"
+],
+"steps": [
+{
+"title": "Print the terracotta pieces",
+"note": "The arms can go first. Wait with the body until the insert test passes and you have measured the button and socket, and with the lid and head until the servo test fits.\nBambu PETG preset, textured plate, 0.2 mm layers, no supports.\nWalls and infill come with the file.\nOpen the P1S door a little for PETG.",
+"do": {
+"tool": "printer_3d"
+}
+}
+]
+},
+{
+"parts": [
+"pod.part",
+"neck.part",
+"post.part",
+"face.part"
+],
+"inputs": [
+"method = print"
+],
+"steps": [
+{
+"title": "Print the black pieces",
+"note": "The pods can go first. Wait with the neck base and post until the servo test fits. Same settings.\nThe camera strip came with the test print.",
+"do": {
+"tool": "printer_3d"
+}
+}
+]
+}
+],
+"steps": [
+{
+"title": "Melt in the 19 inserts",
+"note": "Iron at about 240 °C. Push slowly until flush, then let it cool.\nBody: 4 on top, 4 in each side. Lid: 4 in the middle, from the smooth side.\nHead: 2 at the top of its front. Neck post: 1 in the side.",
+"show": [
+"body"
+]
+},
+{
+"title": "Screw the Pi in",
+"note": "Plug both ribbons into the Pi first.\nTilt its socket edge in under the back corners, then lay it flat.\n2 screws, at opposite corners.",
+"moves": [
+{
+"add": "pi",
+"on": "body",
+"from": "+z",
+"past": [
+"body"
+]
+}
+]
+},
+{
+"title": "Stand the sound board in its slots",
+"note": "Solder two jumper wires to its pads marked MUTE and GND first.\nIts microphones face the two small holes in the front panel. Its red light shows in the round hole between them. Tape it to the two ribs.\nJoin it to a USB port on the Pi, in the pair nearest the front.",
+"moves": [
+{
+"add": "sound",
+"on": "body",
+"from": "+z",
+"past": [
+"body"
+]
+}
+]
+},
+{
+"title": "Tape the speaker behind the slots",
+"note": "Tape its rim only, so the sound gets out.\nPlug it into the sound board, never into the Pi. That lets the board cancel the robot's own voice.",
+"moves": [
+{
+"add": "speaker",
+"on": "body",
+"from": "+z"
+}
+]
+},
+{
+"title": "Fit the mute button and the servo socket",
+"note": "Button through the front panel, socket through the round hole in the back panel. Tighten their nuts inside.\nSolder two jumper wires to the button and two thicker wires to the socket first.\nPlug the button's wires onto the two from the sound board.",
+"moves": [
+{
+"add": "mute_button",
+"on": "body",
+"from": "-y",
+"past": [
+"body"
+]
+},
+{
+"add": "power_socket",
+"on": "body",
+"from": "+y",
+"past": [
+"body"
+]
+}
+]
+},
+{
+"title": "Screw the turning servo under the lid",
+"note": "Set the servo to its middle first, from the Pi or a servo tester.\nIts long end faces the front. Use the 2 small screws from its bag.",
+"moves": [
+{
+"add": "turn_servo",
+"on": "lid",
+"from": "-z"
+}
+]
+},
+{
+"title": "Tape the servo board under the lid",
+"note": "Plugs face down. Capacitor beside it, with its stripe to minus.\nServo socket and capacitor go to V+ and GND. From the Pi: 3.3 V, SDA, SCL and a ground wire. Never join V+ to the Pi's 5 V.",
+"moves": [
+{
+"add": "servo_board",
+"on": "lid",
+"from": "-z"
+},
+{
+"add": "capacitor",
+"on": "lid",
+"from": "-z"
+}
+]
+},
+{
+"title": "Twist the post into the neck base",
+"note": "Lower it in turned a quarter turn sideways, then turn it to the front. The claws now hold it down.\n1 screw in the hole behind the post. Its tip is the stop for turning.",
+"moves": [
+{
+"add": "post",
+"on": "neck",
+"from": "+z",
+"past": [
+"neck"
+]
+}
+]
+},
+{
+"title": "Screw the neck to the lid",
+"note": "Screw the horn on the servo with its arm to the front.\nLower the neck over it, so the horn goes up into the post.\n4 screws: reach the front two through the holes in the collar.\nThe post turns by hand to both stops.",
+"moves": [
+{
+"add": "turn_horn",
+"on": "turn_servo",
+"from": "+z"
+},
+{
+"add": "neck",
+"with": [
+"post"
+],
+"on": "lid",
+"from": "+z"
+}
+]
+},
+{
+"title": "Hang the head on the post",
+"note": "Push the other horn into the post's side, arm down.\nSlide the head over the post. Push the tilting servo in from inside the head: its shaft goes into the horn.\n2 small screws from its bag, through the two holes in the head's side.\n1 screw through the hole in the other side. Stop when it just touches, so the head still tilts freely.",
+"moves": [
+{
+"add": "tilt_horn",
+"on": "post",
+"from": "+x"
+},
+{
+"add": "head",
+"on": "post",
+"from": "+z"
+},
+{
+"add": "tilt_servo",
+"on": "head",
+"from": "+x",
+"past": [
+"head"
+]
+}
+]
+},
+{
+"title": "Put the camera on its strip",
+"note": "Upside down, lens in the hole, on the two pegs. Foam tape on both sides of the lens.\nThe software turns the picture over.",
+"moves": [
+{
+"add": "camera",
+"on": "face",
+"from": "+y"
+}
+]
+},
+{
+"title": "Screw the camera strip on",
+"note": "Bring all four neck cables up behind the post, inside the round collar, into the head: both ribbons, the screen's power lead and the tilt servo's lead.\nPlug the camera's ribbon in. 2 screws from the front.",
+"moves": [
+{
+"add": "face",
+"on": "head",
+"from": "-y"
+}
+]
+},
+{
+"title": "Screw the screen in",
+"note": "Plug in the ribbon and the power lead. Set the screen in below the strip.\n4 screws from behind, through the deep holes. Gently: they go into the screen's own threads.",
+"moves": [
+{
+"add": "screen",
+"on": "head",
+"from": "-y"
+},
+{
+"add": "eyes",
+"on": "screen",
+"from": "-y"
+}
+]
+},
+{
+"title": "Screw the lid on",
+"note": "Leave a loose loop of every cable inside the body, clear of the fan.\nTurn and tilt the head by hand to every end. Nothing may pull or pinch. 4 screws.",
+"moves": [
+{
+"add": "lid",
+"on": "body",
+"from": "+z"
+}
+]
+},
+{
+"title": "Fill the pods and screw them on",
+"note": "Stick 45 weights flat in each pod, from the bottom up.\nCover the whole opening with black tape, so no steel can reach the Pi.\n2 screws each, tall end to the back.\nTo change the memory card later, take off the pod by the camera side.",
+"moves": [
+{
+"add": "weights_r",
+"on": "pod_r",
+"from": "-x"
+},
+{
+"add": "weights_l",
+"on": "pod_l",
+"from": "+x"
+},
+{
+"add": "pod_r",
+"on": "body",
+"from": "+x"
+},
+{
+"add": "pod_l",
+"on": "body",
+"from": "-x"
+}
+]
+},
+{
+"title": "Screw the arms on",
+"note": "2 screws each. Plug both power leads in at the back.\nLift the robot by its body, not by its head.",
+"moves": [
+{
+"add": "arm_r",
+"on": "body",
+"from": "+x"
+},
+{
+"add": "arm_l",
+"on": "body",
+"from": "-x"
+}
+]
+}
+]
+}

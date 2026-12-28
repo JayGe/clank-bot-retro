@@ -1,0 +1,13 @@
+partdown 3
+part "Servo horn" {
+  bought
+  designation "Single-arm horn from the servo's bag"
+  color "#f0efe9"
+  mass 0.5 g
+  // rough: every size is a guess. Horns differ by seller.
+  sketch hub_plan on xy(9.9 mm) { hub = circle(d: 7 mm) - circle(d: 5 mm) }
+  hub = extrude(hub_plan, 4.1 mm)
+  sketch arm_plan on xy(12.2 mm) { arm = polygon([[-2.8 mm, 0], [-1.9 mm, -14.5 mm], [1.9 mm, -14.5 mm], [2.8 mm, 0]]) + circle(d: 3.8 mm, center: [0, -14.5 mm]) - circle(d: 5 mm) }
+  arm = extrude(arm_plan, 1.8 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

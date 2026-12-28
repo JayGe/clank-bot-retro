@@ -1,0 +1,15 @@
+partdown 3
+part "Eyes" {
+  bought
+  designation ""
+  color "#f7f4ec"
+  mass 0.01 g
+  sketch plan on xz {
+    eye = rect(27 mm, 33 mm, center: [18 mm, 3 mm], corner: 11.5 mm)
+    pupil = circle(d: 9.5 mm, center: [14.5 mm, 4.5 mm])
+    smile = stroke([-7 mm, -17.5 mm], arc([7 mm, -17.5 mm], through: [0, -21.5 mm]), width: 2.4 mm)
+    face = eye - pupil + mirror(eye - pupil, across: y) + smile
+  }
+  face = extrude(plan, 0.1 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, -1, 0], x: [1, 0, 0])
+}

@@ -1,0 +1,27 @@
+partdown 3
+part "Camera strip" {
+  material "PETG"
+  color "#1d1f22"
+  made by print(walls: 3, infill: 30)
+  // Origin: middle of its front. y grows into the head. Sits in the head above the screen.
+  let lens_z = -3 mm
+  sketch plan on xz(-3 mm) { outline = rect(108 mm, 18.6 mm) }
+  plate = extrude(plan, 3 mm)
+  corners = chamfer(edges(plate.sides, plate.sides), 1.5 mm)
+  screws = hole(plate.front, at: [[-50 mm, 0], [50 mm, 0]], d: 2.9 mm)
+  // The camera board tapes to this block, upside down, with its lens box in the square hole
+  // rough: lens place and height on the camera board are from memory of the maker's drawing
+  sketch rest_plan on xz(-9.3 mm) { rest = rect(27 mm, 15 mm, center: [0, lens_z + 1.6 mm]) }
+  camera_rest = extrude(rest_plan, 7.1 mm)
+  sketch box_plan on xz(-1.6 mm) { box = rect(9.8 mm, 9.8 mm, center: [0, lens_z]) }
+  box_hole = cut(box_plan, depth: 10 mm)
+  sketch lens_plan on xz { lens = circle(d: 6.6 mm, center: [0, lens_z]) }
+  lens_hole = cut(lens_plan)
+  // Widens inward, clear of the camera's view
+  lens_rim = chamfer(edges(lens_hole, box_hole.start), 0.6 mm)
+  sketch peg_plan on xz(-12 mm) { pegs = repeat(circle(d: 1.7 mm), at: [[-10.5 mm, lens_z], [10.5 mm, lens_z]]) }
+  camera_pegs = extrude(peg_plan, 3.5 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, -1, 0], x: [1, 0, 0])
+  frame camera_seat = place(origin: [0, 1.8 mm, lens_z], z: [0, -1, 0], x: [-1, 0, 0])
+  frame print_bed = place(plate.front, at: [-35 mm, 0])
+}

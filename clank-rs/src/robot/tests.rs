@@ -1,0 +1,143 @@
+use super::*;
+use crate::bots::tests::{Fake, bots};
+use crate::brain::Ai;
+use crate::memory::{Memory, Turn};
+use std::sync::mpsc::channel;
+
+struct Said(&'static str);
+
+impl Ears for Said {
+    fn load(&mut self) -> Result<()> {
+        Ok(())
+    }
+    fn record(&mut self, _: &AtomicBool, _: &Meter) -> Result<Vec<f32>> {
+        Ok(vec![0.1; 16000])
+    }
+    fn transcribe(&mut self, _: &[f32]) -> Result<String> {
+        Ok(self.0.into())
+    }
+}
+
+type Heard = Arc<Mutex<Vec<String>>>;
+
+struct Loud(Heard);
+
+impl Voice for Loud {
+    fn say(&mut self, spoken: &str, _: &AtomicBool, _: &Arc<Meter>) -> Result<()> {
+        lock(&self.0).push(spoken.into());
+        Ok(())
+    }
+}
+
+struct Mug;
+
+impl Camera for Mug {
+    fn photo(&mut self) -> Result<image::RgbImage> {
+        Ok(image::RgbImage::new(8, 6))
+    }
+}
+
+struct Echo;
+
+impl Ai for Echo {
+    fn model(&self) -> &str {
+        "echo"
+    }
+    fn ask(&self, _: &str, turns: &[Turn], photo: Option<&[u8]>) -> Result<String> {
+        let said = turns.last().map_or("", |turn| turn.content.as_str());
+        match (said, photo) {
+            ("fail", _) => anyhow::bail!("secret details"),
+            ("look", None) => Ok("[look]".into()),
+            (_, Some(_)) => Ok("[surprised] A mug.".into()),
+            ("mail", _) => Ok("[smug] My staff will do it. [bot: inbox | check mail]".into()),
+            _ => Ok("[smug] [sigh] Indeed.".into()),
+        }
+    }
+}
+
+pub fn robot(folder: &tempfile::TempDir, said: &'static str) -> (Robot, Receiver<Event>, Heard, Fake) {
+    let (staff, web) = bots(folder, "https://example.test");
+    let (sender, events) = channel();
+    let staff = Arc::new(staff);
+    let shared = Arc::new(Shared::new(staff.clone(), sender));
+    let memory = Memory::open(folder.path().join("memory.json")).unwrap();
+    let brain = Brain { ai: Box::new(Echo), memory, bots: staff, character: String::new() };
+    let heard = Heard::default();
+    let voice = Box::new(Loud(heard.clone()));
+    (
+        Robot { brain, ears: Box::new(Said(said)), voice, camera: Box::new(Mug), shared, chimes: false },
+        events,
+        heard,
+        web,
+    )
+}
+
+#[test]
+fn a_conversation_speaks_the_sounds_and_shows_the_words() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _, heard, _) = robot(&folder, "hello");
+    clank.handle(Event::Talk);
+    let view = clank.shared.view();
+    assert_eq!((view.phase, view.mood, view.caption.as_str()), (Phase::Idle, Mood::Smug, "Indeed."));
+    assert_eq!(*lock(&heard), ["[sigh] Indeed."]);
+}
+
+#[test]
+fn a_photo_is_shown_while_it_is_described() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _, heard, _) = robot(&folder, "look");
+    clank.handle(Event::Talk);
+    assert_eq!(clank.shared.view().photo.unwrap().width(), 8);
+    assert_eq!(*lock(&heard), ["A mug."]);
+}
+
+#[test]
+fn a_bot_job_goes_out_and_its_question_and_answer_come_back() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, events, heard, web) = robot(&folder, "mail");
+    clank.handle(Event::Talk);
+    assert_eq!(lock(&web.1)[0].0, "inbox");
+    assert_eq!(clank.shared.view().staff, "Inbox is working");
+    let id = clank.shared.bots.open_jobs()[0].id.clone();
+    assert!(clank.shared.job_changed(&id, Status::Asking("Work or home?".into())).unwrap());
+    assert_eq!(clank.shared.view().staff, "Inbox needs you");
+    clank.handle(events.try_recv().unwrap());
+    assert!(clank.shared.job_changed(&id, Status::Done("Nothing urgent.".into())).unwrap());
+    clank.handle(events.try_recv().unwrap());
+    assert_eq!(lock(&heard)[1..], ["Inbox asks. Work or home?", "Inbox. Nothing urgent."]);
+    assert!(!clank.shared.job_changed(&id, Status::Done("Again.".into())).unwrap());
+    assert!(events.try_recv().is_err() && clank.shared.view().staff.is_empty());
+}
+
+#[test]
+fn a_problem_is_explained_plainly_and_clank_carries_on() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _, _, _) = robot(&folder, "fail");
+    clank.handle(Event::Talk);
+    let view = clank.shared.view();
+    assert_eq!((view.phase, view.mood), (Phase::Idle, Mood::Sad));
+    assert!(view.caption.starts_with("Something went wrong") && !view.caption.contains("secret"));
+}
+
+#[test]
+fn mute_blocks_talking_and_space_interrupts() {
+    let folder = tempfile::tempdir().unwrap();
+    let (clank, events, _, _) = robot(&folder, "hello");
+    clank.shared.toggle_mute();
+    clank.shared.press_talk();
+    assert!(events.try_recv().is_err());
+    clank.shared.toggle_mute();
+    clank.shared.press_talk();
+    assert!(matches!(events.try_recv(), Ok(Event::Talk)));
+    clank.shared.change(|view| view.phase = Phase::Speaking);
+    clank.shared.press_talk();
+    assert!(clank.shared.stop.load(Ordering::Relaxed) && events.try_recv().is_err());
+}
+
+#[test]
+fn a_rival_causes_offence() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _, heard, _) = robot(&folder, "");
+    clank.handle(Event::Rival("Apple HomePod"));
+    assert_eq!((clank.shared.view().mood, lock(&heard).len()), (Mood::Offended, 1));
+}

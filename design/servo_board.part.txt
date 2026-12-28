@@ -1,0 +1,18 @@
+partdown 3
+part "Servo board" {
+  bought
+  designation "PCA9685 16-channel servo board"
+  color "#1f4f9a"
+  mass 9 g
+  // rough: outline is Adafruit's 62.5 x 25.4. Copies differ a little. Plugs are simple boxes.
+  // Origin: middle of the board's back. It hangs from the lid on foam tape, plugs down.
+  sketch plan on xy(-1.6 mm) { board = rect(25.4 mm, 62.5 mm) }
+  board = extrude(plan, 1.6 mm)
+  sketch pin_plan on xy(-10 mm) { pins = rect(8 mm, 46 mm, center: [7 mm, 0]) + rect(16 mm, 2.5 mm, center: [-2 mm, 29 mm]) }
+  pins = extrude(pin_plan, 8.5 mm)
+  color pins "#1a1a1a"
+  sketch power_plan on xy(-11 mm) { power = rect(8 mm, 8 mm, center: [-7 mm, 0]) }
+  power = extrude(power_plan, 9.5 mm)
+  color power "#2f8f4e"
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

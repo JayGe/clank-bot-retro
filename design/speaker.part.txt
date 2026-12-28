@@ -1,0 +1,10 @@
+partdown 3
+part "Speaker" {
+  bought
+  designation "Small boxed speaker, 8 ohm 2 W, about 30 x 20 x 7 mm"
+  color "#23262b"
+  mass 8 g
+  sketch plan on xz { box = rect(30 mm, 20 mm, corner: 2 mm) }
+  box = extrude(plan, 7 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

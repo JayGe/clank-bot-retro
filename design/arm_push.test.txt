@@ -1,0 +1,46 @@
+{
+ "title": "Arm tip pushed",
+ "format": "5.160",
+ "target": 2,
+ "body": "arm_r",
+ "inputs": [],
+ "partMaterial": "PETG",
+ "madeFor": {
+  "loads": "source=d1q1k9df2166136261;axis=z;parts=1y3aj,2,0 4h9r5,2,0 4w1e5,1,1 5jfcp,1,0 7w25x,1,0 7w3wf,2,1 7zqun,1,0 a4b53,1,0 fh292,1,0 ho8i0,1,0 ojlhd,1,0 p1ejs,1,0 qb1be,1,0 qnuvs,1,1 ssfip,1,0 syq3g,1,0 taaaw,1,0 v46oo,1,0 vxbn6,1,0 wz857,2,0 y568m,1,0;4w1e5:contact=61,75,61,61 -67,1,-42,1 41,78,78,78;7w3wf:contact=61,75,61,75 -67,1,-54,1 41,78,41,48;qnuvs:contact=61,75,61,61 -67,1,-42,1 41,78,41,78;qnuvs:material=PETG;#=1ot2g45",
+  "touches": "0=0.33;0:qnuvs=0.33;1=0.34;1:qnuvs=0.34;2=0",
+  "strength": "formed=",
+  "answer": "source=d1q1k9df2166136261;axis=z;solid=1833223644;strength=3065402814;up=[0,0,1];asked=2172183293;seconds=5",
+  "edges": "1aws6zg=x 72~72 72~72 near min:72 min:72,y -61~-61 -66~-27.49 near max0:-60 min0:-62.97,z 58.5~58.5 42~65.19 middle min1:60 max2:57|soft flat [0.71,0.54,-0.45] from [71,-62.97,53] to [72,-60,57] 0t7z-lpm3-47-@s4if|soft flat [0.71,0,0.71] from [71,-63,60] to [72,-45.81,61] 0t7z-kcpd-139-wo48-a14v-@zpe3|soft flat [0.71,0,-0.71] from [71,-60.47,56] to [72,-51,57] 0t7z-cok0-130-nf2z-qm53-@96cg"
+ },
+ "partBox": [
+  [61,-67,41],
+  [75,0.99,78]
+ ],
+ "partUp": [0,0,1],
+ "down": [0,0,-1],
+ "loadDuration": 0,
+ "clamps": [
+  {
+   "name": "Front screw",
+   "faces": [
+    "screws hole [-1,0,0] from [61,-25.45,64.55] to [64,-22.55,67.45] 0t7z-m3x4-314-1th1-@sjjt"
+   ]
+  },
+  {
+   "name": "Rear screw",
+   "faces": [
+    "screws hole [-1,0,0] from [61,-9.45,64.55] to [64,-6.55,67.45] 0t7z-o4ff-314-90fm-@b7d6"
+   ]
+  }
+ ],
+ "forces": [
+  {
+   "name": "Finger",
+   "faces": [
+    "arm flat [1,0,0] from [72,-66,42] to [72,-27.49,65.19] 0t7z-lpm3-50-@gx5y"
+   ],
+   "spot": ["72 mm","-61 mm","58.5 mm"],
+   "force": ["-5 N",0,0]
+  }
+ ]
+}

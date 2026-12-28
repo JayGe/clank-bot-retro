@@ -1,0 +1,59 @@
+partdown 3
+part "Neck post" {
+  material "PETG"
+  color "#2b2d31"
+  made by print(walls: 4, infill: 40)
+  // Origin: middle of the lid's top face. Turns about z, and the head tilts about the line z = 48.5.
+  // rough: the pockets fit the servo's own single-arm horn, whose size varies by seller. Measure it first.
+  let axis_z = 48.5 mm
+  let low = 4.2 mm
+  let high = 11.8 mm
+  sketch disc_plan on xy(low) { disc = circle(d: 29.6 mm) + (circle(d: 34.6 mm) & rect(40 mm, 23.2 mm)) }
+  disc = extrude(disc_plan, high - low)
+  sketch rim_plan on xz { rim = polygon([[14.8 mm, 10 mm], [18.8 mm, 6 mm], [18.8 mm, 13 mm], [14.8 mm, 13 mm]]) }
+  rim = cut(rim_plan, axis: y)
+  // Turning collar. The cables run up inside it, and its tall back hides them at every angle.
+  sketch collar_plan on xy(low) { collar = circle(d: 66 mm) - circle(d: 62 mm) }
+  collar = extrude(collar_plan, 10 mm)
+  // Thicker at the front, so the deck above bridges only a short gap
+  sketch skirt_plan on xy(low) { skirt = (circle(d: 62.6 mm) - circle(d: 45 mm)) & rect(70 mm, 36 mm, center: [0, -20 mm]) }
+  skirt = extrude(skirt_plan, 9 mm)
+  sketch shield_plan on xy(low) { shield = (circle(d: 66 mm) - circle(d: 62 mm)) & rect(44 mm, 20 mm, center: [0, 28 mm]) }
+  shield = extrude(shield_plan, axis_z - 23 mm - low)
+  sketch crown_plan on xy(low) { crown = (circle(d: 66 mm) - circle(d: 62 mm)) & rect(29 mm, 20 mm, center: [0, 28 mm]) }
+  crown = extrude(crown_plan, axis_z - 15.5 mm - low)
+  sketch deck_plan on xy(12.2 mm) { deck = (circle(d: 64 mm) & rect(70 mm, 36 mm, center: [0, -20 mm])) + circle(d: 29.6 mm) - circle(d: 6.4 mm, center: [11 mm, -14 mm]) - circle(d: 6.4 mm, center: [-11 mm, -14 mm]) }
+  deck = extrude(deck_plan, 2 mm)
+  sketch hub_plan on xy(low + 2 mm) { hub = circle(d: 29.6 mm) }
+  hub = extrude(hub_plan, 8 mm)
+  sketch stem_plan on xz(-7 mm) { stem = polygon([[-12.8 mm, 13 mm], [12.8 mm, 13 mm], [17 mm, 17.2 mm], [17 mm, 31 mm], [-17 mm, 31 mm], [-17 mm, 17.2 mm]]) }
+  stem = extrude(stem_plan, 7 mm)
+  sketch post_plan on yz(-10 mm) { post = polygon([[-6 mm, 11 mm], [8 mm, 11 mm], [8.5 mm, axis_z], [-8.5 mm, axis_z], [-8.5 mm, axis_z - 7.5 mm], [-6 mm, axis_z - 13.5 mm]]) + circle(d: 17 mm, center: [0, axis_z]) }
+  post = extrude(post_plan, 17 mm)
+  // Pocket below for the turning servo's horn, arm to the front
+  sketch pan_nose_plan on xy(low) { nose = circle(d: 13.4 mm) }
+  pan_nose = cut(pan_nose_plan, depth: 3.2 mm, both: true)
+  sketch pan_horn_plan on xy(low) { horn = circle(d: 7.4 mm) + polygon([[-3.1 mm, 0], [-2.2 mm, -14.5 mm], [-2.2 mm, -19 mm], [2.2 mm, -19 mm], [2.2 mm, -14.5 mm], [3.1 mm, 0]]) }
+  pan_horn = cut(pan_horn_plan, depth: 11.2 mm, both: true)
+  // Room for the head of that horn's screw
+  sketch pan_screw_plan on xy(low) { screw = circle(d: 6 mm) }
+  pan_screw = cut(pan_screw_plan, depth: 16.6 mm, both: true)
+  // Pocket in the +X side for the tilting servo's horn, arm down
+  sketch tilt_nose_plan on yz(7 mm) { nose = circle(d: 13.4 mm, center: [0, axis_z]) + rect(20 mm, 10 mm, center: [0, axis_z + 8 mm]) }
+  tilt_nose = cut(tilt_nose_plan, depth: 5.5 mm)
+  sketch tilt_horn_plan on yz(7 mm) { horn = circle(d: 7.4 mm, center: [0, axis_z]) + polygon([[-3.1 mm, axis_z], [-2.2 mm, axis_z - 14.5 mm], [-2.2 mm, axis_z - 17.2 mm], [2.2 mm, axis_z - 17.2 mm], [2.2 mm, axis_z - 14.5 mm], [3.1 mm, axis_z]]) }
+  tilt_horn = cut(tilt_horn_plan, depth: 10 mm)
+  // Insert for the pivot screw in the -X side
+  sketch pivot_plan on yz(-10 mm) { pivot = circle(d: 4 mm, center: [0, axis_z]) }
+  pivot = cut(pivot_plan, depth: 11 mm, both: true)
+  // Stop screw: its tip runs in the base's arc
+  sketch seat_plan on xy(14.2 mm) { seat = rect(6 mm, 8 mm, center: [0, 12.5 mm]) }
+  stop_seat = cut(seat_plan, depth: 4.4 mm)
+  sketch stop_plan on xy(high) { stop = circle(d: 2.2 mm, center: [0, 11.5 mm]) }
+  stop_hole = cut(stop_plan)
+  frame turn = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame tilt = place(origin: [0, 0, axis_z], z: [1, 0, 0], x: [0, 1, 0])
+  frame tilt_horn_seat = place(origin: [13 mm, 0, axis_z], z: [-1, 0, 0], x: [0, -1, 0])
+  frame pan_horn_seat = place(origin: [0, 0, -5.5 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(disc.bottom, at: [10 mm, 0])
+}

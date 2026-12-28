@@ -1,0 +1,18 @@
+partdown 3
+part "Camera" {
+  bought
+  designation "Raspberry Pi Camera Module 3, standard"
+  color "#0f1012"
+  mass 4 g
+  // rough: board size is the maker's. Lens place and height are from memory.
+  // Origin: middle of the lens, at its tip.
+  sketch ring_plan on xz(-2 mm) { ring = circle(d: 7 mm) }
+  ring = extrude(ring_plan, 2 mm)
+  sketch lens_plan on xz(-8.6 mm) { lens = rect(8.8 mm, 8.8 mm) }
+  lens = extrude(lens_plan, 7 mm)
+  sketch board_plan on xz(-9.6 mm) { board = rect(25 mm, 23.9 mm, center: [0, 2.55 mm], corner: 2 mm) - circle(d: 2.2 mm, center: [10.5 mm, 0]) - circle(d: 2.2 mm, center: [10.5 mm, 12.5 mm]) - circle(d: 2.2 mm, center: [-10.5 mm, 0]) - circle(d: 2.2 mm, center: [-10.5 mm, 12.5 mm]) }
+  board = extrude(board_plan, 1.1 mm)
+  sketch plug_plan on xz(-12.4 mm) { plug = rect(20.8 mm, 5.6 mm, center: [0, -6.4 mm]) }
+  plug = extrude(plug_plan, 2.9 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, -1, 0], x: [1, 0, 0])
+}

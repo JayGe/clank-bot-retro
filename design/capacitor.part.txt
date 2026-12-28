@@ -1,0 +1,11 @@
+partdown 3
+part "Capacitor" {
+  bought
+  designation "1000 uF 16 V capacitor"
+  color "#2a2f55"
+  mass 2 g
+  // rough: 10 x 20 is a common size for it
+  sketch plan on xz(-10 mm) { can = circle(d: 10 mm) }
+  can = extrude(plan, 20 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,60 @@
+{
+ "title": "Claws, robot lifted",
+ "format": "5.160",
+ "target": 2,
+ "body": "neck",
+ "inputs": [
+  "weights_r.mass",
+  "head.wide"
+ ],
+ "partMaterial": "PETG",
+ "madeFor": {
+  "loads": "source=d1q1k9df2166136261;axis=z;parts=1y3aj,2,1 4h9r5,2,1 4w1e5,1,1 5jfcp,1,0 7w25x,1,0 7w3wf,2,0 7zqun,1,0 a4b53,1,0 fh292,1,1 ho8i0,1,0 ojlhd,1,0 p1ejs,1,0 qb1be,1,0 qnuvs,1,0 syq3g,1,0 taaaw,1,0 v46oo,2,0 vxbn6,1,0 wz857,2,0 y568m,1,0;1y3aj:contact=-33,33,-3.5,3.5 -33,33,-16.4,3.5 0,11.9,4.4,8.5;4h9r5:contact=-33,33,-6.1,6.1 -33,33,-21.8,10.8 0,11.9,0,7.7;4w1e5:contact=-33,33,-33,33 -33,33,-33,33 0,11.9,0,0;fh292:contact=-33,33,-33,33 -33,33,-33,33 0,11.9,4.2,11.9;4w1e5:material=PETG;weights_r.mass @ weights_r.mass:g1:315 @ weights_r.mass=315;head.wide @ head.wide:mm1:115 @ head.wide=115;fh292:layout=4360,0,0,0,30.6,66,66,11.9;qb1be:layout=10400,0,0,5.2,65.2,66,66,11.9;wz857:layout=5510,73,0,-2,-68.4,66,66,11.9;making=5yb4ae;weighed=bed1nz,3xya6z;#=1i3ipxh",
+  "touches": "0=0.65;0:4w1e5=0.65;1=0.64;1:4w1e5=0.64;2=0.65;2:4w1e5=0.65;3=0.64;3:4w1e5=0.64;4=1;4:fh292=1",
+  "strength": "formed=",
+  "answer": "source=d1q1k9df2166136261;axis=z;solid=595635550;strength=904678600;up=[0,0,1];asked=4033078217;seconds=3"
+ },
+ "partBox": [
+  [-33,-33,0],
+  [33,33,11.9]
+ ],
+ "partUp": [0,0,1],
+ "down": [0,0,-1],
+ "loadDuration": 0,
+ "clamps": [
+  {
+   "name": "Screw 1",
+   "faces": [
+    "flange_screws hole [0,0,1] from [9.55,12.55,0] to [12.45,15.45,1.6] 0t7z-lawa-173-v2kt-ontq-@frv9"
+   ]
+  },
+  {
+   "name": "Screw 2",
+   "faces": [
+    "flange_screws hole [0,0,1] from [-12.45,12.55,0] to [-9.55,15.45,1.6] 0t7z-pvfi-173-ontq-v2kt-@e3by"
+   ]
+  },
+  {
+   "name": "Screw 3",
+   "faces": [
+    "flange_screws hole [0,0,1] from [9.55,-15.45,0] to [12.45,-12.55,1.6] 0t7z-6bge-173-2epg-a43d-@o1xz"
+   ]
+  },
+  {
+   "name": "Screw 4",
+   "faces": [
+    "flange_screws hole [0,0,1] from [-12.45,-15.45,0] to [-9.55,-12.55,1.6] 0t7z-jq2y-173-a43d-2epg-@rbk0"
+   ]
+  }
+ ],
+ "forces": [
+  {
+   "name": "Lift, twice the weight",
+   "faces": [
+    "claws concave [0,0,-1] from [13.16,-7.6,7.6] to [17.7,7.6,10.1] 0t7z-vx0e-81-q7i7-3li8-@8kcb",
+    "claws concave [0,0,-1] from [-17.7,-7.6,7.6] to [-13.16,7.6,10.1] 0t7z-v2jx-81-bym4-bfq7-@8kcb"
+   ],
+   "force": [0,0,"26 N"]
+  }
+ ]
+}

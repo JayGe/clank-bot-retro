@@ -1,0 +1,19 @@
+partdown 3
+part "Servo" {
+  bought
+  designation "MG90S metal-gear servo"
+  color "#23252b"
+  mass 13.4 g
+  // rough: 22.8 x 12.2 body, 32.5 across the ears and the weight are the maker's. Ear height, shaft place and screw places are guesses.
+  // Origin: on the shaft's line, at the underside of the ears. The shaft points along +Z.
+  sketch body_plan on xy(-18 mm) { body = rect(12.2 mm, 22.8 mm, center: [0, -5.5 mm]) }
+  body = extrude(body_plan, 23 mm)
+  sketch ear_plan on xy { ears = rect(12.2 mm, 32.5 mm, center: [0, -5.5 mm]) - circle(d: 2 mm, center: [0, -19.4 mm]) - circle(d: 2 mm, center: [0, 8.4 mm]) }
+  ears = extrude(ear_plan, 2.5 mm)
+  sketch nose_plan on xy(4.9 mm) { nose = circle(d: 11.8 mm) + circle(d: 5.5 mm, center: [0, -6 mm]) }
+  nose = extrude(nose_plan, 4.6 mm)
+  sketch shaft_plan on xy(9.4 mm) { shaft = circle(d: 4.8 mm) }
+  shaft = extrude(shaft_plan, 3.8 mm)
+  color shaft "#c9a45a"
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

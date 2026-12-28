@@ -1,0 +1,22 @@
+partdown 3
+part "Fit test" {
+  material "PETG"
+  color "#1d1f22"
+  made by print(walls: 4, infill: 40)
+  // Same holes as the real pieces, on one small plate:
+  // big hole 4.0 for a heat-set insert, then 2.1, 2.2 and 2.3 for M2.5 screws, the servo opening with its two screw places, and the horn pocket.
+  sketch plate_plan on xy { plate = rect(66 mm, 50 mm) }
+  plate = extrude(plate_plan, 3.2 mm)
+  sketch block_plan on xy { block = rect(18 mm, 40 mm, center: [22 mm, 3 mm]) + rect(15 mm, 14 mm, center: [2 mm, 15 mm]) + rect(26 mm, 9 mm, center: [-16 mm, 18.5 mm]) }
+  block = extrude(block_plan, 10 mm)
+  sketch servo_plan on xy(3.2 mm) { servo = rect(23.4 mm, 12.8 mm, center: [-10.5 mm, -6 mm]) + circle(d: 1.7 mm, center: [-24.4 mm, -6 mm]) + circle(d: 1.7 mm, center: [3.4 mm, -6 mm]) }
+  servo_opening = cut(servo_plan)
+  sketch horn_plan on xy(10 mm) { horn = circle(d: 7.4 mm, center: [22 mm, 14 mm]) + polygon([[18.9 mm, 14 mm], [19.8 mm, -0.5 mm], [19.8 mm, -4.5 mm], [24.2 mm, -4.5 mm], [24.2 mm, -0.5 mm], [25.1 mm, 14 mm]]) }
+  horn_pocket = cut(horn_plan, depth: 5.6 mm)
+  sketch insert_plan on xy(10 mm) { insert = circle(d: 4 mm, center: [2 mm, 15 mm]) }
+  insert_hole = cut(insert_plan, depth: 6.5 mm)
+  sketch screw_plan on xy(10 mm) { screws = circle(d: 2.1 mm, center: [-25 mm, 18.5 mm]) + circle(d: 2.2 mm, center: [-16 mm, 18.5 mm]) + circle(d: 2.3 mm, center: [-7 mm, 18.5 mm]) }
+  screw_holes = cut(screw_plan, depth: 7 mm)
+  frame print_bed = place(plate.bottom, at: [0, -24 mm])
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

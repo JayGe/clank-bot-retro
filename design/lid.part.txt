@@ -1,0 +1,29 @@
+partdown 3
+part "Lid" {
+  material "PETG"
+  color "#c8623a"
+  made by print(walls: 3, infill: 30)
+  // MODULE JOINT for the neck: M2.5 inserts at (x, y) = (±11, ±14)
+  use body = part("body.part")
+  let base = 83 mm
+  sketch plan on xy(base) { outline = rect(body.wide, body.deep) }
+  lid = extrude(plan, 3 mm)
+  corners = chamfer(edges(lid.sides, lid.sides), 4 mm)
+  edge = chamfer(edges(lid.top, lid.sides), 1 mm)
+  screws = hole(lid.top, at: [[-54 mm, -35 mm], [54 mm, -35 mm], [-54 mm, 35 mm], [54 mm, 35 mm]], d: 2.9 mm)
+  // Thicker below the neck, for its inserts
+  sketch pad_plan on xy(base) { pads = rect(8.5 mm, 38 mm, center: [11.25 mm, 0]) + rect(8.5 mm, 38 mm, center: [-11.25 mm, 0]) }
+  pads = extrude(pad_plan, 4 mm, down: true)
+  neck_inserts = hole(lid.top, at: grid(center: [0, 0], count: [2, 2], step: [22 mm, 28 mm]), d: 4 mm)
+  // The turning servo comes up from below. rough: its two screw places are from memory.
+  sketch servo_plan on lid.top { servo = rect(12.8 mm, 23.4 mm, center: [0, -5.5 mm]) }
+  servo_opening = cut(servo_plan)
+  sketch pilot_plan on lid.top { pilots = circle(d: 1.7 mm, center: [0, -19.4 mm]) + circle(d: 1.7 mm, center: [0, 8.4 mm]) }
+  servo_pilots = cut(pilot_plan)
+  // Both ribbons, the screen's power lead and the tilt servo's lead come up here
+  sketch cable_plan on lid.top { cables = rect(19 mm, 5.6 mm, center: [0, 21 mm]) }
+  cables = cut(cable_plan)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame neck_seat = place(origin: [0, 0, base + 3 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(lid.top, at: [0, -36 mm])
+}

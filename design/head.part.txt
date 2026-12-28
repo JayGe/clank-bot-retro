@@ -1,0 +1,67 @@
+partdown 3
+part "Head" {
+  material "PETG"
+  color "#c8623a"
+  made by print(walls: 3, infill: 15)
+  // MODULE JOINT for the screen: four M2.5 screws from behind into its own threads, at (±50, ±28) from its middle
+  // MODULE JOINT for the camera strip: M2.5 inserts at (±50, 49.7)
+  // Origin: the tilt axis. Front is -Y.
+  param wide = 115 mm "Width"
+  param tall = 90 mm "Height"
+  let low = -28 mm
+  let front = 19 mm
+  let back = 27 mm
+  let mid_z = low + tall / 2
+  let screen_z = 7.45 mm
+  sketch plan on xz(-back) { outline = rect(wide, tall, center: [0, mid_z]) }
+  block = extrude(plan, back + front)
+  corners = chamfer(edges(block.sides, block.sides), 4 mm)
+  back_edge = chamfer(edges(block.back, block.sides), 3 mm)
+  sketch room_plan on block.front { room = rect(wide - 6 mm, tall - 5.2 mm, center: [0, mid_z], corner: 3 mm) }
+  room = cut(room_plan, depth: back + front - 2.6 mm)
+  // Four hollow columns. The screen rests on them, and its screws go in through them from behind.
+  let screen_at = [[-50 mm, screen_z - 28 mm], [50 mm, screen_z - 28 mm], [-50 mm, screen_z + 28 mm], [50 mm, screen_z + 28 mm]]
+  sketch column_plan on xz(-back + 2 mm) { columns = repeat(circle(d: 10.5 mm), at: screen_at) }
+  columns = extrude(column_plan, back - 2 mm + 10.2 mm)
+  sketch bore_plan on xz(5.2 mm) { bores = repeat(circle(d: 5.6 mm), at: screen_at) }
+  bores = cut(bore_plan, depth: 40 mm)
+  sketch screw_plan on xz(10.2 mm) { holes = repeat(circle(d: 2.9 mm), at: screen_at) }
+  screen_screws = cut(screw_plan, depth: 8 mm)
+  sketch strip_plan on xz(-back + 2 mm) { posts = circle(d: 10 mm, center: [-50 mm, 49.7 mm]) + circle(d: 10 mm, center: [50 mm, 49.7 mm]) }
+  strip_posts = extrude(strip_plan, back - 2 mm + 16 mm)
+  sketch strip_insert_plan on xz(16 mm) { holes = circle(d: 4 mm, center: [-50 mm, 49.7 mm]) + circle(d: 4 mm, center: [50 mm, 49.7 mm]) }
+  strip_inserts = cut(strip_insert_plan, depth: 6.5 mm)
+  // Two ears hold the neck post between them. Their undersides slope, so the head prints on its back without supports.
+  sketch ear_plan on yz(7.3 mm) { ear = polygon([[-10 mm, -13 mm], [5.5 mm, -13 mm], [24.6 mm, 6.1 mm], [24.6 mm, 26 mm], [-10 mm, 26 mm]]) }
+  servo_ear = extrude(ear_plan, 3.2 mm)
+  sketch other_plan on yz(-13.3 mm) { ear = polygon([[-8 mm, -7 mm], [3.5 mm, -7 mm], [24.6 mm, 14.1 mm], [24.6 mm, 26 mm], [-8 mm, 26 mm]]) }
+  pivot_ear = extrude(other_plan, 3.2 mm)
+  // A web above the post joins the ears, and two wedges stiffen their roots
+  sketch web_plan on xz(-24.6 mm) { web = rect(23.8 mm, 3.2 mm, center: [-1.4 mm, 24.4 mm]) }
+  web = extrude(web_plan, 32.6 mm)
+  sketch wedge_plan on xy(12 mm) { wedges = polygon([[10.5 mm, 9 mm], [10.5 mm, 24.6 mm], [19 mm, 24.6 mm]]) + polygon([[-13.3 mm, 9 mm], [-13.3 mm, 24.6 mm], [-22 mm, 24.6 mm]]) }
+  wedges = extrude(wedge_plan, 14 mm)
+  // The tilting servo pushes in from the +X side. rough: its screw places are from memory.
+  sketch servo_plan on yz(11 mm) { body = rect(12.8 mm, 23.4 mm, center: [0, 5.5 mm]) + circle(d: 1.7 mm, center: [0, -8.4 mm]) + circle(d: 1.7 mm, center: [0, 19.4 mm]) }
+  servo_opening = cut(servo_plan, depth: 4 mm)
+  sketch pivot_plan on yz(-9.5 mm) { pivot = circle(d: 2.9 mm) }
+  pivot = cut(pivot_plan, depth: 4.5 mm)
+  // Holes to reach those three screws with a screwdriver
+  sketch reach_r on yz(wide / 2) { reach = circle(d: 6 mm, center: [0, -8.4 mm]) + circle(d: 6 mm, center: [0, 19.4 mm]) }
+  reach_right = cut(reach_r, depth: 5 mm)
+  sketch reach_l on yz(-wide / 2 + 5 mm) { reach = circle(d: 6 mm) }
+  reach_left = cut(reach_l, depth: 6 mm)
+  // Round recess on each side, centered on the line that the head tilts about
+  sketch hub_r on yz(wide / 2) { hub = circle(d: 26 mm) - circle(d: 17 mm) }
+  hub_right = cut(hub_r, depth: 1.2 mm)
+  sketch hub_l on yz(-wide / 2) { hub = circle(d: 26 mm) - circle(d: 17 mm) }
+  hub_left = cut(hub_l, depth: 2.4 mm, both: true)
+  // Open below and behind for the neck and its cables, over the full turn and tilt
+  sketch neck_plan on xy(low) { opening = polygon([[-20 mm, -13.3 mm], [20 mm, -13.3 mm], [31 mm, -2.3 mm], [31 mm, 30 mm], [-31 mm, 30 mm], [-31 mm, -2.3 mm]]) }
+  neck_opening = cut(neck_plan, depth: 29 mm, both: true)
+  frame tilt = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+  frame servo_seat = place(origin: [13 mm, 0, 0], z: [-1, 0, 0], x: [0, 1, 0])
+  frame screen_seat = place(origin: [0, -front, screen_z], z: [0, -1, 0], x: [1, 0, 0])
+  frame strip_seat = place(origin: [0, -front, 49.7 mm], z: [0, -1, 0], x: [1, 0, 0])
+  frame print_bed = place(block.back, at: [0, mid_z])
+}

@@ -1,0 +1,31 @@
+partdown 3
+part "Track pod" {
+  material "PETG"
+  color "#2b2d31"
+  made by print(walls: 3, infill: 15)
+  // The +X pod, drawn in place. The other is its mirror image. Wheels and treads are only for looks.
+  use body = part("body.part")
+  let side = body.wide / 2
+  let thick = 25 mm
+  sketch plan on yz(side) { outline = polygon([[-54.00 mm, 0.00 mm], [50.00 mm, 0.00 mm], [50.00 mm, 42.00 mm], [44.00 mm, 48.00 mm], [30.00 mm, 48.00 mm], [-50.00 mm, 21.50 mm], [-54.00 mm, 17.00 mm]]) }
+  pod = extrude(plan, thick)
+  soft = chamfer(edges(pod.end, pod.sides), 1.5 mm)
+  let screw_at = [[33 mm, 32 mm], [-28 mm, 20 mm]]
+  // Pocket for steel weights, open toward the body. why: a firm tap on the screen would otherwise tip the robot.
+  sketch pocket_plan on yz(side + 22 mm) { pocket = polygon([[-51 mm, 3 mm], [47 mm, 3 mm], [47 mm, 41 mm], [43 mm, 45 mm], [30.5 mm, 45 mm], [-49 mm, 18.3 mm], [-51 mm, 16 mm]]) - repeat(circle(d: 9 mm), at: screw_at) }
+  pocket = cut(pocket_plan, depth: 22 mm)
+  sketch hole_plan on yz(side) { holes = repeat(circle(d: 2.9 mm), at: screw_at) }
+  screws = cut(hole_plan)
+  sketch head_plan on yz(side + thick) { heads = repeat(circle(d: 5.8 mm), at: screw_at) }
+  screw_heads = cut(head_plan, depth: thick - 3 mm)
+  sketch wheel_plan on yz(side + thick) {
+    road = repeat(circle(d: 17 mm) - circle(d: 7 mm), at: [[-42 mm, 11 mm], [-12 mm, 11 mm], [8 mm, 11 mm], [28 mm, 11 mm]])
+    drive = circle(d: 24 mm, center: [33 mm, 32 mm]) - circle(d: 11 mm, center: [33 mm, 32 mm])
+    roller = circle(d: 11 mm, center: [-28 mm, 20 mm]) - circle(d: 8.4 mm, center: [-28 mm, 20 mm])
+  }
+  wheels = cut(wheel_plan, depth: 1.2 mm)
+  sketch tread_plan on yz(side) { treads = polygon([[51.00 mm, 5.80 mm], [51.00 mm, 8.20 mm], [48.80 mm, 8.20 mm], [48.80 mm, 5.80 mm]]) + polygon([[51.00 mm, 12.80 mm], [51.00 mm, 15.20 mm], [48.80 mm, 15.20 mm], [48.80 mm, 12.80 mm]]) + polygon([[51.00 mm, 19.80 mm], [51.00 mm, 22.20 mm], [48.80 mm, 22.20 mm], [48.80 mm, 19.80 mm]]) + polygon([[51.00 mm, 26.80 mm], [51.00 mm, 29.20 mm], [48.80 mm, 29.20 mm], [48.80 mm, 26.80 mm]]) + polygon([[51.00 mm, 33.80 mm], [51.00 mm, 36.20 mm], [48.80 mm, 36.20 mm], [48.80 mm, 33.80 mm]]) + polygon([[41.70 mm, 49.00 mm], [39.30 mm, 49.00 mm], [39.30 mm, 46.80 mm], [41.70 mm, 46.80 mm]]) + polygon([[34.70 mm, 49.00 mm], [32.30 mm, 49.00 mm], [32.30 mm, 46.80 mm], [34.70 mm, 46.80 mm]]) + polygon([[24.05 mm, 47.08 mm], [21.77 mm, 46.33 mm], [22.46 mm, 44.24 mm], [24.74 mm, 44.99 mm]]) + polygon([[17.40 mm, 44.88 mm], [15.13 mm, 44.13 mm], [15.82 mm, 42.04 mm], [18.10 mm, 42.79 mm]]) + polygon([[10.76 mm, 42.68 mm], [8.48 mm, 41.93 mm], [9.17 mm, 39.84 mm], [11.45 mm, 40.59 mm]]) + polygon([[4.11 mm, 40.48 mm], [1.84 mm, 39.72 mm], [2.53 mm, 37.64 mm], [4.81 mm, 38.39 mm]]) + polygon([[-2.53 mm, 38.28 mm], [-4.81 mm, 37.52 mm], [-4.12 mm, 35.43 mm], [-1.84 mm, 36.19 mm]]) + polygon([[-9.18 mm, 36.08 mm], [-11.45 mm, 35.32 mm], [-10.76 mm, 33.23 mm], [-8.48 mm, 33.99 mm]]) + polygon([[-15.82 mm, 33.88 mm], [-18.10 mm, 33.12 mm], [-17.41 mm, 31.03 mm], [-15.13 mm, 31.79 mm]]) + polygon([[-22.47 mm, 31.67 mm], [-24.74 mm, 30.92 mm], [-24.05 mm, 28.83 mm], [-21.77 mm, 29.59 mm]]) + polygon([[-29.11 mm, 29.47 mm], [-31.39 mm, 28.72 mm], [-30.70 mm, 26.63 mm], [-28.42 mm, 27.38 mm]]) + polygon([[-35.76 mm, 27.27 mm], [-38.03 mm, 26.52 mm], [-37.34 mm, 24.43 mm], [-35.06 mm, 25.18 mm]]) + polygon([[-42.40 mm, 25.07 mm], [-44.68 mm, 24.32 mm], [-43.99 mm, 22.23 mm], [-41.71 mm, 22.98 mm]]) + polygon([[-55.00 mm, 13.20 mm], [-55.00 mm, 10.80 mm], [-52.80 mm, 10.80 mm], [-52.80 mm, 13.20 mm]]) + polygon([[-55.00 mm, 6.20 mm], [-55.00 mm, 3.80 mm], [-52.80 mm, 3.80 mm], [-52.80 mm, 6.20 mm]]) }
+  treads = cut(tread_plan)
+  frame origin = place(origin: [0, 0, 0], z: [0, 0, 1], x: [0, 1, 0])
+  frame print_bed = place(pod.end, at: [side, 0, 26 mm])
+}

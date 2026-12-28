@@ -1,0 +1,1 @@
+{"v": 1, "title": "Clank desk robot", "units": "metric", "couldInjure": false, "hideNote": true, "risks": [], "suggest": [{"title": "Moving arms", "about": "Swap the plain arms for ones with servos"}, {"title": "Tracks and wheels", "about": "Pods with treads and wheels on the same screws"}, {"title": "Driving tracks", "about": "Swap the plain pods for motor ones"}]}

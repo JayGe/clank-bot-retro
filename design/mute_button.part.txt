@@ -1,0 +1,20 @@
+partdown 3
+part "Mute button" {
+  bought
+  designation "Momentary push button for a 7 mm hole"
+  color "#c23a32"
+  mass 3 g
+  // rough: typical sizes for this kind of button. Origin: the outside of the panel. It is pushed along +Y.
+  sketch cap_plan on xz(2 mm) { cap = circle(d: 6 mm) }
+  cap = extrude(cap_plan, 3 mm)
+  sketch rim_plan on xz { rim = circle(d: 9.4 mm) }
+  rim = extrude(rim_plan, 2 mm)
+  sketch body_plan on xz(-8 mm) { thread = circle(d: 6.8 mm) }
+  thread = extrude(body_plan, 8 mm)
+  sketch nut_plan on xz(-5.2 mm) { nut = circle(d: 10 mm) }
+  nut = extrude(nut_plan, 2.4 mm)
+  sketch back_plan on xz(-19 mm) { back = circle(d: 6.6 mm) }
+  back = extrude(back_plan, 11 mm)
+  color rim + thread + nut + back "#1d1f22"
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

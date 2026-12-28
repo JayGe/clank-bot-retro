@@ -1,0 +1,27 @@
+partdown 3
+part "Raspberry Pi 5" {
+  bought
+  designation "Raspberry Pi 5, 4 GB, with Active Cooler"
+  color "#2c7a45"
+  mass 66 g
+  // rough: board and holes are the maker's. Cooler, plugs and the USB block are simple boxes near their real size.
+  // Origin: middle of the board's underside. Long side along X, USB ports toward -X, power edge toward +Y.
+  sketch board_plan on xy { board = rect(85 mm, 56 mm, corner: 3 mm) - repeat(circle(d: 2.7 mm), at: [[39 mm, 24.5 mm], [-19 mm, 24.5 mm], [39 mm, -24.5 mm], [-19 mm, -24.5 mm]]) }
+  board = extrude(board_plan, 1.5 mm)
+  sketch usb_plan on xy(1.4 mm) { usb = rect(17.5 mm, 52 mm, center: [-36.6 mm, 0]) }
+  usb = extrude(usb_plan, 16 mm)
+  sketch cooler_plan on xy(1.4 mm) { cooler = rect(60 mm, 34 mm, center: [4 mm, 0.5 mm], corner: 2 mm) }
+  cooler = extrude(cooler_plan, 13.7 mm)
+  sketch power_plan on xy(1.4 mm) { power = rect(9 mm, 7.4 mm, center: [31.3 mm, 25.6 mm]) + rect(7 mm, 7.6 mm, center: [16.7 mm, 25.6 mm]) + rect(7 mm, 7.6 mm, center: [3.3 mm, 25.6 mm]) }
+  power = extrude(power_plan, 3.2 mm)
+  sketch pin_plan on xy(1.4 mm) { pins = rect(50.8 mm, 5 mm, center: [10 mm, -24.5 mm]) - circle(d: 7 mm, center: [39 mm, -24.5 mm]) - circle(d: 7 mm, center: [-19 mm, -24.5 mm]) }
+  pins = extrude(pin_plan, 8.5 mm)
+  // rough: how far the memory card sticks out is a guess
+  sketch card_plan on xy(-1.4 mm) { card = rect(15 mm, 11 mm, center: [37.5 mm, 0]) }
+  card = extrude(card_plan, 1.4 mm)
+  color usb "#b9bec6"
+  color cooler "#8f959c"
+  color power "#b9bec6"
+  color pins "#1a1a1a"
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
