@@ -11,7 +11,8 @@
 
 </details>
 
-This is the real design with his real screens, animated. [Watch it all in one video](hardware/pictures/clank.mp4).
+This is the real design with his real screens, animated. [Download it as a
+video](https://github.com/jon-lange/clank-bot/raw/main/hardware/pictures/clank.mp4).
 
 [Build him](hardware/README.md) · [Meet him on your Mac](#meet-him-on-your-mac) · [Talk to him](docs/using.md) ·
 [Connect a Grok Bot](docs/grok-bots.md) · [Get help](docs/help.md)
