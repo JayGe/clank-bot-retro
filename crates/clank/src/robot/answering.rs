@@ -73,7 +73,7 @@ impl Robot {
         self.brain.get_ready();
         self.voice.get_ready();
         let (brain, eyes, shared) = (&mut self.brain, &self.eyes, &self.shared);
-        let may_think = !self.mind.asked_to_turn_off && lock(&shared.view).line.is_none();
+        let may_think = !self.mind.asked_to_turn_off && !self.mind.touring && lock(&shared.view).line.is_none();
         let name = brain.character.name.clone();
         let mut think_ahead = |heard: &str| {
             let said = if called { without_name(heard, &name) } else { heard };

@@ -20,7 +20,7 @@ scp .env clank@clank.local:clank/
 ssh -t clank@clank.local 'cd clank && deploy/setup.sh && sudo reboot'
 ```
 
-Clank starts by himself. Say "Hey Clank", or your character's name; with `CLANK_WAKE=off`, press the button. To update him later, repeat all but the `scp`: the Pi keeps its own settings.
+Clank starts by himself and introduces himself. Say "Hey Clank", or your character's name; with `CLANK_WAKE=off`, press the button. To update him later, repeat all but the `scp`: the Pi keeps its own settings.
 
 ## Test every part
 

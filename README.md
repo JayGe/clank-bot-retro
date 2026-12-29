@@ -25,6 +25,8 @@ Mention another assistant and he takes it personally.
 ## What he does
 
 - **Talks.** Say his name, then just carry on. Say it again to interrupt him.
+- **Introduces himself.** The first time he sees you, he says hello, asks your name and your town, offers to learn your
+  face, asks how funny he should be, and shows you how to use him. Say "show me around" to do it again.
 - **Knows your face, and keeps your secrets.** Say "remember my face, I'm Sam" and he greets you by name. From then on,
   [strangers](docs/privacy.md) learn nothing about you. He keeps numbers that describe your face, never a picture.
 - **Runs your Grok Bots.** "Have my chief of staff find a dentist." He passes it on and tells you when the answer comes.

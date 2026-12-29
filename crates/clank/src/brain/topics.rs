@@ -73,6 +73,76 @@ pub fn asks_to_learn_a_face(said: &str) -> bool {
     !only_asks && !refuses && has_a_word(said, &learn) && has_a_word(said, &["face"])
 }
 
+pub fn asks_for_a_tour(said: &str) -> bool {
+    let kept = simple(said);
+    let words = kept.split_whitespace().filter(|word| !["please", "clank", "hey", "can", "you"].contains(word));
+    let words = words.collect::<Vec<_>>().join(" ");
+    ["show me around", "give me a tour", "lets start over", "get to know me"].contains(&words.as_str())
+}
+
+pub fn agrees(said: &str) -> bool {
+    let yes = ["yes", "yeah", "yep", "yup", "sure", "correct", "right", "okay", "ok", "absolutely", "please"];
+    let kept = simple(said);
+    let no = ["no", "not", "nope", "dont", "wrong", "never"];
+    let words: Vec<_> = kept.split_whitespace().collect();
+    words.iter().take(3).any(|word| yes.contains(word)) && !words.iter().any(|word| no.contains(word))
+}
+
+pub fn skips(said: &str) -> bool {
+    let kept = simple(said);
+    let words: Vec<_> = kept.split_whitespace().collect();
+    words.contains(&"skip")
+        || matches!(words.as_slice(), ["later"] | ["not", "now"] | ["no"] | ["no", "thanks"] | ["never", "mind"])
+}
+
+pub fn town_in(said: &str) -> String {
+    let said = said.trim().trim_end_matches(['.', '!']).replace('’', "'");
+    let leads = ["i'm in ", "i am in ", "i live in ", "we're in ", "we live in ", "it's ", "in "];
+    let low = said.to_lowercase();
+    let lead = leads.iter().find(|lead| low.starts_with(**lead)).map_or(0, |lead| lead.len());
+    said.get(lead..).unwrap_or(&said).trim().to_owned()
+}
+
+pub fn number_in(said: &str) -> Option<u8> {
+    let small = [
+        "zero",
+        "one",
+        "two",
+        "three",
+        "four",
+        "five",
+        "six",
+        "seven",
+        "eight",
+        "nine",
+        "ten",
+        "eleven",
+        "twelve",
+        "thirteen",
+        "fourteen",
+        "fifteen",
+        "sixteen",
+        "seventeen",
+        "eighteen",
+        "nineteen",
+    ];
+    let tens = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+    let mut total: Option<usize> = None;
+    for word in said.to_lowercase().split(|letter: char| !letter.is_alphanumeric()).filter(|word| !word.is_empty()) {
+        let place = |list: &[&str]| list.iter().position(|one| *one == word);
+        let value = word.parse().ok().or_else(|| place(&small)).or_else(|| place(&tens).map(|at| (at + 2) * 10));
+        match (value, total) {
+            (Some(value), Some(so_far)) if so_far >= 20 && so_far % 10 == 0 && value < 10 => {
+                return u8::try_from(so_far + value).ok();
+            }
+            (Some(value), None) => total = Some(value),
+            (None, _) if word == "hundred" => return Some(100),
+            _ => {}
+        }
+    }
+    total.and_then(|total| u8::try_from(total).ok()).filter(|total| *total <= 100)
+}
+
 pub fn asks_to_forget(said: &str) -> bool {
     has_a_word(said, &["forget", "delete", "erase", "remove"])
 }

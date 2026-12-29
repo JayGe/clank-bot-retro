@@ -1,10 +1,14 @@
 # Talk to him
 
-Say "Hey Clank" and carry on. He listens a few seconds more after each answer.
+The first time he sees you, or when you call him by name, he introduces himself. He asks your name, whether he may learn
+your face, your town, and how funny he should be, then tells you how to use him. Answer "skip" to any question.
+
+After that, say "Hey Clank" and carry on. He listens a few seconds more after each answer.
 
 | Say | What happens |
 |---|---|
 | "Hey Clank, what's on my desk?" | He takes a photo, shows it and answers |
+| "Show me around." | He introduces himself again and asks the same questions |
 | "Hey Clank, stop." | His name interrupts him while he talks |
 | "Remind me at three to call the dentist." | Timers ring without internet, and survive a restart |
 | "Set your humor to 60." | So do honesty and volume, from 0 to 100. At 0 he never jokes, at 100 every answer has one. A nod to TARS |
@@ -14,7 +18,7 @@ Say "Hey Clank" and carry on. He listens a few seconds more after each answer.
 | "Switch to Claude." | Or to Grok or ChatGPT. He stays himself, with the same voice and memories |
 | "Ask ChatGPT if tea is better than coffee." | He passes on its answer |
 | "Put me through to Claude." | You talk to that AI itself, until you say "goodbye" |
-| "Remember my face, I'm Sam." | Look at him for a few seconds. From then on he greets you by name, and tells strangers nothing about you. "Forget Sam" undoes it |
+| "Remember my face, I'm Sam." | Without a name, he asks for one. Look at him for about five seconds and turn your head a little. From then on he greets you by name, and tells strangers nothing about you. "Forget Sam" undoes it |
 | "This is Alex. Remember this face as Alex." | Ask while he sees you, then let Alex sit in front of him alone. Strangers can't introduce themselves |
 | "Where did I leave my phone?" | He says where he last saw it, and when |
 | "Tell me when my print is done." | He watches until the machine has stopped moving for a minute, then says so. Point his camera at it |

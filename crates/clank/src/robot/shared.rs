@@ -29,6 +29,7 @@ pub enum Event {
     Ring(String),
     Visit(Visit),
     Card { card: Card, aloud: bool, job: Option<String> },
+    Welcome,
     Quit,
 }
 

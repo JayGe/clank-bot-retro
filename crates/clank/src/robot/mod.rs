@@ -6,19 +6,21 @@ mod phrases;
 mod senses;
 pub mod shared;
 mod speaking;
+mod welcome;
 
 use crate::audio::ears::Ears;
 use crate::audio::name::without_name;
 use crate::audio::voice::Voice;
 use crate::brain::Brain;
-use crate::brain::topics::is_yes;
+use crate::brain::topics::{asks_for_a_tour, is_yes};
 use crate::lock;
 pub use crate::robot::eyes::Eyes;
 pub use crate::robot::mind::Mind;
+use crate::robot::mind::Welcome;
 use crate::robot::phrases::{is_enough, is_for_him, is_goodbye, is_noise};
 use crate::robot::shared::title;
 pub use crate::robot::shared::{Event, Shared, Visit};
-use crate::state::{Card, Mood, Phase, Rest, Sender, View};
+use crate::state::{Card, Company, Mood, Phase, Rest, Sender, View};
 use anyhow::Result;
 use jiff::ZonedDateTime;
 use jiff::civil::Time;
@@ -77,6 +79,9 @@ impl Robot {
         let awake = self.ears.load();
         self.shared.change(|view| (view.caption.clear(), view.mood = Mood::Happy).1);
         self.excuse(awake);
+        if self.is_new() {
+            self.mind.welcome = Welcome::Due;
+        }
         while let Some(event) = self.next(events)
             && !self.shared.leaving()
         {
@@ -95,6 +100,9 @@ impl Robot {
             }
             self.watch(false);
             self.show_what_waited();
+            if self.may_welcome() {
+                return Some(Event::Welcome);
+            }
             while let Ok(event) = events.try_recv() {
                 self.mind.queue(event);
             }
@@ -127,6 +135,12 @@ impl Robot {
                 }
             }
         }
+    }
+
+    fn may_welcome(&self) -> bool {
+        let view = lock(&self.shared.view);
+        let here = view.company == Company::Here && view.rest == Rest::Awake && !view.muted;
+        self.mind.welcome == Welcome::Due && here
     }
 
     fn show_what_waited(&mut self) {
@@ -241,6 +255,8 @@ impl Robot {
     fn act(&mut self, event: Event) -> Result<()> {
         match event {
             Event::Quit => Ok(()),
+            Event::Welcome => self.welcome(),
+            Event::Back(_) | Event::Morning(_) if self.mind.just_met() => Ok(()),
             Event::Talk => self.converse(Start::Pressed),
             Event::Called => self.converse(Start::Called),
             Event::Ring(words) => {
@@ -267,6 +283,10 @@ impl Robot {
     fn converse(&mut self, start: Start) -> Result<()> {
         let mut next = Ok(Some(start));
         while let Ok(Some(start)) = next {
+            let first = self.mind.welcome != Welcome::Done;
+            if first && matches!(start, Start::Pressed | Start::OnlyName) && !lock(&self.shared.view).muted {
+                return self.welcome();
+            }
             if let Some(words) = self.due() {
                 self.ring(&words);
             }
@@ -365,6 +385,7 @@ impl Robot {
                 self.shared.change(|view| view.mood = Mood::Neutral);
                 self.speak(&words, &words);
             }
+            _ if asks_for_a_tour(said) && !self.shared.bots.owners.is_stranger() => self.welcome()?,
             _ => return self.respond(said),
         }
         Ok(false)
@@ -426,3 +447,5 @@ mod greeting_tests;
 mod stranger_tests;
 #[cfg(test)]
 pub mod tests;
+#[cfg(test)]
+mod welcome_tests;

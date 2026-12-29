@@ -1,7 +1,7 @@
 pub mod ahead;
 pub mod ai;
 mod company;
-mod introductions;
+pub(crate) mod introductions;
 pub mod memory;
 mod offers;
 mod strangers;

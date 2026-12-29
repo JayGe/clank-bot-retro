@@ -12,6 +12,7 @@ use crate::state::{Company, Mood, Phase};
 use anyhow::Result;
 use jiff::{Timestamp, ZonedDateTime};
 use std::path::Path;
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -41,6 +42,7 @@ pub struct Senses {
     mornings: Mutex<Mornings>,
     clock: fn() -> ZonedDateTime,
     visitor: Mutex<Visitor>,
+    introduced: Mutex<Option<Sender<Met>>>,
 }
 
 impl Senses {
@@ -52,6 +54,7 @@ impl Senses {
             mornings: Mutex::new(Mornings::open(data.join("mornings.json"))?),
             clock: ZonedDateTime::now,
             visitor: Mutex::default(),
+            introduced: Mutex::default(),
             shared,
         };
         senses.hold_still();
@@ -194,6 +197,34 @@ impl Senses {
         lock(&self.people).meet(name)
     }
 
+    pub(super) fn introduce(&self, name: &str) -> Result<Receiver<Met>> {
+        self.meet(name)?;
+        let (sender, news) = channel();
+        *lock(&self.introduced) = Some(sender);
+        Ok(news)
+    }
+
+    fn met(&self, met: Met) {
+        if let Met::Friend(name) = &met {
+            self.guard();
+            self.who(Some(name.clone()));
+        }
+        let told = lock(&self.introduced).take();
+        let unheard = match told {
+            Some(told) => told.send(met).err().map(|unheard| unheard.0),
+            None => Some(met),
+        };
+        let Some(unheard) = unheard else { return };
+        let words = match unheard {
+            Met::Friend(name) => format!("Got it, {name}. I'll know your face now."),
+            Met::Already(name) => {
+                format!("I already know this face as {name}. For another name, say: forget {name}. Then ask me again.")
+            }
+            Met::NoGoodLook(name) => format!("I couldn't get a good look, {name}. Sit closer and ask me again."),
+        };
+        self.shared.tell(Event::Noticed { words, urgent: true });
+    }
+
     pub(super) fn forget(&self, name: &str) -> Result<()> {
         if name.trim().eq_ignore_ascii_case("desk") {
             return lock(&self.desk).forget();
@@ -249,22 +280,7 @@ impl Witness for Senses {
         match sight {
             Sight::Face(place) => self.face(place),
             Sight::Who(name) => self.who(name),
-            Sight::Met(Met::Friend(name)) => {
-                self.guard();
-                self.who(Some(name.clone()));
-                self.shared
-                    .tell(Event::Noticed { words: format!("Got it, {name}. I'll know your face now."), urgent: true });
-            }
-            Sight::Met(Met::Already(name)) => {
-                let words = format!(
-                    "I already know this face as {name}. For another name, say: forget {name}. Then ask me again."
-                );
-                self.shared.tell(Event::Noticed { words, urgent: true });
-            }
-            Sight::Met(Met::NoGoodLook(name)) => {
-                let words = format!("I couldn't get a good look, {name}. Sit closer and ask me again.");
-                self.shared.tell(Event::Noticed { words, urgent: true });
-            }
+            Sight::Met(met) => self.met(met),
             Sight::Hand(_) => {}
             Sight::Gesture(Gesture::Wave) => self.shared.waved(),
             Sight::Gesture(Gesture::Stop) => self.shared.hushed(),
@@ -291,7 +307,6 @@ impl Witness for Senses {
 mod tests {
     use super::*;
     use crate::bots::tests::bots;
-    use std::sync::mpsc::{Receiver, channel};
 
     fn senses(folder: &tempfile::TempDir) -> (Senses, Receiver<Event>) {
         let (sender, events) = channel();

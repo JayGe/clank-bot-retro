@@ -14,7 +14,7 @@ pub(super) enum Introduction {
     Named(String),
 }
 
-fn name_in(said: &str, alone: bool) -> Option<String> {
+pub(crate) fn name_in(said: &str, alone: bool) -> Option<String> {
     let all: Vec<&str> = said.split_whitespace().collect();
     let kept = |word: &str| word.trim_matches(|letter: char| !letter.is_alphanumeric()).replace('’', "'");
     let words: Vec<String> = all.iter().map(|word| kept(word)).collect();
