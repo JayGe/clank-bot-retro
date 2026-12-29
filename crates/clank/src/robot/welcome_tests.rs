@@ -143,7 +143,7 @@ fn numbers_towns_and_answers_are_understood_as_people_say_them() {
     ] {
         assert_eq!(number_in(said), number, "{said}");
     }
-    assert_eq!((town_in("I live in Oslo, Norway."), town_in("Chicago")), ("Oslo, Norway".into(), "Chicago".into()));
+    assert_eq!((town_in("I live in Oslo, Norway."), town_in("Lisbon")), ("Oslo, Norway".into(), "Lisbon".into()));
     assert!(agrees("Yes, that's right.") && agrees("That's right.") && !agrees("That's not right.") && !agrees("Why?"));
     assert!(skips("Skip.") && skips("No, thanks.") && !skips("No, it's Sean."));
 }
