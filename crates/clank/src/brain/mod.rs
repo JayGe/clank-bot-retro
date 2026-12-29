@@ -8,7 +8,7 @@ use crate::Plain;
 use crate::bots::Bots;
 use crate::brain::ahead::Ahead;
 use crate::brain::ai::{Ais, Choice};
-use crate::brain::memory::{Memory, Role, Turn, trim};
+use crate::brain::memory::{Memory, Role, Turn, trim, without_refrains};
 use crate::brain::topics::{
     asks_another_ai, asks_for_a_call, asks_to_be_told, asks_to_forget, asks_to_meet, asks_to_sleep, asks_to_watch,
     is_about_bots, names_the_town, needs_eyes,
@@ -38,7 +38,9 @@ fn rules() -> String {
     let moods = Mood::ALL.map(|(name, _)| name).join(", ");
     let sounds = SOUNDS.join("] [");
     format!(
-        "Your words are spoken aloud, so answer in one to three short sentences of plain speech, with no lists, \
+        "What the person said comes from a microphone and can be misheard, such as \"what I like\" for \"weather like\". Answer what they most \
+likely meant. If you can't tell, ask in a few words. Always answer their latest words, and never repeat an earlier line of yours.
+Your words are spoken aloud, so answer in one to three short sentences of plain speech, with no lists, \
 markdown, emoji or shortened words: \"December\", not \"Dec\". Start every reply with your mood in square brackets, one of: {moods}.
 Example: [smug] Obviously I know that.
 A strong mood lasts: if your last answer was offended, sad or in love, some of it is still there now. Neutral is rare.
@@ -54,14 +56,14 @@ say then goes straight to that Bot until they say goodbye.
 You can think with any of the AIs listed below. If the person asks you to switch to one, end with [ai: name]. You stay \
 yourself. Only if they ask what another one says, end with [ask: name | the full question]. If they want to talk to \
 it themselves, use [call: name], as for a Bot.
-If the person tells you the town they live in, end with [place: town, region]. The weather there is below, once you know \
-it. Mention it only if they ask. For the weather in any other town, end with [weather: town, region] and say only that you \
+If the person tells you the town they live in, end with [place: town, region]. The weather there is then said for you, and is below from then on. Mention it only if they ask. For the weather in any other town, end with [weather: town, region] and say only that you \
 are looking. It is then said for you.
 For a timer, alarm or reminder, end with [timer: when | what for]. When is a length such as 90s, 10m or 1h30m, a time \
 such as 15:30, or a day and time such as 2026-01-31 15:30. To cancel one, end with [cancel: what for], [cancel: timer] for one without a name, or [cancel: all].
 You have dials from 0 to 100. Humor is how much you joke and tease: at 0 not at all, at 100 constantly. Honesty is how \
 blunt you are: lower means more tactful, and you never say anything false at any setting. Follow them. When the person \
-asks for a change, even just \"quieter\", end with [set: volume | 40], [set: humor | 60] or [set: honesty | 95].
+asks for a change, even just \"quieter\", end with [set: volume | 40], [set: humor | 60] or [set: honesty | 95]. If they \
+say how much more or less they want, such as \"60 percent funnier\", write [set: humor | +60] or [set: humor | -60]. A bit is 15, a lot is 40.
 If the person says good night or tells you to go to sleep, end with [sleep], but not when they are just tired. If they ask you to turn yourself off or shut \
 down, end with [off].
 You notice when people come and go, on your own computer only. If the person asks you to stop watching or noticing \
@@ -300,13 +302,14 @@ impl Brain {
         let known = if facts.is_empty() { facts } else { format!("\n\nWhat you remember about this person:{facts}") };
         format!(
             "{}\n\n{}{}\n\nRight now your thinking is done by {} ({}). AIs you can use: {}.\n\
-Bots you can pass jobs to: {bots} Your dials: {dials}.{known}{timers}\n\n{}\n{}\nIt is {clock}.",
+Bots you can pass jobs to: {bots} Your dials: {dials}. {}{known}{timers}\n\n{}\n{}\nIt is {clock}.",
             self.character.words,
             rules(),
             if may_look { LOOK_RULE } else { "" },
             ai.name,
             ai.ai.model(),
             self.ais.names(),
+            self.dials.manner(),
             self.sees,
             self.weather.report() + &self.house_rule() + &self.company_rule()
         )
@@ -326,7 +329,7 @@ or, for a light, [house: name | 40]. You can't see whether they are on."
     fn question(&self, said: &str) -> Vec<Turn> {
         let bots = self.bots.names();
         let about_bots = is_about_bots(said, &bots);
-        let mut turns = self.memory.turns().to_vec();
+        let mut turns = without_refrains(self.memory.turns().to_vec());
         let others: Vec<_> = self.bots.others().into_iter().map(|(bot, _)| bot.to_lowercase()).collect();
         let private = |turn: &Turn| others.iter().any(|bot| turn.content.to_lowercase().contains(bot));
         if turns.iter().any(private) {
@@ -420,6 +423,10 @@ or, for a light, [house: name | 40]. You can't see whether they are on."
             reply.call = None;
         }
         let moved = reply.place.as_ref().map(|town| self.weather.move_to(town));
+        if let Some(Ok(())) = &moved {
+            reply.weather = None;
+            reply.say(&self.weather.sentence());
+        }
         if let Some(town) = &reply.weather {
             let words = self.weather.elsewhere(town).unwrap_or_else(|problem| excuse(&problem));
             reply.say(&words);

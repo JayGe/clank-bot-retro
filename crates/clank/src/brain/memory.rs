@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 const MOST_TURNS: usize = 40;
 const MOST_FACTS: usize = 100;
+const STUCK: usize = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -68,6 +69,16 @@ impl Memory {
     }
 }
 
+pub fn without_refrains(turns: Vec<Turn>) -> Vec<Turn> {
+    let line = |turn: &Turn| crate::speech::plain(&turn.content);
+    let lines: Vec<_> = turns.chunks(2).map(|pair| pair.last().map(line).unwrap_or_default()).collect();
+    let fresh = |at: usize| {
+        let same = |part: &[String]| part.iter().filter(|line| **line == lines[at]).count();
+        lines[at].is_empty() || (same(&lines) < STUCK && same(&lines[at + 1..]) == 0)
+    };
+    turns.chunks(2).enumerate().filter(|(at, _)| fresh(*at)).flat_map(|(_, pair)| pair.to_vec()).collect()
+}
+
 pub fn trim<T>(items: &mut Vec<T>, most: usize) {
     items.drain(..items.len().saturating_sub(most));
 }
@@ -82,5 +93,22 @@ mod tests {
         let mut memory = Memory::open(folder.path().join("memory.json")).unwrap();
         memory.keep((0..90).map(|n| Turn::new(Role::User, n.to_string())), []).unwrap();
         assert_eq!((memory.turns().len(), memory.turns()[39].content.as_str()), (40, "89"));
+    }
+
+    fn talk(pairs: &[(&str, &str)]) -> Vec<Turn> {
+        let turns =
+            pairs.iter().flat_map(|(said, told)| [Turn::new(Role::User, *said), Turn::new(Role::Assistant, *told)]);
+        turns.collect()
+    }
+
+    #[test]
+    fn a_line_he_keeps_repeating_is_not_shown_to_him_again() {
+        let stuck = "[neutral] The cylinder is still loitering.";
+        let loud = "[surprised] The cylinder is still loitering.";
+        let turns = talk(&[("hi", "[happy] Hello."), ("oh", stuck), ("the", loud), ("weather?", stuck)]);
+        assert_eq!(without_refrains(turns), talk(&[("hi", "[happy] Hello.")]));
+        let twice =
+            talk(&[("capital of Peru?", "[neutral] Lima."), ("tea?", "[bored] No."), ("again?", "[smug] Lima.")]);
+        assert_eq!(without_refrains(twice.clone()), twice[2..]);
     }
 }

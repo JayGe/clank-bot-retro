@@ -79,8 +79,13 @@ impl Sky {
 
 impl Sky {
     fn sentence(&self) -> String {
+        let sky = match self.sky {
+            "clear" => "clear skies",
+            "cloudy" => "clouds",
+            sky => sky,
+        };
         let rain = if self.today.rain >= 50 { " Take an umbrella." } else { "" };
-        format!("It's {} degrees with {}, up to {} today.{rain}", self.degrees, self.sky, self.today.high)
+        format!("It's {} degrees with {}, up to {} today.{rain}", self.degrees, sky, self.today.high)
     }
 }
 

@@ -15,6 +15,16 @@ pub struct Dials {
     changed: BTreeMap<String, u8>,
 }
 
+fn moved(from: u8, value: &str) -> Option<u8> {
+    let value = value.trim().trim_end_matches('%');
+    let by = |words: &str| words.trim().parse::<u8>().ok().filter(|by| *by <= 100 && !words.contains('+'));
+    match (value.strip_prefix('+'), value.strip_prefix('-')) {
+        (Some(more), _) => by(more).map(|more| (from + more).min(100)),
+        (_, Some(less)) => by(less).map(|less| from.saturating_sub(less)),
+        _ => by(value),
+    }
+}
+
 impl Dials {
     pub fn open(path: PathBuf, character: &Character) -> Result<Self> {
         let usual = [(VOLUME, 100), ("humor", character.humor), ("honesty", character.honesty)];
@@ -43,12 +53,27 @@ impl Dials {
 
     pub fn set(&mut self, dial: &str, value: &str) -> Result<()> {
         let dial = dial.trim().to_lowercase();
-        let value = value.trim().trim_end_matches('%').parse::<u8>().ok().filter(|value| *value <= 100);
-        let (true, Some(value)) = (self.usual.iter().any(|(name, _)| *name == dial), value) else {
+        let known = self.usual.iter().find(|(name, _)| *name == dial);
+        let value = known.and_then(|(name, usual)| moved(self.value(name, *usual), value));
+        let Some(value) = value else {
             return Err(Plain::error("I can set my volume, humor and honesty, from 0 to 100."));
         };
         let place = self.place(&dial);
         store::update(&self.path, &mut self.changed, |changed| changed.insert(place, value)).map(drop)
+    }
+
+    pub fn manner(&self) -> &'static str {
+        let humor =
+            self.usual.iter().find(|(name, _)| *name == "humor").map_or(0, |(name, usual)| self.value(name, *usual));
+        match humor {
+            0 => "At this humor you never joke: plain facts only.",
+            1..=30 => "At this humor a joke is rare and small.",
+            31..=69 => "At this humor you joke now and then.",
+            70..=89 => "At this humor most answers have a dry tease in them.",
+            _ => {
+                "At this humor every single answer has a real joke in it, absurd and over the top, next to the true answer."
+            }
+        }
     }
 
     pub fn report(&self) -> String {
@@ -78,6 +103,16 @@ mod tests {
     }
 
     #[test]
+    fn more_and_less_start_from_where_the_dial_is() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut dials = Dials::open(folder.path().join("dials.json"), &character("Clank")).unwrap();
+        for (value, now) in [("+30%", 90), ("+60", 100), ("-15", 85), ("- 100", 0), ("+ 5", 5), ("60", 60)] {
+            dials.set("humor", value).unwrap();
+            assert!(dials.report().contains(&format!("humor {now},")), "{value}: {}", dials.report());
+        }
+    }
+
+    #[test]
     fn told_to_stop_watching_he_still_does_not_after_a_restart() {
         let folder = tempfile::tempdir().unwrap();
         let open = |name: &str| Dials::open(folder.path().join("dials.json"), &character(name)).unwrap();
@@ -92,7 +127,9 @@ mod tests {
     fn a_wrong_dial_changes_nothing_and_he_never_goes_silent() {
         let folder = tempfile::tempdir().unwrap();
         let mut dials = Dials::open(folder.path().join("dials.json"), &character("Clank")).unwrap();
-        for (dial, value) in [("speed", "50"), ("humor", "101"), ("humor", "lots"), ("", "")] {
+        for (dial, value) in
+            [("speed", "50"), ("humor", "101"), ("humor", "lots"), ("humor", "+"), ("humor", "--5"), ("", "")]
+        {
             assert!(dials.set(dial, value).is_err(), "{dial} {value}");
         }
         dials.set("volume", "0").unwrap();

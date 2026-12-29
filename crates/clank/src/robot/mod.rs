@@ -14,7 +14,7 @@ use crate::brain::Brain;
 use crate::lock;
 pub use crate::robot::eyes::Eyes;
 pub use crate::robot::mind::Mind;
-use crate::robot::phrases::{is_enough, is_for_him, is_goodbye, is_yes};
+use crate::robot::phrases::{is_enough, is_for_him, is_goodbye, is_noise, is_yes};
 use crate::robot::shared::title;
 pub use crate::robot::shared::{Event, Shared, Visit};
 use crate::state::{Card, Mood, Phase, Rest, View};
@@ -290,6 +290,7 @@ impl Robot {
             Start::Called if said.is_empty() => return Ok(Some(Start::OnlyName)),
             Start::Chat if said.is_empty() => return Ok(None),
             Start::Chat | Start::Called if is_enough(said) => return Ok(None),
+            Start::Chat if is_noise(said) && !self.mind.asked_to_turn_off => return Ok(None),
             _ => {}
         }
         if said.is_empty() {

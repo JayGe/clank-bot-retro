@@ -9,6 +9,11 @@ pub fn is_enough(said: &str) -> bool {
     enough.contains(&simple(said).trim())
 }
 
+pub fn is_noise(said: &str) -> bool {
+    let scraps = ["a", "the", "an", "oh", "ah", "um", "uh", "hm", "hmm", "huh", "so", "and", "but", "ok", "okay"];
+    !said.contains(char::is_numeric) && simple(said).split_whitespace().all(|word| scraps.contains(&word))
+}
+
 pub fn is_yes(said: &str) -> bool {
     let kept = simple(said);
     let mut words = kept.split_whitespace();
@@ -69,6 +74,16 @@ mod tests {
         }
         for said in ["What do you think?", "Tell Clank to wait.", "Clankers are fun.", "Look at my calendar.", ""] {
             assert!(!is_for_him(said, "Clank"), "{said} stayed with Clank");
+        }
+    }
+
+    #[test]
+    fn scraps_of_sound_are_not_answered() {
+        for scrap in [".", "the", "Oh", "Um, uh.", "Okay.", " ... "] {
+            assert!(is_noise(scrap), "{scrap}");
+        }
+        for words in ["Yes.", "No.", "Why?", "What's the weather?", "The lamp.", "Stop.", "20."] {
+            assert!(!is_noise(words), "{words}");
         }
     }
 }

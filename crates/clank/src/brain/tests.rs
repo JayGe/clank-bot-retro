@@ -43,7 +43,8 @@ fn he_learns_the_town_only_from_the_person_and_then_knows_the_weather() {
     clank.weather = Arc::new(Weather::open(place, Box::new(crate::weather::tests::pretend)).unwrap());
     clank.answer("nice day", no_photo).unwrap();
     assert!(clank.weather.label().is_empty(), "he moved without being told");
-    assert_eq!(clank.answer("I live in Portland, Dorset", no_photo).unwrap().text, "Portland it is.");
+    let moved = clank.answer("I live in Portland, Dorset", no_photo).unwrap().text;
+    assert_eq!(moved, "Portland it is. It's 12 degrees with rain, up to 14 today. Take an umbrella.");
     let elsewhere = clank.answer("what's the weather in Portland, Oregon?", no_photo).unwrap();
     assert!(elsewhere.text.contains("It's 54 degrees") && clank.weather.label() == "12°  rain");
     let calls = lock(&calls);
