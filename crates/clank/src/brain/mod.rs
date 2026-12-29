@@ -11,14 +11,14 @@ use crate::brain::ai::{Ais, Choice};
 use crate::brain::memory::{Memory, Role, Turn, trim, without_refrains};
 use crate::brain::topics::{
     asks_another_ai, asks_for_a_call, asks_to_be_told, asks_to_forget, asks_to_meet, asks_to_sleep, asks_to_watch,
-    is_about_bots, names_the_town, needs_eyes,
+    is_about_bots, names, needs_eyes,
 };
 use crate::character::Character;
 use crate::dials::Dials;
 use crate::friends::{Banter, Friends};
 use crate::gadgets::Gadgets;
 use crate::house::House;
-use crate::speech::{Piece, SOUNDS, first_sentence, pieces, plain, speakable};
+use crate::speech::{Piece, SOUNDS, first_sentence, pieces, plain, quoted, speakable};
 use crate::state::Mood;
 use crate::timers::Timers;
 use crate::weather::Weather;
@@ -148,13 +148,14 @@ impl Reply {
         if !asks_for_a_call(said) {
             self.drop_call();
         }
+        self.ai.take_if(|name| !asks_another_ai(said) && !names(said, name));
         self.watch = self.watch.filter(|on| !on || asks_to_watch(said));
         self.sleep &= asks_to_sleep(said);
         let has_words = !self.text.is_empty();
         self.asks.take_if(|_| has_words && !asks_another_ai(said));
         self.meets.take_if(|_| !asks_to_meet(said));
-        self.place.take_if(|town| !names_the_town(said, town));
-        self.weather.take_if(|town| !names_the_town(said, town));
+        self.place.take_if(|town| !names(said, town));
+        self.weather.take_if(|town| !names(said, town));
         self.forgets.take_if(|_| !asks_to_forget(said));
         if !asks_to_be_told(said) {
             self.lookouts.clear();
@@ -298,7 +299,7 @@ impl Brain {
         let others =
             self.bots.others().into_iter().map(|(bot, owner)| format!(" {bot} works only while you see {owner}."));
         let bots = format!("{bots}.{}", others.collect::<String>());
-        let facts: String = self.memory.facts().iter().map(|fact| format!("\n- {fact}")).collect();
+        let facts: String = self.memory.facts().iter().map(|fact| format!("\n- {}", quoted(fact))).collect();
         let known = if facts.is_empty() { facts } else { format!("\n\nWhat you remember about this person:{facts}") };
         format!(
             "{}\n\n{}{}\n\nRight now your thinking is done by {} ({}). AIs you can use: {}.\n\

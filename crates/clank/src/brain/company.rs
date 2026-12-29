@@ -1,6 +1,6 @@
 use super::{Brain, Reply, excuse, parse};
 use crate::brain::memory::{Role, Turn};
-use crate::brain::topics::{asks_another_ai, asks_to_remember, names_a_bot};
+use crate::brain::topics::{asks_to_remember, names_a_bot};
 use crate::speech::quoted;
 use anyhow::Result;
 
@@ -40,8 +40,7 @@ impl Brain {
     pub(super) fn distrust_the_photo(&self, said: &str, reply: &mut Reply) {
         let mut dropped = vec!["off"];
         reply.off = false;
-        if !asks_another_ai(said) {
-            reply.ai = None;
+        if reply.ai.is_none() {
             dropped.push("ai");
         }
         if !asks_to_remember(said) {

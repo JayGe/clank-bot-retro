@@ -46,12 +46,15 @@ pub fn asks_to_sleep(said: &str) -> bool {
 }
 
 pub fn asks_another_ai(said: &str) -> bool {
-    let ais = ["ask", "asks", "asking", "opinion", "ai", "ais", "chatgpt", "gpt", "openai", "claude", "cloud", "grok"];
+    let ais = [
+        "ask", "asks", "asking", "opinion", "ai", "ais", "switch", "chatgpt", "gpt", "openai", "claude", "cloud",
+        "grok",
+    ];
     has_a_word(said, &ais)
 }
 
-pub fn names_the_town(said: &str, town: &str) -> bool {
-    let first = town.split([',', ' ']).next().unwrap_or_default().to_lowercase();
+pub fn names(said: &str, name: &str) -> bool {
+    let first = name.split([',', ' ']).next().unwrap_or_default().to_lowercase();
     !first.is_empty() && has_a_word(said, &[first.as_str()])
 }
 

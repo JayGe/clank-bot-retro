@@ -136,6 +136,10 @@ fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs())
 }
 
+fn no_such_bot(name: &str) -> anyhow::Error {
+    Plain::error(format!("But I don't have a Bot called {name}."))
+}
+
 impl Bots {
     pub fn open(links: Links, web: Box<dyn Post>, path: PathBuf) -> Result<Self> {
         Ok(Self { links, web, jobs: Mutex::new(store::load(&path)?), path, owners: Owners::default() })
@@ -181,7 +185,7 @@ impl Bots {
     pub fn known(&self, name: &str) -> Result<String> {
         self.refuse_others(name)?;
         let found = self.names().into_iter().find(|known| known.eq_ignore_ascii_case(name.trim()));
-        found.ok_or_else(|| Plain::error(format!("But I don't have a Bot called {name}.")))
+        found.ok_or_else(|| no_such_bot(name))
     }
 
     pub fn talk(&self, name: &str, words: &str) -> Result<String> {
@@ -214,10 +218,11 @@ impl Bots {
     fn start(&self, name: &str, task: &str, earlier: &[Value]) -> Result<String> {
         self.refuse_others(name)?;
         let links = self.allowed();
-        let named = links.iter().find(|bot| bot.name.eq_ignore_ascii_case(name));
-        let Some(bot) = named.or(links.first()) else {
+        if links.is_empty() {
             return Err(Plain::error("But no Grok Bot is connected yet, so I couldn't send it."));
-        };
+        }
+        let is_meant = |bot: &&BotLink| bot.name.eq_ignore_ascii_case(name.trim());
+        let bot = links.iter().find(is_meant).ok_or_else(|| no_such_bot(name))?;
         if self.open_jobs().len() >= MOST_JOBS {
             return Err(Plain::error("But my Bots have too many open jobs already."));
         }
@@ -377,7 +382,8 @@ pub mod tests {
         let folder = tempfile::tempdir().unwrap();
         let (first, web) = bots(&folder, "https://example.test");
         first.send("Inbox", "mail?").unwrap();
-        first.send("unknown", "spending?").unwrap();
+        assert!(first.send("Accounts", "spending?").unwrap_err().to_string().contains("a Bot called Accounts"));
+        first.send("finance", "spending?").unwrap();
         let sent = lock(&web.1).clone();
         assert_eq!((sent[0].0.as_str(), sent[1].0.as_str()), ("inbox", "finance"));
         let id = sent[0].1["job"].as_str().unwrap();
