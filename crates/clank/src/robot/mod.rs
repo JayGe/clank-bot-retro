@@ -147,6 +147,9 @@ impl Robot {
             let view = lock(&self.shared.view);
             (view.rest, view.card.is_some() || view.photo.is_some())
         };
+        if self.mind.words_passed(&lock(&self.shared.view).caption) {
+            self.shared.change(|view| view.caption.clear());
+        }
         if self.mind.mood_passed() {
             self.shared.change(|view| view.mood = Mood::Neutral);
         }
@@ -213,6 +216,7 @@ impl Robot {
             self.excuse(done);
         }
         self.shared.change(|view| view.phase = Phase::Idle);
+        self.mind.rested = Some(Instant::now());
         if !stranger && self.shared.bots.owners.is_stranger() {
             self.shared.change(|view| view.caption.clear());
         }
@@ -289,7 +293,6 @@ impl Robot {
                     phase: Phase::Listening,
                     muted: view.muted,
                     line: view.line.take(),
-                    wake: view.wake.take(),
                     mood: view.mood,
                     watching: view.watching,
                     company: view.company,

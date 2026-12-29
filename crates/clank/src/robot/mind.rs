@@ -8,6 +8,8 @@ const MOST_TURNS: usize = 20;
 const A_LINE_LASTS: Duration = Duration::from_secs(300);
 const A_TALK_KEEPS_HIM_UP: Duration = Duration::from_secs(120);
 const A_QUIET_CARD_STAYS: Duration = Duration::from_secs(4);
+const WORDS_STAY: Duration = Duration::from_secs(5);
+const TO_READ_A_LETTER: Duration = Duration::from_millis(80);
 const A_MOOD_LASTS: Duration = Duration::from_secs(900);
 const A_CARD_KEEPS_HIM_UP: Duration = Duration::from_secs(120);
 
@@ -20,6 +22,7 @@ pub struct Mind {
     pub(super) shown: Option<Instant>,
     pub(super) talked: Option<Instant>,
     pub(super) acted: Option<Instant>,
+    pub(super) rested: Option<Instant>,
     pub(super) greeted: usize,
     pub(super) felt: Option<Instant>,
     pub(super) hushed: bool,
@@ -74,6 +77,11 @@ impl Mind {
 
     pub(super) fn was_expecting(&mut self, job: Option<&str>) -> bool {
         job.is_some() && self.expected.take_if(|expected| Some(expected.as_str()) == job).is_some()
+    }
+
+    pub(super) fn words_passed(&self, words: &str) -> bool {
+        let stay = WORDS_STAY + TO_READ_A_LETTER * words.len() as u32;
+        !words.is_empty() && self.rested.is_some() && !within(self.rested, stay)
     }
 
     pub(super) fn mood_passed(&mut self) -> bool {

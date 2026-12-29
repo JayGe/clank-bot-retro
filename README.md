@@ -43,7 +43,7 @@ Mention another assistant and he takes it personally.
 - **Has a personality.** It's one text file. Turn his humor up to 100, or write someone new. Milo, for one, is a
   tutor who never just gives the answer.
 
-![Nine faces: Clank offended, asking, talking, waiting, thinking and smug, Juno with a message, Pip surprised and in love](hardware/pictures/faces.png)
+![Twelve faces: Clank offended, asking, talking, waiting, thinking and smug, Juno with a message, Pip surprised and in love, and Clank listening, busy with a Bot and asleep with his microphone off](hardware/pictures/faces.png)
 
 ## What you need
 

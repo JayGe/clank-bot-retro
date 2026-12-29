@@ -1,5 +1,5 @@
 use crate::audio::sound::Meter;
-use crate::bots::{Bots, Job, Status};
+use crate::bots::{Bots, Job, Status, now};
 use crate::lock;
 use crate::state::{Card, Phase, Rest, Sender, View};
 use crate::weather::Weather;
@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
 const MOST_WAITING: usize = 20;
+const JUST_GIVEN: u64 = 60;
 
 pub struct Visit {
     pub from: String,
@@ -114,9 +115,12 @@ impl Shared {
         view.clock = ZonedDateTime::now().strftime("%H:%M").to_string();
         view.weather = self.weather.get().map(|weather| weather.label()).unwrap_or_default();
         let staff = self.bots.open_to_see();
-        view.staff = match &view.line {
-            Some(bot) if staff.is_empty() => format!("You're talking to {}", title(bot)),
-            _ => staff.iter().map(staff_line).collect::<Vec<_>>().join(", "),
+        let job = staff.iter().find(|job| matches!(job.status, Status::Asking(_))).or(staff.first());
+        view.busy = job.is_some_and(was_just_given);
+        view.staff = match (job, &view.line) {
+            (Some(job), _) => staff_line(job),
+            (None, Some(bot)) => format!("You're talking to {}", title(bot)),
+            _ => String::new(),
         };
         view
     }
@@ -269,6 +273,10 @@ impl Shared {
         self.announce(&job);
         Ok(true)
     }
+}
+
+fn was_just_given(job: &Job) -> bool {
+    matches!(job.status, Status::Working(_)) && now().saturating_sub(job.sent) < JUST_GIVEN
 }
 
 fn staff_line(job: &Job) -> String {

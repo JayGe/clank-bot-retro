@@ -106,7 +106,7 @@ impl Robot {
         if reply.sleep {
             self.eyes.close();
             self.shared.change(|view| {
-                *view = View { rest: Rest::Asked, muted: view.muted, wake: view.wake.take(), ..View::default() };
+                *view = View { rest: Rest::Asked, muted: view.muted, ..View::default() };
             });
         }
         Ok(false)

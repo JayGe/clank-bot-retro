@@ -5,6 +5,7 @@ use std::f32::consts::PI;
 const WIDE: f32 = 100.0;
 const EASE: f32 = 0.22;
 const GLANCE_SECONDS: f32 = 2.7;
+const BUSY_GLANCE_SECONDS: f32 = 0.9;
 
 #[derive(Clone, Copy)]
 struct Mark {
@@ -16,7 +17,7 @@ struct Mark {
     thick: f32,
 }
 
-type Marks = [Mark; 3];
+type Marks = [Mark; 2];
 
 impl Mark {
     fn toward(self, goal: Self, ease: f32) -> Self {
@@ -49,27 +50,36 @@ fn mood(mood: Mood, side: f32) -> Mark {
     }
 }
 
-fn pose(view: &View, now: f32) -> Marks {
-    let middle = Mark { x: 0.0, y: 0.0, across: 0.0, down: 0.0, bend: 0.0, thick: 0.0 };
-    if view.phase == Phase::Thinking {
-        let dot = |place: f32| {
-            let hop = (now * 5.0 - place * 0.9).sin().max(0.0);
-            Mark { x: place * 116.0, y: -44.0 * hop, thick: 74.0 + 14.0 * hop, ..middle }
-        };
-        return [dot(-1.0), dot(0.0), dot(1.0)];
-    }
-    let mood = if matches!(view.phase, Phase::Listening | Phase::Looking) { Mood::Neutral } else { view.mood };
-    let bored = view.phase == Phase::Idle && view.company == Company::Bored;
-    let mood = if bored { Mood::Sleepy } else { mood };
-    [self::mood(mood, -1.0), middle, self::mood(mood, 1.0)]
+fn is_busy(view: &View) -> bool {
+    view.phase == Phase::Thinking || view.phase == Phase::Idle && view.busy
 }
 
-fn glance(phase: Phase, now: f32) -> (f32, f32) {
+fn pose(view: &View) -> Marks {
+    if is_busy(view) {
+        return [-1.0, 1.0].map(|side| Mark { down: -52.0, ..mood(Mood::Neutral, side) });
+    }
+    if view.phase == Phase::Listening {
+        return [-1.0, 1.0].map(|side| Mark { x: side * 86.0, across: 0.0, thick: 100.0, ..mood(Mood::Neutral, side) });
+    }
+    if view.phase == Phase::Idle && view.muted {
+        return [-1.0, 1.0].map(|side| Mark { across: 44.0, down: 0.0, thick: 60.0, ..mood(Mood::Neutral, side) });
+    }
+    let mood = if view.phase == Phase::Looking { Mood::Neutral } else { view.mood };
+    let bored = view.phase == Phase::Idle && view.company == Company::Bored;
+    let mood = if bored { Mood::Sleepy } else { mood };
+    [self::mood(mood, -1.0), self::mood(mood, 1.0)]
+}
+
+fn glance(view: &View, now: f32) -> (f32, f32) {
+    if is_busy(view) {
+        let turn = (now / BUSY_GLANCE_SECONDS).floor();
+        return ((turn * 2.4).sin() * 84.0, (turn * 1.7).cos() * 30.0 - 44.0);
+    }
     let turn = (now / GLANCE_SECONDS).floor();
-    match phase {
+    match view.phase {
         Phase::Idle => ((turn * 2.4).sin() * 62.0, (turn * 1.7).cos() * 26.0),
         Phase::Speaking => ((turn * 2.4).sin() * 22.0, 0.0),
-        Phase::Listening => (0.0, -12.0),
+        Phase::Listening => (0.0, 0.0),
         Phase::Thinking | Phase::Looking => (0.0, 0.0),
     }
 }
@@ -94,7 +104,7 @@ impl Eyes {
         Self { accent, marks: None, gaze: (0.0, 0.0), next_blink: 0.0, blink_from: f32::MIN }
     }
 
-    fn open(&mut self, view: &View, now: f32) -> f32 {
+    fn open(&mut self, now: f32) -> f32 {
         if now > self.next_blink {
             if self.next_blink > 0.0 {
                 self.blink_from = now;
@@ -102,27 +112,27 @@ impl Eyes {
             self.next_blink = now + 2.2 + (now * 7.31).sin().abs() * 3.8;
         }
         let progress = (now - self.blink_from) / 0.2;
-        let blinks = view.phase != Phase::Thinking && (0.0..=1.0).contains(&progress);
-        if blinks { 1.0 - 0.94 * (progress * PI).sin() } else { 1.0 }
+        if (0.0..=1.0).contains(&progress) { 1.0 - 0.94 * (progress * PI).sin() } else { 1.0 }
     }
 
     pub fn draw(&mut self, canvas: &mut Canvas, view: &View, now: f32, place: &Place) {
-        let goal = pose(view, now);
+        let goal = pose(view);
         let marks = self.marks.map_or(goal, |from| {
             let mut index = 0..;
             from.map(|mark| index.next().map_or(mark, |index: usize| mark.toward(goal[index], EASE)))
         });
         self.marks = Some(marks);
-        let toward = place.toward.unwrap_or_else(|| glance(view.phase, now));
+        let toward = place.toward.unwrap_or_else(|| glance(view, now));
         self.gaze.0 += (toward.0 - self.gaze.0) * EASE;
         self.gaze.1 += (toward.1 - self.gaze.1) * EASE;
-        let open = self.open(view, now);
+        let open = self.open(now);
         let loud = match view.phase {
-            Phase::Speaking | Phase::Listening => view.loudness.clamp(0.0, 1.0),
+            Phase::Speaking => view.loudness.clamp(0.0, 1.0),
+            Phase::Listening => view.loudness.clamp(0.0, 1.0) / 3.0,
             _ => 0.0,
         };
-        let color = if view.mood == Mood::Love && view.phase != Phase::Thinking { self.accent } else { WHITE };
-        for mark in marks.iter().filter(|mark| mark.thick > 1.0) {
+        let color = if view.mood == Mood::Love && !is_busy(view) { self.accent } else { WHITE };
+        for mark in marks {
             let nearer = 1.0 - 0.002 * self.gaze.0 * mark.x.signum();
             let stretch = open * (1.0 + 0.3 * loud);
             let shape = Bent {
@@ -159,8 +169,8 @@ mod tests {
     }
 
     #[test]
-    fn he_has_two_plain_eyes_and_thinks_in_three_dots() {
-        assert_eq!((columns(&lit(Phase::Idle, 0.0)), columns(&lit(Phase::Thinking, 0.0))), (2, 3));
+    fn he_always_has_two_plain_eyes() {
+        assert_eq!((columns(&lit(Phase::Idle, 0.0)), columns(&lit(Phase::Thinking, 0.0))), (2, 2));
     }
 
     #[test]

@@ -104,7 +104,7 @@ pub struct View {
     pub still: bool,
     pub staff: String,
     pub line: Option<String>,
-    pub wake: Option<String>,
+    pub busy: bool,
     pub rest: Rest,
     pub clock: String,
     pub weather: String,

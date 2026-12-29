@@ -173,10 +173,10 @@ fn a_bot_job_goes_out_and_its_question_and_answer_come_back() {
     let (mut clank, events, heard, web) = robot(&folder, "check my mail");
     clank.handle(Event::Talk);
     assert_eq!(lock(&web.1)[0].0, "inbox");
-    assert_eq!(clank.shared.view().staff, "Inbox is working");
+    assert_eq!((clank.shared.view().staff.as_str(), clank.shared.view().busy), ("Inbox is working", true));
     let id = clank.shared.bots.open_jobs()[0].id.clone();
     assert!(clank.shared.job_changed(&id, Status::Asking("Work or home?".into())).unwrap());
-    assert_eq!(clank.shared.view().staff, "Inbox needs you");
+    assert_eq!((clank.shared.view().staff.as_str(), clank.shared.view().busy), ("Inbox needs you", false));
     clank.handle(events.try_recv().unwrap());
     assert!(clank.shared.job_changed(&id, Status::Done("Nothing urgent.".into())).unwrap());
     clank.handle(events.try_recv().unwrap());

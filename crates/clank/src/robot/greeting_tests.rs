@@ -47,6 +47,19 @@ fn a_mood_stays_into_the_next_talk_and_then_passes() {
 }
 
 #[test]
+fn his_words_leave_the_screen_once_there_was_time_to_read_them() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _events, _, _) = robot(&folder, "hello");
+    clank.handle(Event::Talk);
+    let words = clank.shared.view().caption;
+    assert!(clank.keep_time().is_none() && !words.is_empty());
+    assert_eq!(clank.shared.view().caption, words);
+    clank.mind.rested = Instant::now().checked_sub(Duration::from_secs(60));
+    assert!(clank.keep_time().is_none());
+    assert_eq!(clank.shared.view().caption, "");
+}
+
+#[test]
 fn news_from_a_persons_own_bot_waits_until_he_sees_that_person() {
     let folder = tempfile::tempdir().unwrap();
     let (mut clank, _, heard, _) = robot(&folder, "");

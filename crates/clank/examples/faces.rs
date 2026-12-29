@@ -1,14 +1,14 @@
 use clank::character::Character;
 use clank::config::{Config, HOME, Settings};
 use clank::face::{Canvas, Face, SCREEN};
-use clank::state::{Card, Mood, Phase, Sender, View};
+use clank::state::{Card, Mood, Phase, Rest, Sender, View};
 use std::io::Cursor;
 
 const ACROSS: u32 = 3;
 const SIZE: u32 = 480;
 const GAP: u32 = 16;
 
-fn views() -> [(&'static str, View); 9] {
+fn views() -> [(&'static str, View); 12] {
     let card = |title: &str, text: &str, from| Some(Card { title: title.into(), text: text.into(), from });
     [
         ("clank", View { mood: Mood::Offended, caption: "A HomePod. On MY desk.".into(), ..View::default() }),
@@ -21,16 +21,7 @@ fn views() -> [(&'static str, View); 9] {
             },
         ),
         ("clank", View { mood: Mood::Happy, phase: Phase::Speaking, loudness: 0.3, ..View::default() }),
-        (
-            "clank",
-            View {
-                clock: "08:15".into(),
-                weather: "12°  rain".into(),
-                wake: Some("Clank".into()),
-                watching: true,
-                ..View::default()
-            },
-        ),
+        ("clank", View { clock: "08:15".into(), weather: "12°  rain".into(), watching: true, ..View::default() }),
         ("clank", View { phase: Phase::Thinking, ..View::default() }),
         ("clank", View { mood: Mood::Smug, caption: "Obviously I know that.".into(), ..View::default() }),
         (
@@ -43,6 +34,27 @@ fn views() -> [(&'static str, View); 9] {
         ),
         ("pip", View { mood: Mood::Surprised, caption: "Is that a NEW stapler?".into(), ..View::default() }),
         ("pip", View { mood: Mood::Love, caption: "You finished it!".into(), ..View::default() }),
+        ("clank", View { phase: Phase::Listening, loudness: 0.3, watching: true, ..View::default() }),
+        (
+            "clank",
+            View {
+                staff: "Finance: reading your statements".into(),
+                busy: true,
+                clock: "08:15".into(),
+                weather: "12°  rain".into(),
+                ..View::default()
+            },
+        ),
+        (
+            "clank",
+            View {
+                rest: Rest::Night,
+                muted: true,
+                clock: "22:41".into(),
+                weather: "3°  clear".into(),
+                ..View::default()
+            },
+        ),
     ]
 }
 

@@ -86,7 +86,7 @@ fn main() -> anyhow::Result<()> {
     let (mut face, mut neck) = (Face::new(character.color), Neck::default());
     let mut screen = Canvas::new(SCREEN, SIZE / SCREEN.0)?;
     let (mut frame, mut moves) = (0usize, String::new());
-    let idle = View { wake: Some("Clank".into()), clock: "09:41".into(), ..View::default() };
+    let idle = View { clock: "09:41".into(), ..View::default() };
     let mut scenes = whole_and_apart(&idle);
     let (home, homework) = new_tricks(&idle);
     let mut known = what_he_does(&idle).into_iter();
