@@ -287,7 +287,7 @@ fn a_touch_puts_a_card_away_before_it_starts_a_talk() {
 
 struct Scripted {
     lines: Vec<&'static str>,
-    calls: usize,
+    called_during: Option<Heard>,
 }
 
 impl Ears for Scripted {
@@ -295,8 +295,7 @@ impl Ears for Scripted {
         Ok(())
     }
     fn hears_name(&mut self) -> Result<bool> {
-        self.calls = self.calls.saturating_sub(1);
-        Ok(self.calls == 1)
+        Ok(self.called_during.take_if(|heard| lock(heard).len() == 1).is_some())
     }
     fn rest(&mut self) {}
     fn record(&mut self, _: f32, _: &AtomicBool, _: &Meter) -> Result<Vec<f32>> {
@@ -309,7 +308,7 @@ impl Ears for Scripted {
 
 fn talkative(folder: &tempfile::TempDir, lines: &[&'static str]) -> (Robot, Receiver<Event>, Heard) {
     let (mut clank, events, heard, _) = robot(folder, "");
-    clank.ears = Box::new(Scripted { lines: lines.to_vec(), calls: 0 });
+    clank.ears = Box::new(Scripted { lines: lines.to_vec(), called_during: None });
     clank.chat = true;
     (clank, events, heard)
 }
@@ -342,7 +341,8 @@ impl Voice for Rambling {
 fn saying_his_name_interrupts_him_and_he_takes_the_new_question() {
     let folder = tempfile::tempdir().unwrap();
     let (mut clank, _, heard) = talkative(&folder, &["hello", "Indeed. Hey Clank, look", "stop"]);
-    clank.ears = Box::new(Scripted { lines: vec!["hello", "Indeed. Hey Clank, look", "stop"], calls: 3 });
+    let lines = vec!["hello", "Indeed. Hey Clank, look", "stop"];
+    clank.ears = Box::new(Scripted { lines, called_during: Some(heard.clone()) });
     (clank.voice, clank.wake) = (Box::new(Rambling(heard.clone())), true);
     clank.handle(Event::Talk);
     assert_eq!(*lock(&heard), ["[sigh] Indeed.", "A mug."]);

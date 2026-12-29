@@ -140,3 +140,25 @@ fn only_a_question_for_the_ai_is_sent_ahead() {
         assert_eq!(asked.recv_timeout(SOON).is_ok(), sent, "{early}");
     }
 }
+
+struct Crashing;
+
+impl Voice for Crashing {
+    fn say(&mut self, _: &str, _: f32, _: &AtomicBool, _: &Arc<Meter>) -> Result<()> {
+        panic!("the speaker fell over");
+    }
+}
+
+#[test]
+fn a_crashing_voice_never_leaves_him_hanging() {
+    let (done, waiting) = channel();
+    std::thread::spawn(move || {
+        let folder = tempfile::tempdir().unwrap();
+        let (mut clank, ..) = robot(&folder, "hello");
+        (clank.voice, clank.wake) = (Box::new(Crashing), true);
+        clank.speak("Hello.", "Hello.");
+        done.send(clank.shared.view().caption).unwrap();
+    });
+    let caption = waiting.recv_timeout(SOON).expect("he hangs when his voice crashes");
+    assert!(caption.starts_with("I can't speak right now."), "{caption}");
+}

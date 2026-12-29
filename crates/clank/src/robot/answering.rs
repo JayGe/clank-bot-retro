@@ -8,7 +8,8 @@ use crate::robot::phrases::is_enough;
 use crate::robot::{Robot, Shared, picture};
 use crate::sight::camera::to_jpeg;
 use crate::state::{Mood, Phase, Rest, View};
-use anyhow::Result;
+use anyhow::{Result, anyhow};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::channel;
@@ -33,8 +34,12 @@ impl Mouth<'_> {
         let mut parts = std::iter::once(first).chain(parts);
         let Self { voice, ears, shared, volume, wake } = self;
         let muted = || lock(&shared.view).muted;
+        let mut say = || {
+            catch_unwind(AssertUnwindSafe(|| voice.say_parts(&mut parts, volume, &shared.stop, &shared.meter)))
+                .unwrap_or_else(|_| Err(anyhow!("his voice crashed")))
+        };
         if !wake || muted() {
-            return (voice.say_parts(&mut parts, volume, &shared.stop, &shared.meter), false);
+            return (say(), false);
         }
         let finished = AtomicBool::new(false);
         ears.rest();
@@ -52,7 +57,7 @@ impl Mouth<'_> {
                 }
                 false
             });
-            let said = voice.say_parts(&mut parts, volume, &shared.stop, &shared.meter);
+            let said = say();
             finished.store(true, Ordering::Relaxed);
             (said, listening.join().unwrap_or(false))
         });
