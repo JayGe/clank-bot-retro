@@ -292,7 +292,7 @@ Still need the parts? See [parts, tools and printing](../README.md).
 1. Put the back on. No cable may stick out.
 2. Four M3 x 12 screws.
 3. Click on the side caps. They pull off again for the card and USB.
-4. Glue on the thin white lines: head, camera and base.
+4. Press the thin white lines into place with a little glue.
 5. Plug him in and say: Hey Clank.
 
 > If the back does not close by itself, a cable is in the way. Do not press.

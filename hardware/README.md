@@ -81,7 +81,7 @@ Screw lengths come from the computer model. Buy a small assortment, because the 
 | Foam tape | 1 strip | Holds the fuse to its tray |
 | Jumper wires, socket ends | 4 | From the motor board to G, 9, 10 and 11 |
 | Small 2-pin and 3-pin wire connectors | 1 set | The motors and base wiring, so the base can come off again |
-| Right-angle USB-A plugs or adapters | 2 | At his left side. There is only 13 mm of room under the side cap |
+| USB data cables with a bent USB-A plug | 2 | One to Micro USB for the motor board, one to USB-C for the sound board. Hold the plug with the USB symbol facing you and the tip up: the cable must leave to the left. There is only 13 mm of room under the side cap, so a separate adapter does not fit |
 | 22 gauge **stranded** wire, about 25 ft | 1 roll | Motor power, neck and button. Solid wire can break where the head moves |
 | Heat-shrink tubing, 1/8 and 3/16 inch | 1 pack each | Every joint. With one color of wire, mark minus with black |
 
