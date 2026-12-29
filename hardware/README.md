@@ -134,7 +134,7 @@ Servo wire colors differ between makers. Check yours before connecting them.
 For a Bambu P1S with a 0.4 mm nozzle, in PETG. PLA is fine for trying the fit, but it can soften near the warm Pi and
 motors, so don't build the robot from it. Any printer with a bed that large can use the same files.
 
-1. **First:** the plate in `print/0-start-here/`, in black. Under two hours and 33 g. These nine small parts belong in the
+1. **First:** the plate in `print/0-start-here/`, in black. Under two hours and 32 g. These nine small parts belong in the
    robot, so nothing is wasted if they fit. Printed before 29 December? Print the neck cover again: it now has a gap at the
    back, so the cables slip in from the side. Try the servos, the motor board, the sound board, the speaker, the button and the
    power socket in them.
@@ -142,6 +142,19 @@ motors, so don't build the robot from it. Any printer with a bed that large can 
    the small parts you already have from plates 2, 3 and 4.
 
 Rather not risk a big part? `print/1-fit-test/` has cheap test pieces of the screen window, the neck and the openings.
+Its second plate repeats the nine small parts from step 1, so delete those if you have them.
+
+**Before every plate**
+1. Dry the filament as its maker says. Wash the textured plate with dish soap and touch only its edges.
+2. Open the file as a project, on an empty plate. **Never choose "import geometry only"**: that removes the support, and
+   parts of the head would be printed in the air.
+3. Choose the P1S with a 0.4 mm nozzle, the Textured PEI plate and your PETG. Then slice.
+4. Look at the preview. Both fit-test plates and robot plates 1 to 4 must show support. If one doesn't, stop.
+5. Switch on bed leveling and watch the first three layers. Stop if a line curls or drags.
+6. Look again now and then. Loose threads or a part that moved: press Stop.
+7. Let the plate cool before you take the parts off.
+
+Don't lift or push Clank by his head. The joint inside it is his weakest place.
 
 Measure these before the big plates:
 
