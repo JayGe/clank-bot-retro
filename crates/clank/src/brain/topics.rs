@@ -64,6 +64,15 @@ pub fn asks_to_meet(said: &str) -> bool {
     has_a_word(said, &["face", "recognize", "recognise", "remember", "know", "meet", "name"])
 }
 
+pub fn asks_to_learn_a_face(said: &str) -> bool {
+    let learn = ["remember", "memorize", "memorise", "learn", "save", "recognize", "recognise", "meet"];
+    let first = said.split(|letter: char| !letter.is_alphanumeric()).find(|word| !word.is_empty());
+    let only_asks =
+        first.is_some_and(|word| ["do", "did", "have", "who", "why"].contains(&word.to_lowercase().as_str()));
+    let refuses = said.contains("n't") || said.contains("n’t") || has_a_word(said, &["forget", "stop", "not", "never"]);
+    !only_asks && !refuses && has_a_word(said, &learn) && has_a_word(said, &["face"])
+}
+
 pub fn asks_to_forget(said: &str) -> bool {
     has_a_word(said, &["forget", "delete", "erase", "remove"])
 }

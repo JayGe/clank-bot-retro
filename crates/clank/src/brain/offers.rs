@@ -30,6 +30,10 @@ impl Brain {
         self.offer.as_ref().is_some_and(|offer| offer.job.is_some())
     }
 
+    pub(super) fn needs_no_ai(&self, said: &str) -> bool {
+        (self.offer.is_some() && is_yes(said)) || self.introduction(said).is_some()
+    }
+
     pub(super) fn accepted(&mut self, said: &str) -> Option<Reply> {
         let offer = self.offer.take()?;
         if self.with_stranger || offer.made.elapsed() > AN_OFFER_LASTS || !is_yes(said) {
@@ -47,7 +51,10 @@ impl Brain {
     }
 
     pub(super) fn gate(&mut self, said: &str, looked: bool, reply: &mut Reply) {
+        let clears = reply.forgets.is_some();
         reply.keep_what_was_asked(said);
+        Self::admit_nothing_is_gone(clears, reply);
+        self.meet_only_who_gave_a_name(said, reply);
         self.keep_company_asked_for(said, reply);
         if looked {
             self.distrust_the_photo(said, reply);

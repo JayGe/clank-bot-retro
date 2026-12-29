@@ -1,6 +1,7 @@
 pub mod ahead;
 pub mod ai;
 mod company;
+mod introductions;
 pub mod memory;
 mod offers;
 mod strangers;
@@ -13,7 +14,7 @@ use crate::brain::ai::{Ais, Choice};
 use crate::brain::memory::{Memory, Role, Turn, trim};
 use crate::brain::topics::{
     asks_another_ai, asks_for_a_call, asks_to_be_told, asks_to_forget, asks_to_meet, asks_to_see, asks_to_sleep,
-    asks_to_watch, is_about_bots, is_yes, names, needs_eyes,
+    asks_to_watch, is_about_bots, names, needs_eyes,
 };
 use crate::character::Character;
 use crate::dials::Dials;
@@ -76,8 +77,8 @@ If the person says good night or tells you to go to sleep, end with [sleep], but
 down, end with [off].
 You notice when people come and go, on your own computer only. If the person asks you to stop watching or noticing \
 them, end with [watch: off]. If they ask you to start again, end with [watch: on].
-What you see is described below. If someone asks you to know or remember their face, end with [meet: their name], and only \
-if they said the name. To forget a face, end with [forget: name], for everyone [forget: all], and for the things you saw \
+What you see is described below. If someone asks you to know or remember their face, say only that you will look at them, and end with [meet: Sam], with the name they just said. \
+Without a name, ask for it and write no ending. To forget a face, end with [forget: name], for everyone [forget: all], and for the things you saw \
 [forget: desk].
 If the person asks you to tell them when something happens in front of you, end with [when: what | what you will say then]. \
 What is one of: arrives, arrives NAME, leaves, appears THING, disappears THING, moves, stops, fails. Use stops for a machine that \
@@ -283,6 +284,7 @@ pub struct Brain {
     pub sees: String,
     pub follows_up: bool,
     offer: Option<offers::Offer>,
+    wants_a_name: Option<Instant>,
     pub weather: Arc<Weather>,
     pub house: House,
     pub gadgets: Arc<Gadgets>,
@@ -307,6 +309,7 @@ impl Brain {
             sees: String::new(),
             follows_up: false,
             offer: None,
+            wants_a_name: None,
             house: House::new(None),
             gadgets: Arc::default(),
             friends: Friends::default(),
@@ -362,7 +365,7 @@ Bots you can pass jobs to: {bots} Your dials: {dials}. {}{private}\n\n{}\n{}\nIt
     pub fn think_ahead(&mut self, said: &str) {
         self.see_who_it_is();
         let Ok(now) = self.ais.now() else { return };
-        self.ahead = (!said.is_empty() && !needs_eyes(said) && !(self.offer.is_some() && is_yes(said))).then(|| {
+        self.ahead = (!said.is_empty() && !needs_eyes(said) && !self.needs_no_ai(said)).then(|| {
             let system = self.system(&ZonedDateTime::now(), now, true);
             Ahead::start(now.ai.clone(), system, self.question(said))
         });
@@ -383,7 +386,7 @@ Bots you can pass jobs to: {bots} Your dials: {dials}. {}{private}\n\n{}\n{}\nIt
         let mut turns = self.question(said);
         let mut aloud = Aloud { hear, said: String::new() };
         let mut ahead = self.ahead.take();
-        let accepted = self.accepted(said);
+        let accepted = self.accepted(said).or_else(|| self.introduced(said));
         let agreed = accepted.is_some();
         let mut reply = if let Some(accepted) = accepted {
             accepted

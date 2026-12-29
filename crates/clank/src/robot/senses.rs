@@ -255,6 +255,12 @@ impl Witness for Senses {
                 self.shared
                     .tell(Event::Noticed { words: format!("Got it, {name}. I'll know your face now."), urgent: true });
             }
+            Sight::Met(Met::Already(name)) => {
+                let words = format!(
+                    "I already know this face as {name}. For another name, say: forget {name}. Then ask me again."
+                );
+                self.shared.tell(Event::Noticed { words, urgent: true });
+            }
             Sight::Met(Met::NoGoodLook(name)) => {
                 let words = format!("I couldn't get a good look, {name}. Sit closer and ask me again.");
                 self.shared.tell(Event::Noticed { words, urgent: true });
@@ -346,7 +352,8 @@ mod tests {
             events.try_iter().filter_map(named).collect::<Vec<_>>()
         };
         senses.meet("Sam").unwrap();
-        (0..6).for_each(|_| drop(lock(&senses.people).study(Some(vec![1.0]), Instant::now()).unwrap()));
+        let moments = (0..6).map(|second| Instant::now() + Duration::from_secs(second));
+        moments.for_each(|now| drop(lock(&senses.people).study(Some(vec![1.0]), now).unwrap()));
         sit_down(&senses);
         assert!(mornings().is_empty(), "he did not wait for the name");
         senses.saw(Sight::Who(Some("Sam".into())));
