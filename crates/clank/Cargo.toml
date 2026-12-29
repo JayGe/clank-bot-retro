@@ -23,7 +23,7 @@ mdns-sd = "0.23"
 minifb = { version = "0.29", default-features = false, features = ["x11"] }
 sha2 = "0.10"
 qrcode = { version = "0.14", default-features = false }
-rmcp = { version = "3", features = ["server", "macros", "transport-streamable-http-server"] }
+rmcp = { version = "3", features = ["server", "client", "macros", "transport-streamable-http-server", "transport-streamable-http-client-reqwest", "reqwest"] }
 schemars = "1"
 serialport = "4"
 sherpa-onnx = "2.0.4"

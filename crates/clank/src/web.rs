@@ -18,6 +18,17 @@ static AGENT: LazyLock<Agent> = LazyLock::new(|| {
 
 pub type Answer = Response<ureq::Body>;
 
+pub fn keeps_a_key_safe(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("http://") else { return url.starts_with("https://") };
+    let place = rest.split('/').next().unwrap_or_default();
+    if place.contains('@') {
+        return false;
+    }
+    let host = place.split(':').next().unwrap_or_default();
+    let numbers = host.parse::<std::net::Ipv4Addr>();
+    host == "localhost" || host.ends_with(".local") || numbers.is_ok_and(|ip| ip.is_private() || ip.is_loopback())
+}
+
 pub fn post(url: &str, headers: &[(&str, &str)], body: &Value) -> Result<Answer> {
     let request = headers.iter().fold(AGENT.post(url), |request, (name, value)| request.header(*name, *value));
     Ok(request.send_json(body)?)

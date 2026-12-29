@@ -4,6 +4,7 @@ mod owners;
 
 use crate::bots::owners::Owners;
 use crate::config::{BotLink, Key};
+use crate::speech::quoted;
 use crate::{Plain, lock, store};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
@@ -43,17 +44,6 @@ pub struct Job {
     heard: u64,
     #[serde(default)]
     told_at: u64,
-}
-
-fn quoted(words: &str) -> String {
-    let harmless = |letter: char| match letter {
-        '[' | '<' => '(',
-        ']' | '>' => ')',
-        '"' => '\'',
-        letter if letter.is_whitespace() || letter.is_control() => ' ',
-        letter => letter,
-    };
-    format!("\"{}\"", words.chars().map(harmless).collect::<String>())
 }
 
 impl Job {

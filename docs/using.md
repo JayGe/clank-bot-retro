@@ -22,7 +22,8 @@ Say "Hey Clank" and carry on. He listens a few seconds more after each answer.
 | "Good night." | He sleeps, shows the time and keeps your messages until you talk to him |
 | "Turn yourself off", then "yes" | He shuts down |
 
-Your Grok Bots work the same way: [connect one](grok-bots.md). So do your lamps: [connect your home](smart-home.md).
+Your Grok Bots work the same way: [connect one](grok-bots.md). So do your lamps: [connect your home](smart-home.md). He can also use
+[other gadgets, and chat with another Clank](gadgets.md).
 
 ## When nobody is talking
 

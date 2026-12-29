@@ -102,12 +102,16 @@ async fn needs_key(State(key): State<Arc<str>>, request: Request, next: Next) ->
 }
 
 pub fn for_bots(robot: Arc<Shared>, key: &str) -> Router {
+    behind_a_key(Tools { robot }, key)
+}
+
+pub fn behind_a_key<T: ServerHandler + Clone + Sync>(tools: T, key: &str) -> Router {
     let config = StreamableHttpServerConfig::default()
         .with_legacy_session_mode(false)
         .with_json_response(true)
         .disable_allowed_hosts();
-    let tools = move || Ok(Tools { robot: robot.clone() });
-    let service = StreamableHttpService::new(tools, Arc::new(NeverSessionManager::default()), config);
+    let service =
+        StreamableHttpService::new(move || Ok(tools.clone()), Arc::new(NeverSessionManager::default()), config);
     Router::new().nest_service("/mcp", service).layer(from_fn_with_state(Arc::<str>::from(key), needs_key))
 }
 

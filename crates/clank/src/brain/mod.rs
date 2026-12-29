@@ -1,5 +1,6 @@
 pub mod ahead;
 pub mod ai;
+mod company;
 pub mod memory;
 pub mod topics;
 
@@ -14,6 +15,8 @@ use crate::brain::topics::{
 };
 use crate::character::Character;
 use crate::dials::Dials;
+use crate::friends::{Banter, Friends};
+use crate::gadgets::Gadgets;
 use crate::house::House;
 use crate::speech::{Piece, SOUNDS, first_sentence, pieces, plain, speakable};
 use crate::state::Mood;
@@ -105,6 +108,8 @@ pub struct Reply {
     pub place: Option<String>,
     pub weather: Option<String>,
     pub house: Vec<(String, String)>,
+    pub uses: Vec<(String, String, String)>,
+    pub friend: Option<(String, String)>,
     pub lookouts: Vec<(String, String)>,
     pub sleep: bool,
     pub off: bool,
@@ -161,7 +166,8 @@ impl Reply {
             self.say(match (self.job.as_ref().or(self.answers.as_ref()), self.facts.is_empty()) {
                 (Some(_), _) => "I'll pass that on.",
                 (None, _) if self.call.is_some() => "Putting you through.",
-                (None, _) if self.asks.is_some() => return,
+                (None, _) if self.asks.is_some() || !self.uses.is_empty() => return,
+                (None, _) if self.friend.is_some() => "Let me call them.",
                 (None, false) => "I'll remember that.",
                 (None, true) if self.acted() => "Done.",
                 (None, true) if looked => "I looked, but I'm not sure what I'm seeing.",
@@ -200,6 +206,12 @@ pub fn parse(raw: &str) -> Reply {
             "meet" if !value.is_empty() => reply.meets = Some(value.into()),
             "forget" if !value.is_empty() => reply.forgets = Some(value.into()),
             "house" if value.contains('|') => reply.house.push(pair(value)),
+            "use" if value.contains('|') => {
+                let mut parts = value.splitn(3, '|').map(|part| part.trim().to_owned());
+                let mut next = || parts.next().unwrap_or_default();
+                reply.uses.push((next(), next(), next()));
+            }
+            "friend" if value.contains('|') => reply.friend = Some(pair(value)),
             "weather" if !value.is_empty() => reply.weather = Some(value.into()),
             "place" if !value.is_empty() => reply.place = Some(value.into()),
             "when" if !value.is_empty() => {
@@ -250,6 +262,9 @@ pub struct Brain {
     pub sees: String,
     pub weather: Arc<Weather>,
     pub house: House,
+    pub gadgets: Arc<Gadgets>,
+    pub friends: Friends,
+    pub banter: Banter,
 }
 
 impl Brain {
@@ -265,6 +280,9 @@ impl Brain {
             character,
             sees: String::new(),
             house: House::new(None),
+            gadgets: Arc::default(),
+            friends: Friends::default(),
+            banter: Banter::default(),
             weather: Arc::new(Weather::online(data.join("place.json"))?),
         })
     }
@@ -290,7 +308,7 @@ Bots you can pass jobs to: {bots} Your dials: {dials}.{known}{timers}\n\n{}\n{}\
             ai.ai.model(),
             self.ais.names(),
             self.sees,
-            self.weather.report() + &self.house_rule()
+            self.weather.report() + &self.house_rule() + &self.company_rule()
         )
     }
 
@@ -381,6 +399,7 @@ or, for a light, [house: name | 40]. You can't see whether they are on."
         if !self.house.is_asked(said) {
             reply.house.clear();
         }
+        self.keep_company_asked_for(said, &mut reply);
         reply.never_silent(looked);
         if let Some((name, question)) = &reply.asks {
             let words = self.ais.guest(name, &[Turn::new(Role::User, question)]);
@@ -421,6 +440,7 @@ or, for a light, [house: name | 40]. You can't see whether they are on."
         for problem in done.collect::<Vec<_>>().into_iter().filter_map(Result::err) {
             reply.say(&excuse(&problem));
         }
+        self.use_gadgets(said, &mut reply);
         Ok(reply)
     }
 

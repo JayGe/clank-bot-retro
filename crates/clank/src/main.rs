@@ -9,18 +9,21 @@ use clank::brain::ai::Ais;
 use clank::character::Character;
 use clank::config::{Config, HOME};
 use clank::face::{remote, window};
+use clank::friends::Friends;
+use clank::gadgets::Gadgets;
 use clank::house::House;
 use clank::neck::motors;
 use clank::robot::{Eyes, Mind, Robot, Shared};
 use clank::sight::camera::{Camera, Lens, to_jpeg};
 use clank::weather::Weather;
-use clank::{checkup, rivals, store};
+use clank::{checkup, rivals, store, visitors};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::{Arc, mpsc::RecvTimeoutError, mpsc::channel};
 use std::time::Duration;
 
 const FINISH_WITHIN: Duration = Duration::from_secs(3);
+const VISITORS_KEY: &str = "visitors-key.txt";
 const HELP: &str = "clank                           start Clank in a window
 clank --screen                  show only the face, as on the robot
 clank ask WORDS                 ask one question in text
@@ -32,6 +35,8 @@ clank motors update             get the motor board ready for a new program
 clank connect NAME              connect one of your Grok Bots, step by step
 clank bots                      list your Grok Bots and their jobs
 clank bots try NAME             send a Bot a harmless test job
+clank gadgets                   list your gadgets and what they offer
+clank friends                   show how another robot can chat with this one
 clank phone                     show your iPhone's notifications, on the robot
 clank screen                    show the address for a phone as his screen
 clank link                      open a public address so Bots can answer, until you press Control-C";
@@ -46,6 +51,8 @@ fn brain(config: &Config, bots: Arc<Bots>) -> Result<Brain> {
     let character = Character::load(config)?;
     let mut brain = Brain::new(Ais::from_config(config)?, bots, character, &config.data(""))?;
     brain.house = House::new(config.house.clone());
+    brain.gadgets = Arc::new(Gadgets::from_links(&config.gadgets));
+    brain.friends = Friends::from_links(&config.friends);
     Ok(brain)
 }
 
@@ -68,6 +75,7 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
     let shared = Arc::new(Shared::new(bots, events.clone()));
     let _ = shared.weather.set(brain.weather.clone());
     Weather::follow(brain.weather.clone());
+    Gadgets::follow(brain.gadgets.clone());
     let key = store::secret(&config.data("link-key.txt"))?;
     let mut doors = vec![
         Door::private(config.port, link::for_this_computer(shared.clone())),
@@ -76,6 +84,10 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
     if config.phone_screen {
         let routes = remote::routes(shared.clone(), character.color, &screen_key(config)?)?;
         doors.push(Door::for_the_home(config.phone_port, routes));
+    }
+    if config.visitors {
+        let routes = visitors::door(shared.clone(), &store::secret(&config.data(VISITORS_KEY))?);
+        doors.push(Door::for_the_home(config.visitors_port, routes));
     }
     let doors = link::serve(doors)?;
     show_phone(&doors, &shared, &character.name);
@@ -157,7 +169,9 @@ fn listed(bots: &Bots) -> String {
 }
 
 fn ask(config: &Config, words: &str) -> Result<()> {
-    let reply = brain(config, bots(config)?)?.answer(words, || to_jpeg(&lens(config).photo()?))?;
+    let mut brain = brain(config, bots(config)?)?;
+    brain.gadgets.look();
+    let reply = brain.answer(words, || to_jpeg(&lens(config).photo()?))?;
     println!("[{}] {}", reply.mood.word(), reply.text);
     Ok(())
 }
@@ -181,6 +195,20 @@ fn open_link(config: &Config) -> Result<()> {
     let address = connect::door(config)?;
     connect::explain_connector(config, &address)?;
     address.stay_open()
+}
+
+fn show_friends(config: &Config) -> Result<()> {
+    let friends: Vec<_> = config.friends.iter().map(|friend| friend.name.as_str()).collect();
+    println!("Robots he can call: {}\n", if friends.is_empty() { "none yet".into() } else { friends.join(", ") });
+    if !config.visitors {
+        return Err(clank::Plain::error(
+            "To let others call him, write CLANK_VISITORS=on in .env and start him again.",
+        ));
+    }
+    let key = config.data(VISITORS_KEY);
+    store::secret(&key)?;
+    visitors::explain(&Character::load(config)?.name, config.visitors_port, &key);
+    Ok(())
 }
 
 fn screen_key(config: &Config) -> Result<String> {
@@ -214,6 +242,11 @@ fn main() -> Result<()> {
         ["bots"] => show_bots(&config),
         ["bots", "try", name @ ..] if !name.is_empty() => connect::try_bot(&*bots(&config)?, &name.join(" ")),
         ["connect", name @ ..] if !name.is_empty() => connect::guide(&config, &*bots(&config)?, &name.join(" ")),
+        ["gadgets"] => {
+            Gadgets::explain(&config.gadgets);
+            Ok(())
+        }
+        ["friends"] => show_friends(&config),
         ["phone"] => pair_phone(&config),
         ["screen"] => show_on_phone(&config),
         ["link"] => open_link(&config),

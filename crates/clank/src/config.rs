@@ -59,6 +59,21 @@ pub struct HouseLink {
     pub devices: Vec<String>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GadgetLink {
+    pub name: String,
+    pub url: String,
+    pub key: Option<Key>,
+    pub tools: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FriendLink {
+    pub name: String,
+    pub url: String,
+    pub key: Key,
+}
+
 #[derive(Default)]
 pub struct Settings(Vec<(String, String)>);
 
@@ -87,6 +102,35 @@ impl Settings {
         })
     }
 
+    fn addresses<'a>(&'a self, kind: &'a str) -> impl Iterator<Item = (&'a str, String, &'a str)> {
+        self.0.iter().filter_map(move |(setting, _)| {
+            let middle = setting.strip_prefix(kind)?.strip_suffix("_URL")?;
+            Some((middle, middle.to_lowercase().replace('_', " "), self.get(setting)?))
+        })
+    }
+
+    fn gadgets(&self) -> Vec<GadgetLink> {
+        let found = self.addresses("CLANK_GADGET_").map(|(middle, name, url)| {
+            let tools = self.get(&format!("CLANK_GADGET_{middle}_TOOLS")).unwrap_or_default().split(',');
+            let tools = tools.map(str::trim).filter(|tool| !tool.is_empty()).map(str::to_owned).collect();
+            GadgetLink {
+                name,
+                url: url.into(),
+                key: self.get(&format!("CLANK_GADGET_{middle}_KEY")).map(Key::new),
+                tools,
+            }
+        });
+        found.collect()
+    }
+
+    fn friends(&self) -> Vec<FriendLink> {
+        let found = self.addresses("CLANK_FRIEND_").filter_map(|(middle, name, url)| {
+            let key = Key::new(self.get(&format!("CLANK_FRIEND_{middle}_KEY"))?);
+            Some(FriendLink { name, url: url.into(), key })
+        });
+        found.collect()
+    }
+
     fn bots(&self) -> Vec<BotLink> {
         let named = self.0.iter().filter_map(|(name, url)| {
             let middle = name.strip_prefix("GROK_BOT_")?.strip_suffix("_URL")?;
@@ -113,6 +157,10 @@ pub struct Config {
     pub own: Option<OwnAi>,
     pub bots: Vec<BotLink>,
     pub house: Option<HouseLink>,
+    pub gadgets: Vec<GadgetLink>,
+    pub friends: Vec<FriendLink>,
+    pub visitors: bool,
+    pub visitors_port: u16,
     pub phone_screen: bool,
     pub phone_port: u16,
     pub character: String,
@@ -180,6 +228,10 @@ impl Config {
             own,
             bots: settings.bots(),
             house: settings.house(),
+            gadgets: settings.gadgets(),
+            friends: settings.friends(),
+            visitors: on("CLANK_VISITORS", false),
+            visitors_port: port("CLANK_VISITORS_PORT", 8768),
             phone_screen: on("CLANK_PHONE_SCREEN", false),
             phone_port: port("CLANK_PHONE_PORT", 8767),
             character: owned("CLANK_CHARACTER").unwrap_or_else(|| "clank".into()),
@@ -270,6 +322,18 @@ mod tests {
         assert_eq!(config(whole).house.unwrap().devices, ["light.desk", "fan.big"]);
         assert!(!format!("{:?}", config(whole)).contains("hidden-one"));
         assert_eq!(config(&whole.replace("CLANK_HOUSE_KEY", "X")).house, None);
+    }
+
+    #[test]
+    fn gadgets_and_friends_are_read_by_name_and_keep_their_keys_hidden() {
+        let set = config(
+            "CLANK_GADGET_COFFEE_BAR_URL=u\nCLANK_GADGET_COFFEE_BAR_TOOLS=brew, status,\nCLANK_GADGET_TV_URL=\n\
+CLANK_FRIEND_PIP_URL=v\nCLANK_FRIEND_PIP_KEY=hidden-one\nCLANK_FRIEND_LOST_URL=w\n",
+        );
+        assert_eq!((set.gadgets.len(), set.gadgets[0].name.as_str()), (1, "coffee bar"));
+        assert_eq!((&set.gadgets[0].key, set.gadgets[0].tools.join(" ")), (&None, "brew status".into()));
+        assert_eq!(set.friends.iter().map(|friend| friend.name.as_str()).collect::<Vec<_>>(), ["pip"]);
+        assert!(!set.visitors && !format!("{set:?}").contains("hidden-one"));
     }
 
     #[test]

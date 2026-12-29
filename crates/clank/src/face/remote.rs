@@ -90,7 +90,7 @@ pub fn routes(robot: Arc<Shared>, color: Rgb, key: &str) -> Result<Router> {
         .layer(from_fn_with_state(Arc::<str>::from(key), needs_key)))
 }
 
-fn home_address() -> String {
+pub fn home_address() -> String {
     let found = UdpSocket::bind("0.0.0.0:0").and_then(|socket| {
         socket.connect("192.0.2.1:9")?;
         socket.local_addr()

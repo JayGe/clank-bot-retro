@@ -23,17 +23,6 @@ impl Device {
     }
 }
 
-fn is_safe(url: &str) -> bool {
-    let Some(rest) = url.strip_prefix("http://") else { return url.starts_with("https://") };
-    let place = rest.split('/').next().unwrap_or_default();
-    if place.contains('@') {
-        return false;
-    }
-    let host = place.split(':').next().unwrap_or_default();
-    let numbers = host.parse::<std::net::Ipv4Addr>();
-    host == "localhost" || host.ends_with(".local") || numbers.is_ok_and(|ip| ip.is_private() || ip.is_loopback())
-}
-
 type Send = Box<dyn Fn(&str, &str, &Value) -> Result<u16> + std::marker::Send + Sync>;
 
 pub struct House {
@@ -79,7 +68,7 @@ impl House {
         let (Some(link), Some(device)) = (&self.link, device) else {
             return Err(Plain::error(format!("But {name} isn't on my list of things I may switch.")));
         };
-        if !is_safe(&link.url) {
+        if !web::keeps_a_key_safe(&link.url) {
             return Err(Plain::error("But the address of my smart home isn't a safe one."));
         }
         let mut body = json!({"entity_id": device.id});

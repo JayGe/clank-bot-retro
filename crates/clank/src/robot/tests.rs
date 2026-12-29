@@ -29,7 +29,7 @@ impl Ears for Said {
     }
 }
 
-type Heard = Arc<Mutex<Vec<String>>>;
+pub type Heard = Arc<Mutex<Vec<String>>>;
 
 struct Loud(Heard);
 

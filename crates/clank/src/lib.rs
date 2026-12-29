@@ -7,7 +7,10 @@ pub mod checkup;
 pub mod config;
 pub mod dials;
 pub mod face;
+pub mod friends;
+pub mod gadgets;
 pub mod house;
+pub mod mcp;
 pub mod neck;
 pub mod phone;
 pub mod rivals;
@@ -17,6 +20,7 @@ pub mod speech;
 pub mod state;
 pub mod store;
 pub mod timers;
+pub mod visitors;
 pub mod weather;
 pub mod web;
 

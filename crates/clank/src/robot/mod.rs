@@ -1,4 +1,5 @@
 mod answering;
+mod company;
 mod eyes;
 mod mind;
 mod phrases;
@@ -15,7 +16,7 @@ pub use crate::robot::eyes::Eyes;
 pub use crate::robot::mind::Mind;
 use crate::robot::phrases::{is_enough, is_for_him, is_goodbye, is_yes};
 use crate::robot::shared::title;
-pub use crate::robot::shared::{Event, Shared};
+pub use crate::robot::shared::{Event, Shared, Visit};
 use crate::state::{Card, Mood, Phase, Rest, View};
 use anyhow::Result;
 use jiff::ZonedDateTime;
@@ -184,7 +185,7 @@ impl Robot {
                 self.shared.change(|view| view.rest = rest);
                 Ok(())
             }
-            Event::Rival(_) | Event::Back(_) | Event::Morning(_) if resting => Ok(()),
+            Event::Rival(_) | Event::Back(_) | Event::Morning(_) | Event::Visit(_) if resting => Ok(()),
             event => {
                 self.wake_up();
                 self.act(event)
@@ -211,6 +212,7 @@ impl Robot {
                 Ok(())
             }
             Event::Rival(rival) => self.resent(rival),
+            Event::Visit(visit) => self.visited(&visit),
             Event::Noticed(words) => {
                 self.point_out(&words);
                 Ok(())

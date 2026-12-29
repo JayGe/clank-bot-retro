@@ -39,6 +39,17 @@ pub fn pieces(text: &str) -> Vec<Piece<'_>> {
     found
 }
 
+pub fn quoted(words: &str) -> String {
+    let harmless = |letter: char| match letter {
+        '[' | '<' => '(',
+        ']' | '>' => ')',
+        '"' => '\'',
+        letter if letter.is_whitespace() || letter.is_control() => ' ',
+        letter => letter,
+    };
+    format!("\"{}\"", words.chars().map(harmless).collect::<String>())
+}
+
 pub fn bare(word: &str) -> String {
     word.chars().filter(|letter| letter.is_alphanumeric()).flat_map(char::to_lowercase).collect()
 }

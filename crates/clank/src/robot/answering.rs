@@ -92,6 +92,9 @@ impl Robot {
         if reply.watch == Some(true) && !self.notice {
             self.speak(WATCHING_IS_OFF, WATCHING_IS_OFF);
         }
+        if let Some((friend, topic)) = &reply.friend {
+            self.chat_with(friend, topic)?;
+        }
         if reply.off {
             self.mind.asked_to_turn_off = true;
             self.speak(REALLY_OFF, REALLY_OFF);

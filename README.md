@@ -28,6 +28,9 @@ He also holds a grudge against every smart speaker in your house.
 - **Runs your Grok Bots.** "Have my chief of staff find a dentist." He passes it on and tells you when the answer comes.
   Each person at home can have [their own](docs/grok-bots.md#a-bot-for-one-person).
 - **Switches the lights.** "Turn the desk lamp off." He runs the lamps, plugs and scenes you [put on his list](docs/smart-home.md).
+- **Uses your gadgets.** "What's the thermostat at?" He can use [any device or service with an MCP server](docs/gadgets.md)
+  that you put on his list.
+- **Chats with other Clanks.** "Talk to Pip about coffee." [Two of them](docs/gadgets.md#another-clank) hold the conversation aloud.
 - **Starts your day.** A good morning by name, with the weather. Between talks he shows the time.
 - **Uses the AI you like.** Grok, ChatGPT, Claude or one on your own computer. Say "switch to Claude" and he keeps his
   voice, his memories and his attitude.
@@ -88,6 +91,7 @@ flowchart LR
     end
     Clank <-->|words, and a photo when you ask| AI[Grok, ChatGPT, Claude<br/>or your own AI]
     Clank <-->|jobs and answers| Bots[Your Grok Bots]
+    Clank <-->|only what you list| Gadgets[Your gadgets<br/>and other Clanks]
     Phone[Your iPhone] -->|notifications, over Bluetooth| Clank
 ```
 
@@ -105,6 +109,8 @@ welcome: [start here](CONTRIBUTING.md).
 [GPTARS](https://github.com/poboisvert/GPTARS_Interstellar), and the
 [TARS replica by Charles Diaz](https://www.hackster.io/charlesdiaz/how-to-build-your-own-replica-of-tars-from-interstellar-224833)
 it grew from, are why this robot exists. Clank's design and software are his own.
+
+The idea to let him use gadgets and chat with other Clanks came from Andrew Coon ([@BotsDreamToo](https://x.com/BotsDreamToo)).
 
 ## Support Clank
 

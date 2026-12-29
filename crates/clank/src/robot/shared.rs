@@ -8,8 +8,16 @@ use jiff::ZonedDateTime;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Instant;
 
 const MOST_WAITING: usize = 20;
+
+pub struct Visit {
+    pub from: String,
+    pub words: String,
+    pub came: Instant,
+    pub answer: mpsc::SyncSender<String>,
+}
 
 pub enum Event {
     Talk,
@@ -19,6 +27,7 @@ pub enum Event {
     Noticed(String),
     Ring(String),
     Rival(&'static str),
+    Visit(Visit),
     Card { card: Card, aloud: bool, job: Option<String> },
     Quit,
 }
@@ -212,6 +221,15 @@ impl Shared {
             self.show(from, title, text, aloud, None);
         }
         room
+    }
+
+    pub fn is_free(&self) -> bool {
+        let view = lock(&self.view);
+        view.phase == Phase::Idle && view.rest == Rest::Awake && !view.muted
+    }
+
+    pub fn visit(&self, visit: Visit) {
+        self.tell(Event::Visit(visit));
     }
 
     pub(super) fn card_taken(&self) {
