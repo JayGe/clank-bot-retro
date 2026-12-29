@@ -117,6 +117,13 @@ The idea to let him use gadgets and chat with other Clanks came from Andrew Coon
 Clank is free and open source. The best ways to help are to star the repo, build your own, share photos of it, and
 report anything that doesn't fit or work.
 
+## Community-launched token
+A community token was launched on pump.fun and creator fees were routed to this GitHub.
+I did not create or launch it. I’ve claimed some fees and am using them for Clank development.
+This is not an official token, I’m not promoting it, and this note is temporary while things settle.
+The project is the open-source robot.
+Contract (for reference only): 6jQc5gPrhEQwQFztyvhNMTdJABNmdzYVWu95cKaVpump
+
 ## License
 
 [Apache 2.0](LICENSE). The name listener is from k2-fsa, the face finder is YuNet, the print watcher is from
