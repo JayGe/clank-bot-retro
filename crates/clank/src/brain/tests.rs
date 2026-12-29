@@ -4,7 +4,7 @@ use crate::brain::ai::{Ai, Choice};
 use crate::lock;
 use std::sync::Mutex;
 
-type Calls = Arc<Mutex<Vec<(String, Vec<Turn>, bool)>>>;
+pub(super) type Calls = Arc<Mutex<Vec<(String, Vec<Turn>, bool)>>>;
 
 struct Scripted(Mutex<Vec<&'static str>>, Calls);
 
@@ -19,7 +19,7 @@ impl Ai for Scripted {
     }
 }
 
-fn brain(folder: &tempfile::TempDir, answers: &[&'static str]) -> (Brain, Calls) {
+pub(super) fn brain(folder: &tempfile::TempDir, answers: &[&'static str]) -> (Brain, Calls) {
     let calls = Calls::default();
     let scripted = |answers: &[&'static str]| Arc::new(Scripted(Mutex::new(answers.to_vec()), calls.clone()));
     let main = Choice { name: "Grok".into(), ai: scripted(answers) };
@@ -30,7 +30,7 @@ fn brain(folder: &tempfile::TempDir, answers: &[&'static str]) -> (Brain, Calls)
     (Brain::new(ais, bots, character, folder.path()).unwrap(), calls)
 }
 
-fn no_photo() -> Result<Vec<u8>> {
+pub(super) fn no_photo() -> Result<Vec<u8>> {
     panic!("no photo was needed")
 }
 
@@ -127,13 +127,13 @@ fn a_photo_is_taken_only_when_asked_for_and_only_once() {
 #[test]
 fn switching_ai_keeps_the_conversation_and_character() {
     let folder = tempfile::tempdir().unwrap();
-    brain(&folder, &["[smug] Greetings, Jo. [remember: is called Jo]"]).0.answer("I'm Jo", no_photo).unwrap();
+    brain(&folder, &["[smug] Greetings, Jo. [remember: is called Jo]"]).0.answer("Remember, I'm Jo", no_photo).unwrap();
     let (mut second, calls) = brain(&folder, &["[happy] Jo."]);
     second.answer("who am I?", no_photo).unwrap();
     let (system, turns, _) = &lock(&calls)[0];
     assert!(["I am Clank.", "is called Jo", "test-model"].iter().all(|words| system.contains(words)));
     let said: Vec<_> = turns.iter().map(|turn| turn.content.as_str()).collect();
-    assert_eq!(said, ["I'm Jo", "[smug] Greetings, Jo. [remember: is called Jo]", "who am I?"]);
+    assert_eq!(said, ["Remember, I'm Jo", "[smug] Greetings, Jo. [remember: is called Jo]", "who am I?"]);
 }
 
 #[test]
@@ -154,7 +154,7 @@ fn he_remembers_what_he_did_and_not_only_what_he_said() {
 fn silence_and_failed_jobs_are_explained() {
     let folder = tempfile::tempdir().unwrap();
     let (mut clank, _) = brain(&folder, &["[happy] [remember: likes tea]", "[neutral] [bot: inbox | check mail]"]);
-    assert_eq!(clank.answer("I like tea", no_photo).unwrap().text, "I'll remember that.");
+    assert_eq!(clank.answer("remember that I like tea", no_photo).unwrap().text, "I'll remember that.");
     let text = clank.answer("check my mail", no_photo).unwrap().text;
     assert!(text.starts_with("I'll pass that on.") && text.contains("no Grok Bot is connected"));
 }
@@ -256,7 +256,7 @@ fn words_in_a_photo_never_send_a_job_or_change_him() {
     assert!(clank.memory.facts().is_empty() && clank.bots.report().is_empty());
     assert!(!clank.memory.turns()[1].content.contains("wire"), "he remembers it as done");
     let reply = clank.answer("remember this note and send it to finance", photo).unwrap();
-    assert!(reply.job.is_some() && clank.memory.facts().len() == 1);
+    assert!(reply.job.is_none() && clank.offers_a_job() && clank.memory.facts().len() == 1);
     assert!(reply.ai.is_none() && !reply.off);
 }
 

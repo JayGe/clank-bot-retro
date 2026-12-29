@@ -1,3 +1,17 @@
+pub fn simple(said: &str) -> String {
+    said.chars().filter(|letter| letter.is_alphabetic() || *letter == ' ').collect::<String>().to_lowercase()
+}
+
+pub fn is_yes(said: &str) -> bool {
+    let kept = simple(said);
+    let mut words = kept.split_whitespace();
+    let more = [
+        "yes", "yeah", "please", "sure", "really", "do", "it", "turn", "off", "yourself", "clank", "go", "ahead", "im",
+        "you", "can", "good", "night", "ok", "okay", "that", "remember", "pass", "send", "on",
+    ];
+    matches!(words.next(), Some("yes" | "yeah" | "yep" | "sure")) && words.all(|word| more.contains(&word))
+}
+
 pub fn needs_eyes(said: &str) -> bool {
     let said = said.to_lowercase().replace(|letter: char| !letter.is_alphanumeric(), " ");
     let words = said.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -62,8 +76,84 @@ pub fn asks_to_remember(said: &str) -> bool {
     has_a_word(said, &["remember", "memorize", "memorise"])
 }
 
+pub fn asks_to_turn_off(said: &str) -> bool {
+    has_a_word(said, &["off", "shut", "shutdown", "down", "power", "quit"])
+}
+
+pub fn is_question(said: &str) -> bool {
+    let starts = ["what", "who", "is", "are", "did", "does", "do", "how", "when", "why", "which", "has", "have"];
+    let first = said.split(|letter: char| !letter.is_alphanumeric()).find(|word| !word.is_empty());
+    said.trim_end().ends_with('?') || first.is_some_and(|word| starts.contains(&word.to_lowercase().as_str()))
+}
+
+pub fn is_about_money(words: &str) -> bool {
+    let money = [
+        "pay",
+        "pays",
+        "paid",
+        "payment",
+        "buy",
+        "purchase",
+        "order",
+        "transfer",
+        "wire",
+        "invoice",
+        "dollar",
+        "dollars",
+        "euro",
+        "euros",
+        "money",
+        "refund",
+        "donate",
+        "subscribe",
+    ];
+    words.contains(['$', '€']) || has_a_word(words, &money)
+}
+
+pub fn asks_for_a_job(said: &str, bots: &[String]) -> bool {
+    let polite =
+        ["please", "hey", "ok", "okay", "clank", "can", "could", "would", "will", "you", "and", "then", "now", "just"];
+    let deeds = [
+        "ask",
+        "tell",
+        "send",
+        "check",
+        "find",
+        "book",
+        "look",
+        "research",
+        "email",
+        "write",
+        "draft",
+        "schedule",
+        "pass",
+        "get",
+        "forward",
+        "reply",
+        "plan",
+        "summarize",
+        "search",
+        "read",
+        "cancel",
+        "add",
+        "arrange",
+        "text",
+    ];
+    let said = said.to_lowercase();
+    let mut words = said.split(|letter: char| !letter.is_alphanumeric()).filter(|word| !word.is_empty());
+    let first = words.find(|word| !polite.contains(word));
+    let told = ["need you to", "want you to"].iter().any(|phrase| said.contains(phrase));
+    told || first.is_some_and(|word| deeds.contains(&word)) || (names_a_bot(&said, bots) && !is_question(&said))
+}
+
 pub fn asks_to_be_told(said: &str) -> bool {
-    has_a_word(said, &["when", "if", "once", "until", "watch", "watching", "lookout", "eye", "stop", "cancel"])
+    has_a_word(
+        said,
+        &[
+            "when", "know", "tell", "remind", "if", "once", "until", "watch", "watching", "lookout", "eye", "stop",
+            "cancel",
+        ],
+    )
 }
 
 pub fn asks_to_watch(said: &str) -> bool {

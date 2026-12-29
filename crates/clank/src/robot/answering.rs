@@ -85,9 +85,13 @@ impl Robot {
         self.ears.record_and_tell(patience, &shared.stop, &shared.meter, &mut think_ahead)
     }
 
-    pub(super) fn respond(&mut self, said: &str) -> Result<()> {
+    pub(super) fn respond(&mut self, said: &str) -> Result<bool> {
         let began = Instant::now();
         let reply = self.think_and_speak(said)?;
+        if reply.silent {
+            self.shared.change(|view| view.caption.clear());
+            return Ok(true);
+        }
         println!("answered and spoken in {:.1}s", began.elapsed().as_secs_f32());
         if reply.watch == Some(true) && !self.notice {
             self.speak(WATCHING_IS_OFF, WATCHING_IS_OFF);
@@ -105,7 +109,7 @@ impl Robot {
                 *view = View { rest: Rest::Asked, muted: view.muted, wake: view.wake.take(), ..View::default() };
             });
         }
-        Ok(())
+        Ok(false)
     }
 
     fn think_and_speak(&mut self, said: &str) -> Result<Reply> {
@@ -140,6 +144,9 @@ impl Robot {
                 say(&first.spoken);
             });
             let reply = reply.map(|mut reply| {
+                if reply.silent {
+                    return reply;
+                }
                 let may_watch = notice && brain.dials.watching() && !lock(&shared.view).muted;
                 act_on_sight(&mut reply, may_watch, eyes);
                 show(&reply);

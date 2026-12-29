@@ -106,12 +106,17 @@ impl Skill {
     fn fill(&self, words: &str) -> Option<Map<String, Value>> {
         let mut filled = Map::new();
         for part in words.split(';').map(str::trim).filter(|part| !part.is_empty()) {
-            let (name, value) = part.split_once('=')?;
+            let (name, value) = part.split_once('=').unwrap_or((self.only_needed()?, part));
             let field = self.fields.iter().find(|field| field.name == name.trim())?;
             filled.insert(field.name.clone(), field.value(value.trim())?);
         }
         let whole = self.fields.iter().all(|field| !field.needed || filled.contains_key(&field.name));
         whole.then_some(filled)
+    }
+
+    fn only_needed(&self) -> Option<&str> {
+        let mut needed = self.fields.iter().filter(|field| field.needed);
+        needed.next().filter(|_| needed.next().is_none()).map(|field| field.name.as_str())
     }
 
     fn example(&self, gadget: &str) -> String {
@@ -322,6 +327,7 @@ pub mod tests {
         let (gadgets, calls) = thermostat("ok");
         gadgets.use_one("Thermostat", "set_temperature", "degrees=21.5; room=Attic").unwrap();
         gadgets.use_one("thermostat", "get_temperature", "").unwrap();
+        gadgets.use_one("thermostat", "set_temperature", "19").unwrap();
         for (gadget, tool, words) in [
             ("thermostat", "erase_everything", ""),
             ("oven", "set_temperature", "degrees=21"),
@@ -336,6 +342,7 @@ pub mod tests {
         let sent = [
             ("set_temperature".to_owned(), json!({"degrees": 21.5, "room": "attic"})),
             ("get_temperature".to_owned(), json!({})),
+            ("set_temperature".to_owned(), json!({"degrees": 19.0})),
         ];
         assert_eq!(*lock(&calls), sent);
     }

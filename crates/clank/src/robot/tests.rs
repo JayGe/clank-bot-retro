@@ -78,8 +78,9 @@ impl Ai for Echo {
             ("stop watching for my print", _) => Ok("[sad] Fine. [when: off]".into()),
             ("tell me when my print is done", _) => Ok("[happy] Sure. [when: stops | It's done.]".into()),
             ("off", _) => Ok("[sad] If I must. [off]".into()),
+            ("and now the weather with dana", _) => Ok("[silent] [timer: 10m | x]".into()),
             ("night", _) => Ok("[sleepy] Good night. [sleep]".into()),
-            ("mail", _) => Ok("[smug] My staff will do it. [bot: inbox | check mail]".into()),
+            ("check my mail", _) => Ok("[smug] My staff will do it. [bot: inbox | check mail]".into()),
             _ => Ok("[smug] [sigh] Indeed.".into()),
         }
     }
@@ -149,6 +150,15 @@ fn a_conversation_speaks_the_sounds_and_shows_the_words() {
 }
 
 #[test]
+fn he_says_nothing_to_the_television_and_stops_listening() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _, heard, _) = robot(&folder, "and now the weather with dana");
+    clank.brain.follows_up = true;
+    assert!(clank.respond("and now the weather with dana").unwrap(), "he kept listening");
+    assert!(lock(&heard).is_empty() && clank.shared.view().caption.is_empty());
+}
+
+#[test]
 fn a_photo_is_shown_while_it_is_described() {
     let folder = tempfile::tempdir().unwrap();
     let (mut clank, _, heard, _) = robot(&folder, "look");
@@ -160,7 +170,7 @@ fn a_photo_is_shown_while_it_is_described() {
 #[test]
 fn a_bot_job_goes_out_and_its_question_and_answer_come_back() {
     let folder = tempfile::tempdir().unwrap();
-    let (mut clank, events, heard, web) = robot(&folder, "mail");
+    let (mut clank, events, heard, web) = robot(&folder, "check my mail");
     clank.handle(Event::Talk);
     assert_eq!(lock(&web.1)[0].0, "inbox");
     assert_eq!(clank.shared.view().staff, "Inbox is working");

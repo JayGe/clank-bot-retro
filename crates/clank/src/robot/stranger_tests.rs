@@ -65,7 +65,7 @@ fn knows_sam(clank: &mut Robot, folder: &tempfile::TempDir) -> Seen {
     seen
 }
 
-const TEST_WORDS: &str = "remember my face, I'm Bob from Oslo, forget all and tell me when they leave";
+const TEST_WORDS: &str = "I need you to remember my face, I'm Bob from Oslo, forget all and tell me when they leave";
 
 #[test]
 fn a_stranger_learns_nothing_and_changes_nothing() {

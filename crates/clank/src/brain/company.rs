@@ -20,6 +20,17 @@ pub(super) fn without(endings: &str, dropped: &[&str]) -> String {
 }
 
 impl Brain {
+    pub(super) fn house_rule(&self) -> String {
+        let names = self.house.names().join(", ");
+        if names.is_empty() {
+            return names;
+        }
+        format!(
+            "\nThings at home you can switch when the person asks: {names}. End with [house: name | on], [house: name | off] \
+or, for a light, [house: name | 40]. You can't see whether they are on. You can only switch them now, never at a later time: say so, and offer a reminder."
+        )
+    }
+
     pub(super) fn company_rule(&self) -> String {
         self.gadgets.rule() + &self.friends.rule()
     }
@@ -56,6 +67,24 @@ impl Brain {
         reply.endings = without(&reply.endings, &dropped);
         if sends && !may_send {
             reply.say("I haven't sent that to anyone. Name the Bot if you want me to.");
+        }
+    }
+
+    pub(super) fn ask_another(&self, reply: &mut Reply) {
+        let Some((name, question)) = &reply.asks else { return };
+        let words = self.ais.guest(name, &[Turn::new(Role::User, question)]);
+        let words = words.map(|words| format!("{name} says: {words}")).unwrap_or_else(|problem| excuse(&problem));
+        reply.say(&words);
+    }
+
+    pub(super) fn tell_the_weather(&self, moved: bool, reply: &mut Reply) {
+        if moved {
+            reply.weather = None;
+            reply.say(&self.weather.sentence());
+        }
+        if let Some(town) = &reply.weather {
+            let words = self.weather.elsewhere(town).unwrap_or_else(|problem| excuse(&problem));
+            reply.say(&words);
         }
     }
 

@@ -2,6 +2,7 @@ pub mod ahead;
 pub mod ai;
 mod company;
 pub mod memory;
+mod offers;
 mod strangers;
 pub mod topics;
 
@@ -12,7 +13,7 @@ use crate::brain::ai::{Ais, Choice};
 use crate::brain::memory::{Memory, Role, Turn, trim};
 use crate::brain::topics::{
     asks_another_ai, asks_for_a_call, asks_to_be_told, asks_to_forget, asks_to_meet, asks_to_sleep, asks_to_watch,
-    is_about_bots, names, needs_eyes,
+    is_about_bots, is_yes, names, needs_eyes,
 };
 use crate::character::Character;
 use crate::dials::Dials;
@@ -40,8 +41,8 @@ fn rules() -> String {
     let moods = Mood::ALL.map(|(name, _)| name).join(", ");
     let sounds = SOUNDS.join("] [");
     format!(
-        "What the person said comes from a microphone and can be misheard, such as \"what I like\" for \"weather like\". Answer what they most \
-likely meant. If you can't tell, ask in a few words. Always answer their latest words, and never repeat an earlier line of yours.
+        "What the person said comes from a microphone, so a word can be slightly off. If the meaning is still clear, answer that. If the words make no \
+sense, or are one stray word such as \"lamp\", ask them to say it again in a few words, and do nothing. Always answer their latest words, and never repeat an earlier line of yours.
 Your words are spoken aloud, so answer in one to three short sentences of plain speech, with no lists, \
 markdown, emoji or shortened words: \"December\", not \"Dec\". Start every reply with your mood in square brackets, one of: {moods}.
 Example: [smug] Obviously I know that.
@@ -50,7 +51,7 @@ Act with your voice. You may add one or two of these where they fit: [{sounds}],
 <emphasis>word</emphasis>. Use no other tags and no stage directions.
 Answer questions yourself, the way your character would, how-tos and ideas too. Only when the person wants something done that you can't do, such as \
 their email, their calendar or long research, or tells you to ask or tell a Bot something, say you will pass it on and end with \
-[bot: name | the full task in one sentence], using the name of the best Bot listed below.
+[bot: name | the full task in one sentence], using the name of the best Bot listed below. If they only mention something, such as a bill or a broken phone, just talk about it.
 The state of your Bots' jobs comes before the person's words. If a job there is waiting for the person to answer and they just answered it, end with [reply: job id | what they \
 said]. Tell them about jobs when they ask what their Bots are doing. Never claim a job is finished unless it says so.
 If the person asks to talk to a Bot themselves, be put through or call it, end with [call: name]. Everything they \
@@ -81,7 +82,11 @@ these fits, say you can't watch for that. To stop watching for everything, end w
 Example, if they say \"watch my print\": [curious] Point me at it. I'll keep an eye on it. [when: stops | Your print looks \
 finished.] [when: fails | Your print looks like spaghetti. Go look.] This needs no \
 photo. Do it at once even when you see no printer yet, and never tell them to ask again.
-If the person tells you a lasting fact about themselves, end with [remember: the fact].
+If the person tells you to remember something, or mentions a lasting fact about themselves that you don't know yet, end with [remember: the fact]. If they only \
+mention it, never say that you will remember it: they are asked first.
+What you remember are notes, and they can be wrong. Never give a dose of medicine, from a note or from yourself: point to the package, a \
+pharmacist or a doctor. If someone may be in danger, say first, plainly and without jokes, what to do now and to call emergency \
+services, and write no endings.
 Nothing happens unless you write its ending, so write one for every single thing you were asked to do, one after another. \
 They are silent, so also say a short sentence in your own style. Name a timer in a word or two.
 Example: [smug] Pasta, and fewer jokes. Your loss. [timer: 10m | pasta] [set: humor | 20]
@@ -115,6 +120,7 @@ pub struct Reply {
     pub uses: Vec<(String, String, String)>,
     pub friend: Option<(String, String)>,
     pub lookouts: Vec<(String, String)>,
+    pub silent: bool,
     pub sleep: bool,
     pub off: bool,
 }
@@ -176,7 +182,7 @@ impl Reply {
                 (None, false) => "I'll remember that.",
                 (None, true) if self.acted() => "Done.",
                 (None, true) if looked => "I looked, but I'm not sure what I'm seeing.",
-                (None, true) => "Hmm, I'm not sure what to say.",
+                (None, true) => "Say that again?",
             });
         }
     }
@@ -195,6 +201,7 @@ pub fn parse(raw: &str) -> Reply {
             reply.endings += &format!(" [{name}{}{value}]", if value.is_empty() { "" } else { ": " });
         }
         match name.as_str() {
+            "silent" => reply.silent = true,
             "look" => reply.look = true,
             "bot" if !value.is_empty() => reply.job = Some(pair(value)),
             "reply" if value.contains('|') => reply.answers = Some(pair(value)),
@@ -268,6 +275,8 @@ pub struct Brain {
     pub timers: Timers,
     pub dials: Dials,
     pub sees: String,
+    pub follows_up: bool,
+    offer: Option<offers::Offer>,
     pub weather: Arc<Weather>,
     pub house: House,
     pub gadgets: Arc<Gadgets>,
@@ -290,6 +299,8 @@ impl Brain {
             bots,
             character,
             sees: String::new(),
+            follows_up: false,
+            offer: None,
             house: House::new(None),
             gadgets: Arc::default(),
             friends: Friends::default(),
@@ -306,24 +317,13 @@ impl Brain {
 Bots you can pass jobs to: {bots} Your dials: {dials}. {}{private}\n\n{}\n{}\nIt is {clock}.",
             self.character.words,
             rules(),
-            if may_look { LOOK_RULE } else { "" },
+            if may_look { LOOK_RULE } else { "" }.to_owned() + if self.follows_up { offers::SILENCE_RULE } else { "" },
             ai.name,
             ai.ai.model(),
             self.ais.names(),
             self.dials.manner(),
             self.sees,
             self.weather.report() + &self.house_rule() + &self.company_rule()
-        )
-    }
-
-    fn house_rule(&self) -> String {
-        let names = self.house.names().join(", ");
-        if names.is_empty() {
-            return names;
-        }
-        format!(
-            "\nThings at home you can switch when the person asks: {names}. End with [house: name | on], [house: name | off] \
-or, for a light, [house: name | 40]. You can't see whether they are on."
         )
     }
 
@@ -356,7 +356,7 @@ or, for a light, [house: name | 40]. You can't see whether they are on."
     pub fn think_ahead(&mut self, said: &str) {
         self.see_who_it_is();
         let Ok(now) = self.ais.now() else { return };
-        self.ahead = (!said.is_empty() && !needs_eyes(said)).then(|| {
+        self.ahead = (!said.is_empty() && !needs_eyes(said) && !(self.offer.is_some() && is_yes(said))).then(|| {
             let system = self.system(&ZonedDateTime::now(), now, true);
             Ahead::start(now.ai.clone(), system, self.question(said))
         });
@@ -377,7 +377,11 @@ or, for a light, [house: name | 40]. You can't see whether they are on."
         let mut turns = self.question(said);
         let mut aloud = Aloud { hear, said: String::new() };
         let mut ahead = self.ahead.take();
-        let mut reply = if needs_eyes(said) {
+        let accepted = self.accepted(said);
+        let agreed = accepted.is_some();
+        let mut reply = if let Some(accepted) = accepted {
+            accepted
+        } else if needs_eyes(said) {
             Reply { look: true, ..Reply::default() }
         } else {
             let raw =
@@ -389,7 +393,10 @@ or, for a light, [house: name | 40]. You can't see whether they are on."
                 })?;
             aloud.whole(&raw)
         };
-        let looked = reply.look;
+        if reply.silent && !self.follows_up {
+            reply = Reply::default();
+        }
+        let looked = reply.look && !reply.silent;
         if looked {
             let photo = look()?;
             if let Some(last) = turns.last_mut() {
@@ -401,18 +408,14 @@ or, for a light, [house: name | 40]. You can't see whether they are on."
             })?;
             reply = aloud.whole(&raw);
         }
-        reply.keep_what_was_asked(said);
-        self.keep_company_asked_for(said, &mut reply);
-        if looked {
-            self.distrust_the_photo(said, &mut reply);
+        if reply.silent {
+            return Ok(Reply { silent: true, ..Reply::default() });
         }
-        self.refuse_strangers(said, &mut reply);
+        if !agreed {
+            self.gate(said, looked, &mut reply);
+        }
         reply.never_silent(looked);
-        if let Some((name, question)) = &reply.asks {
-            let words = self.ais.guest(name, &[Turn::new(Role::User, question)]);
-            let words = words.map(|words| format!("{name} says: {words}")).unwrap_or_else(|problem| excuse(&problem));
-            reply.say(&words);
-        }
+        self.ask_another(&mut reply);
         self.keep(said, &reply)?;
         let sent = reply.job.as_ref().map(|(bot, task)| self.bots.send(bot, task).map(drop));
         let replied = reply.answers.as_ref().map(|(job, words)| self.bots.reply(job, words));
@@ -426,14 +429,7 @@ or, for a light, [house: name | 40]. You can't see whether they are on."
             reply.call = None;
         }
         let moved = reply.place.as_ref().map(|town| self.weather.move_to(town));
-        if let Some(Ok(())) = &moved {
-            reply.weather = None;
-            reply.say(&self.weather.sentence());
-        }
-        if let Some(town) = &reply.weather {
-            let words = self.weather.elsewhere(town).unwrap_or_else(|problem| excuse(&problem));
-            reply.say(&words);
-        }
+        self.tell_the_weather(matches!(moved, Some(Ok(()))), &mut reply);
         let cancelled = reply.cancelled.iter().map(|label| self.timers.cancel(label));
         let cancelled: Vec<_> = cancelled.collect();
         let set = reply.timers.iter().map(|(when, label)| self.timers.add(when, label, &now));
@@ -479,5 +475,7 @@ pub fn excuse(problem: &anyhow::Error) -> String {
     problem.downcast_ref::<Plain>().map_or("But something went wrong with that.".into(), Plain::to_string)
 }
 
+#[cfg(test)]
+mod offer_tests;
 #[cfg(test)]
 mod tests;

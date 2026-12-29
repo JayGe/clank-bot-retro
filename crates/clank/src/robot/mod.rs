@@ -11,10 +11,11 @@ use crate::audio::ears::Ears;
 use crate::audio::name::without_name;
 use crate::audio::voice::Voice;
 use crate::brain::Brain;
+use crate::brain::topics::is_yes;
 use crate::lock;
 pub use crate::robot::eyes::Eyes;
 pub use crate::robot::mind::Mind;
-use crate::robot::phrases::{is_enough, is_for_him, is_goodbye, is_noise, is_yes};
+use crate::robot::phrases::{is_enough, is_for_him, is_goodbye, is_noise};
 use crate::robot::shared::title;
 pub use crate::robot::shared::{Event, Shared, Visit};
 use crate::state::{Card, Mood, Phase, Rest, Sender, View};
@@ -300,13 +301,14 @@ impl Robot {
             self.chime(true);
         }
         let patience = if matches!(start, Start::Chat) { CHAT_PATIENCE } else { PATIENCE };
+        self.brain.follows_up = matches!(start, Start::Chat);
         self.watch(true);
         self.shared.take_nod();
         let sound = self.listen(patience, matches!(start, Start::Called))?;
         if lock(&self.shared.view).muted || self.shared.leaving() {
             return Ok(None);
         }
-        let nodded = self.shared.take_nod() && !self.mind.asked_to_turn_off;
+        let nodded = self.shared.take_nod() && !self.mind.asked_to_turn_off && !self.brain.offers_a_job();
         if matches!(start, Start::Chat) && !nodded && (sound.is_empty() || self.shared.stop.load(Ordering::Relaxed)) {
             return Ok(None);
         }
@@ -360,7 +362,7 @@ impl Robot {
                 self.shared.change(|view| view.mood = Mood::Neutral);
                 self.speak(&words, &words);
             }
-            _ => self.respond(said)?,
+            _ => return self.respond(said),
         }
         Ok(false)
     }

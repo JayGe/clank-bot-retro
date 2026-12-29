@@ -1,8 +1,4 @@
-use crate::brain::topics::needs_eyes;
-
-fn simple(said: &str) -> String {
-    said.chars().filter(|letter| letter.is_alphabetic() || *letter == ' ').collect::<String>().to_lowercase()
-}
+use crate::brain::topics::{needs_eyes, simple};
 
 pub fn is_enough(said: &str) -> bool {
     let enough = ["you", "thank you", "thanks", "thats all", "never mind", "nothing", "stop", "no thanks", "be quiet"];
@@ -12,16 +8,6 @@ pub fn is_enough(said: &str) -> bool {
 pub fn is_noise(said: &str) -> bool {
     let scraps = ["a", "the", "an", "oh", "ah", "um", "uh", "hm", "hmm", "huh", "so", "and", "but", "ok", "okay"];
     !said.contains(char::is_numeric) && simple(said).split_whitespace().all(|word| scraps.contains(&word))
-}
-
-pub fn is_yes(said: &str) -> bool {
-    let kept = simple(said);
-    let mut words = kept.split_whitespace();
-    let more = [
-        "yes", "yeah", "please", "sure", "really", "do", "it", "turn", "off", "yourself", "clank", "go", "ahead", "im",
-        "you", "can", "good", "night", "ok", "okay",
-    ];
-    matches!(words.next(), Some("yes" | "yeah" | "yep" | "sure")) && words.all(|word| more.contains(&word))
 }
 
 pub fn is_goodbye(said: &str, name: &str) -> bool {
@@ -45,6 +31,7 @@ pub fn is_for_him(said: &str, name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::brain::topics::is_yes;
 
     #[test]
     fn only_a_real_goodbye_ends_a_call() {

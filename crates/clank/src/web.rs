@@ -52,7 +52,8 @@ pub fn ask(url: &str, headers: &[(&str, &str)], body: &Value) -> Result<Answer> 
     })?;
     match answer.status().as_u16() {
         200 => Ok(answer),
-        401 | 403 => Err(Plain::error("My AI key was not accepted.")),
+        401 => Err(Plain::error("My AI key was not accepted.")),
+        403 => Err(Plain::error("My AI refused to answer that.")),
         429 => Err(Plain::error("My AI account is out of credit or too busy.")),
         other => anyhow::bail!("the AI answered with status {other}"),
     }
