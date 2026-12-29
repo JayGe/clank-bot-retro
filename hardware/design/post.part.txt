@@ -25,6 +25,15 @@ part "Neck post" {
   pan_horn = cut(pan_horn_plan, depth: 9.6 mm, both: true)
   sketch pan_screw_plan on xy(low) { screw = circle(d: 6 mm) }
   pan_screw = cut(pan_screw_plan, depth: 15.6 mm, both: true)
+  // Printed face down without supports. Two thin steps let each ceiling cross the hole in straight lines instead of sagging round it
+  sketch nose_step1_plan on xy(low) { s = circle(d: 13.4 mm) & rect(7.4 mm, 20 mm) }
+  nose_step1 = cut(nose_step1_plan, depth: 3.6 mm, both: true)
+  sketch nose_step2_plan on xy(low) { s = circle(d: 13.4 mm) & rect(7.4 mm, 13.7 mm, center: [0, -3.15 mm]) }
+  nose_step2 = cut(nose_step2_plan, depth: 4 mm, both: true)
+  sketch horn_step1_plan on xy(low) { s = circle(d: 7.4 mm) & rect(7.4 mm, 6 mm) }
+  horn_step1 = cut(horn_step1_plan, depth: 10 mm, both: true)
+  sketch horn_step2_plan on xy(low) { s = circle(d: 7.4 mm) & rect(6 mm, 6 mm) }
+  horn_step2 = cut(horn_step2_plan, depth: 10.4 mm, both: true)
   sketch tilt_nose_plan on yz(7 mm) { nose = circle(d: 13.4 mm, center: [0, axis_z]) + rect(20 mm, 10 mm, center: [0, axis_z + 8 mm]) }
   tilt_nose = cut(tilt_nose_plan, depth: 5.5 mm)
   // Room for the servo's small gear cover through the whole tilt
