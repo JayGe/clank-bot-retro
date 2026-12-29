@@ -41,6 +41,7 @@ pub struct Shared {
     person: Mutex<Option<(f32, f32)>>,
     facing: Mutex<f32>,
     nod: AtomicBool,
+    announced: Mutex<Vec<Job>>,
 }
 
 pub(super) fn title(name: &str) -> String {
@@ -66,11 +67,26 @@ impl Shared {
             person: Mutex::default(),
             facing: Mutex::default(),
             nod: AtomicBool::new(false),
+            announced: Mutex::default(),
         };
-        for job in shared.bots.untold() {
-            shared.announce(&job);
-        }
+        shared.announce_untold();
         shared
+    }
+
+    fn announce_untold(&self) {
+        self.bots.untold().iter().for_each(|job| self.announce(job));
+    }
+
+    pub(super) fn meet(&self, name: Option<&str>) {
+        if self.bots.meet(name) {
+            self.announce_untold();
+        }
+    }
+
+    pub(super) fn may_tell(&self, id: &str) -> bool {
+        let others: Vec<_> = self.bots.untold().into_iter().filter(|job| !self.bots.may_show(job)).collect();
+        lock(&self.announced).retain(|job| !others.iter().any(|other| other.id == job.id));
+        !others.iter().any(|job| job.id == id)
     }
 
     pub fn change(&self, change: impl FnOnce(&mut View)) {
@@ -82,7 +98,7 @@ impl Shared {
         view.loudness = self.meter.get();
         view.clock = ZonedDateTime::now().strftime("%H:%M").to_string();
         view.weather = self.weather.get().map(|weather| weather.label()).unwrap_or_default();
-        let staff = self.bots.open_jobs();
+        let staff = self.bots.open_to_see();
         view.staff = match &view.line {
             Some(bot) if staff.is_empty() => format!("You're talking to {}", title(bot)),
             _ => staff.iter().map(staff_line).collect::<Vec<_>>().join(", "),
@@ -208,6 +224,14 @@ impl Shared {
     }
 
     fn announce(&self, job: &Job) {
+        {
+            let mut announced = lock(&self.announced);
+            if !self.bots.may_show(job) || announced.contains(job) {
+                return;
+            }
+            announced.retain(|other| other.id != job.id);
+            announced.push(job.clone());
+        }
         let (name, id) = (title(&job.bot), Some(job.id.clone()));
         match &job.status {
             Status::Working(_) => {}

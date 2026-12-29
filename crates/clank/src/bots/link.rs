@@ -127,11 +127,28 @@ pub fn for_this_computer(robot: Arc<Shared>) -> Router {
     Router::new().route("/notify", post(notify)).with_state(robot).layer(from_fn(no_web_pages))
 }
 
-pub fn serve(doors: Vec<(u16, Router)>) -> Result<tokio::runtime::Runtime> {
+pub struct Door {
+    port: u16,
+    routes: Router,
+    whole_home: bool,
+}
+
+impl Door {
+    pub fn private(port: u16, routes: Router) -> Self {
+        Self { port, routes, whole_home: false }
+    }
+
+    pub fn for_the_home(port: u16, routes: Router) -> Self {
+        Self { port, routes, whole_home: true }
+    }
+}
+
+pub fn serve(doors: Vec<Door>) -> Result<tokio::runtime::Runtime> {
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
-    for (port, routes) in doors {
+    for Door { port, routes, whole_home } in doors {
+        let place = if whole_home { "0.0.0.0" } else { "127.0.0.1" };
         let listener = runtime
-            .block_on(tokio::net::TcpListener::bind(("127.0.0.1", port)))
+            .block_on(tokio::net::TcpListener::bind((place, port)))
             .map_err(|problem| anyhow::anyhow!("port {port} is busy. Is Clank already running? ({problem})"))?;
         runtime.spawn(async move { axum::serve(listener, routes).await });
     }
@@ -139,14 +156,17 @@ pub fn serve(doors: Vec<(u16, Router)>) -> Result<tokio::runtime::Runtime> {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use crate::robot::Event;
     use crate::robot::tests::robot;
     use serde_json::{Value, json};
+    use std::sync::atomic::{AtomicU16, Ordering};
 
-    fn free_port() -> u16 {
-        std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
+    pub fn free_port() -> u16 {
+        static NEXT: AtomicU16 = AtomicU16::new(20_000);
+        let mut ports = std::iter::repeat_with(|| NEXT.fetch_add(1, Ordering::Relaxed));
+        ports.find(|port| std::net::TcpListener::bind(("127.0.0.1", *port)).is_ok()).unwrap()
     }
 
     fn call(port: u16, key: &str, method: &str, params: Value) -> (u16, Value) {
@@ -171,7 +191,7 @@ mod tests {
         clank.shared.bots.send("finance", "spending?").unwrap();
         let id = clank.shared.bots.open_jobs()[0].id.clone();
         let port = free_port();
-        let _server = serve(vec![(port, for_bots(clank.shared.clone(), "secret"))]).unwrap();
+        let _server = serve(vec![Door::private(port, for_bots(clank.shared.clone(), "secret"))]).unwrap();
         assert_eq!(call(port, "wrong", "tools/list", json!({})).0, 401);
         let tools = call(port, "secret", "tools/list", json!({})).1;
         let mut names: Vec<_> = tools["result"]["tools"].as_array().unwrap().iter().map(|t| &t["name"]).collect();
@@ -197,7 +217,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let (clank, events, _, _) = robot(&folder, "");
         let port = free_port();
-        let _server = serve(vec![(port, for_this_computer(clank.shared.clone()))]).unwrap();
+        let _server = serve(vec![Door::private(port, for_this_computer(clank.shared.clone()))]).unwrap();
         let url = format!("http://127.0.0.1:{port}/notify");
         assert!(ureq::post(&url).content_type("text/plain").send("{\"title\":\"x\"}").is_err());
         assert!(events.try_recv().is_err());

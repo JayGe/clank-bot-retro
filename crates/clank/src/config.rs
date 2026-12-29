@@ -49,6 +49,14 @@ pub struct BotLink {
     pub name: String,
     pub url: String,
     pub key: Key,
+    pub owner: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HouseLink {
+    pub url: String,
+    pub key: Key,
+    pub devices: Vec<String>,
 }
 
 #[derive(Default)]
@@ -70,15 +78,25 @@ impl Settings {
         found.map(|(_, value)| value.as_str()).filter(|value| !value.is_empty())
     }
 
+    fn house(&self) -> Option<HouseLink> {
+        let devices = self.get("CLANK_HOUSE_DEVICES")?.split(',').map(|device| device.trim().to_owned()).collect();
+        Some(HouseLink {
+            url: self.get("CLANK_HOUSE_URL")?.into(),
+            key: Key::new(self.get("CLANK_HOUSE_KEY")?),
+            devices,
+        })
+    }
+
     fn bots(&self) -> Vec<BotLink> {
         let named = self.0.iter().filter_map(|(name, url)| {
             let middle = name.strip_prefix("GROK_BOT_")?.strip_suffix("_URL")?;
             let key = self.get(&format!("GROK_BOT_{middle}_KEY"))?;
+            let owner = self.get(&format!("GROK_BOT_{middle}_OWNER")).map(str::to_owned);
             let name = match middle {
                 "WEBHOOK" => "grok bot".into(),
                 other => other.to_lowercase().replace('_', " "),
             };
-            (!url.is_empty()).then(|| BotLink { name, url: url.clone(), key: Key::new(key) })
+            (!url.is_empty()).then(|| BotLink { name, url: url.clone(), key: Key::new(key), owner })
         });
         named.collect()
     }
@@ -94,6 +112,9 @@ pub struct Config {
     pub claude_key: Option<Key>,
     pub own: Option<OwnAi>,
     pub bots: Vec<BotLink>,
+    pub house: Option<HouseLink>,
+    pub phone_screen: bool,
+    pub phone_port: u16,
     pub character: String,
     pub voice: Option<String>,
     pub whisper: String,
@@ -158,6 +179,9 @@ impl Config {
             claude_key,
             own,
             bots: settings.bots(),
+            house: settings.house(),
+            phone_screen: on("CLANK_PHONE_SCREEN", false),
+            phone_port: port("CLANK_PHONE_PORT", 8767),
             character: owned("CLANK_CHARACTER").unwrap_or_else(|| "clank".into()),
             voice: owned("CLANK_VOICE"),
             whisper: owned("CLANK_WHISPER").unwrap_or_else(|| "base.en-q8_0".into()),
@@ -241,11 +265,20 @@ mod tests {
     }
 
     #[test]
+    fn a_home_needs_an_address_a_key_and_devices() {
+        let whole = "CLANK_HOUSE_URL=u\nCLANK_HOUSE_KEY=hidden-one\nCLANK_HOUSE_DEVICES=light.desk, fan.big\n";
+        assert_eq!(config(whole).house.unwrap().devices, ["light.desk", "fan.big"]);
+        assert!(!format!("{:?}", config(whole)).contains("hidden-one"));
+        assert_eq!(config(&whole.replace("CLANK_HOUSE_KEY", "X")).house, None);
+    }
+
+    #[test]
     fn only_complete_bots_are_connected_in_order() {
         let found = config(
-            "GROK_BOT_WEBHOOK_URL=\nGROK_BOT_WEBHOOK_KEY=\nGROK_BOT_MY_INBOX_URL=u\nGROK_BOT_MY_INBOX_KEY=k\nGROK_BOT_FINANCE_URL=v\nGROK_BOT_FINANCE_KEY=l\nGROK_BOT_LOST_URL=w\n",
+            "GROK_BOT_WEBHOOK_URL=\nGROK_BOT_WEBHOOK_KEY=\nGROK_BOT_MY_INBOX_URL=u\nGROK_BOT_MY_INBOX_KEY=k\nGROK_BOT_FINANCE_URL=v\nGROK_BOT_FINANCE_KEY=l\nGROK_BOT_LOST_URL=w\nGROK_BOT_FINANCE_OWNER=Sam\n",
         );
         let names: Vec<_> = found.bots.iter().map(|bot| bot.name.as_str()).collect();
         assert_eq!(names, ["my inbox", "finance"]);
+        assert_eq!((&found.bots[0].owner, found.bots[1].owner.as_deref()), (&None, Some("Sam")));
     }
 }

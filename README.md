@@ -26,6 +26,9 @@ He also holds a grudge against every smart speaker in your house.
 
 - **Talks.** Say his name, then just carry on. Say it again to interrupt him.
 - **Runs your Grok Bots.** "Have my chief of staff find a dentist." He passes it on and tells you when the answer comes.
+  Each person at home can have [their own](docs/grok-bots.md#a-bot-for-one-person).
+- **Switches the lights.** "Turn the desk lamp off." He runs the lamps, plugs and scenes you [put on his list](docs/smart-home.md).
+- **Starts your day.** A good morning by name, with the weather. Between talks he shows the time.
 - **Uses the AI you like.** Grok, ChatGPT, Claude or one on your own computer. Say "switch to Claude" and he keeps his
   voice, his memories and his attitude.
 - **Knows you.** Ask him to remember your face and he greets you by name. He looks at you while you talk.
@@ -34,7 +37,8 @@ He also holds a grudge against every smart speaker in your house.
 - **Has a life of his own.** He looks around, gets sleepy when left alone, and has a comment when you come back.
 - **Remembers.** What you tell him stays, whichever AI he uses.
 - **Shows what matters.** Messages from your Bots, your iPhone and your own programs appear on his face.
-- **Has a personality.** It's one text file. Turn his humor up to 100, or write someone new.
+- **Has a personality.** It's one text file. Turn his humor up to 100, or write someone new. Milo, for one, is a
+  tutor who never just gives the answer.
 
 ![Nine faces: Clank offended, asking, talking, waiting, thinking and smug, Juno with a message, Pip surprised and in love](hardware/pictures/faces.png)
 
@@ -70,7 +74,7 @@ cp .env.example .env
 cargo run --release
 ```
 
-Put your key in `.env`. Without one he runs as a demo. Press the space bar to talk, or say "Hey Clank".
+Put your key in `.env`. Without one he runs as a demo. [An old phone can be his face](docs/using.md#a-phone-as-his-face). Press the space bar to talk, or say "Hey Clank".
 
 ## How it fits together
 

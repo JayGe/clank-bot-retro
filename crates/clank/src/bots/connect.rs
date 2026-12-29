@@ -180,6 +180,7 @@ clank connector, or the connector may not be turned on for it."
 }
 
 pub fn try_bot(bots: &Bots, name: &str) -> Result<()> {
+    bots.show_everything();
     if !bots.names().iter().any(|known| known.eq_ignore_ascii_case(name)) {
         return Err(Plain::error(format!("There is no Bot called {name}. Run: clank connect {name}")));
     }

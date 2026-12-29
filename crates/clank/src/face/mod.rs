@@ -1,6 +1,7 @@
 mod canvas;
 pub mod desk;
 mod eyes;
+pub mod remote;
 pub mod window;
 
 use crate::face::canvas::{Area, BLACK, Bent, CORAL, GREEN, GREY, RED, Rgb, SOFT, WHITE, Word};

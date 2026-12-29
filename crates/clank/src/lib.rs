@@ -1,4 +1,5 @@
 pub mod audio;
+pub mod body;
 pub mod bots;
 pub mod brain;
 pub mod character;
@@ -6,6 +7,7 @@ pub mod checkup;
 pub mod config;
 pub mod dials;
 pub mod face;
+pub mod house;
 pub mod neck;
 pub mod phone;
 pub mod rivals;

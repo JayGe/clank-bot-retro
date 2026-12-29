@@ -1,6 +1,8 @@
 pub mod connect;
 pub mod link;
+mod owners;
 
+use crate::bots::owners::Owners;
 use crate::config::{BotLink, Key};
 use crate::{Plain, lock, store};
 use anyhow::Result;
@@ -109,7 +111,7 @@ impl NewLink {
         if !one_word(key) || key.starts_with("https://") {
             return Err(Plain::error("That isn't the routine's key."));
         }
-        Ok(Self(BotLink { name: name.into(), url: url.into(), key: Key::new(key) }))
+        Ok(Self(BotLink { name: name.into(), url: url.into(), key: Key::new(key), owner: None }))
     }
 
     pub fn save(&self, settings: &Path) -> Result<()> {
@@ -137,6 +139,7 @@ pub struct Bots {
     web: Box<dyn Post>,
     path: PathBuf,
     jobs: Mutex<Vec<Job>>,
+    owners: Owners,
 }
 
 fn now() -> u64 {
@@ -145,14 +148,48 @@ fn now() -> u64 {
 
 impl Bots {
     pub fn open(links: Links, web: Box<dyn Post>, path: PathBuf) -> Result<Self> {
-        Ok(Self { links, web, jobs: Mutex::new(store::load(&path)?), path })
+        Ok(Self { links, web, jobs: Mutex::new(store::load(&path)?), path, owners: Owners::default() })
     }
 
     pub fn names(&self) -> Vec<String> {
-        (self.links)().into_iter().map(|bot| bot.name).collect()
+        self.allowed().into_iter().map(|bot| bot.name).collect()
+    }
+
+    fn allowed(&self) -> Vec<BotLink> {
+        (self.links)().into_iter().filter(|bot| self.owners.allow(bot)).collect()
+    }
+
+    pub fn others(&self) -> Vec<(String, String)> {
+        let others = (self.links)().into_iter().filter(|bot| !self.owners.allow(bot));
+        others.filter_map(|bot| Some((bot.name, bot.owner?))).collect()
+    }
+
+    pub fn may_show(&self, job: &Job) -> bool {
+        !self.others().iter().any(|(name, _)| *name == job.bot)
+    }
+
+    pub fn meet(&self, name: Option<&str>) -> bool {
+        self.owners.meet(name)
+    }
+
+    pub fn show_everything(&self) {
+        self.owners.trust();
+    }
+
+    pub fn open_to_see(&self) -> Vec<Job> {
+        let others = self.others();
+        self.open_jobs().into_iter().filter(|job| !others.iter().any(|(name, _)| *name == job.bot)).collect()
+    }
+
+    fn refuse_others(&self, name: &str) -> Result<()> {
+        match self.others().into_iter().find(|(bot, _)| bot.eq_ignore_ascii_case(name.trim())) {
+            Some((bot, owner)) => Err(Plain::error(format!("But {bot} belongs to {owner}, and I don't see {owner}."))),
+            None => Ok(()),
+        }
     }
 
     pub fn known(&self, name: &str) -> Result<String> {
+        self.refuse_others(name)?;
         let found = self.names().into_iter().find(|known| known.eq_ignore_ascii_case(name.trim()));
         found.ok_or_else(|| Plain::error(format!("But I don't have a Bot called {name}.")))
     }
@@ -185,7 +222,8 @@ impl Bots {
     }
 
     fn start(&self, name: &str, task: &str, earlier: &[Value]) -> Result<String> {
-        let links = (self.links)();
+        self.refuse_others(name)?;
+        let links = self.allowed();
         let named = links.iter().find(|bot| bot.name.eq_ignore_ascii_case(name));
         let Some(bot) = named.or(links.first()) else {
             return Err(Plain::error("But no Grok Bot is connected yet, so I couldn't send it."));
@@ -233,7 +271,8 @@ impl Bots {
         }) else {
             return Err(Plain::error("But nobody is waiting for that answer any more."));
         };
-        let links = (self.links)();
+        self.refuse_others(&job.bot)?;
+        let links = self.allowed();
         let Some(bot) = links.iter().find(|bot| bot.name == job.bot) else {
             return Err(Plain::error(format!("But {} isn't connected any more.", job.bot)));
         };
@@ -310,8 +349,13 @@ impl Bots {
     }
 
     fn describe(&self, wanted: impl Fn(&Job, u64) -> bool) -> String {
-        let (now, jobs) = (now(), lock(&self.jobs));
-        jobs.iter().filter(|job| wanted(job, now)).map(|job| format!("\n- {}", job.describe(now))).collect()
+        let (now, others, jobs) = (now(), self.others(), lock(&self.jobs));
+        let allowed = |job: &&Job| !others.iter().any(|(name, _)| *name == job.bot);
+        jobs.iter()
+            .filter(allowed)
+            .filter(|job| wanted(job, now))
+            .map(|job| format!("\n- {}", job.describe(now)))
+            .collect()
     }
 }
 
@@ -331,7 +375,7 @@ pub mod tests {
     }
 
     pub fn bots(folder: &tempfile::TempDir, url: &str) -> (Bots, Fake) {
-        let link = |name: &str| BotLink { name: name.into(), url: url.into(), key: Key::new("k") };
+        let link = |name: &str| BotLink { name: name.into(), url: url.into(), key: Key::new("k"), owner: None };
         let web = Fake(Arc::new(Mutex::new(200)), Arc::default());
         let path = folder.path().join("jobs.json");
         let links = vec![link("finance"), link("inbox")];

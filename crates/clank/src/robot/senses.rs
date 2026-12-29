@@ -110,6 +110,9 @@ impl Senses {
                 .take_if(|greeting| nobody_known || now.duration_since(greeting.since) > TIME_FOR_A_NAME);
             (change, visitor.presence.company(), late)
         };
+        if matches!(company, Company::Alone | Company::Bored) {
+            self.shared.meet(None);
+        }
         self.shared.change(|view| {
             view.company = company;
             if view.phase == Phase::Idle && view.card.is_none() {
@@ -131,6 +134,7 @@ impl Senses {
     }
 
     fn who(&self, name: Option<String>) {
+        self.shared.meet(name.as_deref());
         let (greeting, new) = {
             let mut visitor = lock(&self.visitor);
             visitor.name.clone_from(&name);
@@ -169,6 +173,7 @@ impl Senses {
         }
         lock(&self.people).forget(name)?;
         lock(&self.mornings).forget(name)?;
+        self.shared.meet(None);
         let mut visitor = lock(&self.visitor);
         (visitor.name, visitor.announced) = (None, None);
         Ok(())

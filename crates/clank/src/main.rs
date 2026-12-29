@@ -2,13 +2,14 @@ use anyhow::{Context, Result};
 use clank::audio::ears::Whisper;
 use clank::audio::voice::Speaker;
 use clank::bots::connect;
-use clank::bots::link::{self, Note};
+use clank::bots::link::{self, Door, Note};
 use clank::bots::{Bots, Web};
 use clank::brain::Brain;
 use clank::brain::ai::Ais;
 use clank::character::Character;
 use clank::config::{Config, HOME};
-use clank::face::window;
+use clank::face::{remote, window};
+use clank::house::House;
 use clank::neck::motors;
 use clank::robot::{Eyes, Mind, Robot, Shared};
 use clank::sight::camera::{Camera, Lens, to_jpeg};
@@ -32,6 +33,7 @@ clank connect NAME              connect one of your Grok Bots, step by step
 clank bots                      list your Grok Bots and their jobs
 clank bots try NAME             send a Bot a harmless test job
 clank phone                     show your iPhone's notifications, on the robot
+clank screen                    show the address for a phone as his screen
 clank link                      open a public address so Bots can answer, until you press Control-C";
 
 fn bots(config: &Config) -> Result<Arc<Bots>> {
@@ -42,7 +44,9 @@ fn bots(config: &Config) -> Result<Arc<Bots>> {
 
 fn brain(config: &Config, bots: Arc<Bots>) -> Result<Brain> {
     let character = Character::load(config)?;
-    Brain::new(Ais::from_config(config)?, bots, character, &config.data(""))
+    let mut brain = Brain::new(Ais::from_config(config)?, bots, character, &config.data(""))?;
+    brain.house = House::new(config.house.clone());
+    Ok(brain)
 }
 
 fn lens(config: &Config) -> Lens {
@@ -65,10 +69,15 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
     let _ = shared.weather.set(brain.weather.clone());
     Weather::follow(brain.weather.clone());
     let key = store::secret(&config.data("link-key.txt"))?;
-    let doors = link::serve(vec![
-        (config.port, link::for_this_computer(shared.clone())),
-        (config.link_port, link::for_bots(shared.clone(), &key)),
-    ])?;
+    let mut doors = vec![
+        Door::private(config.port, link::for_this_computer(shared.clone())),
+        Door::private(config.link_port, link::for_bots(shared.clone(), &key)),
+    ];
+    if config.phone_screen {
+        let routes = remote::routes(shared.clone(), character.color, &screen_key(config)?)?;
+        doors.push(Door::for_the_home(config.phone_port, routes));
+    }
+    let doors = link::serve(doors)?;
     show_phone(&doors, &shared, &character.name);
     let _lookout = if config.rivals { Some(rivals::watch(&events)?) } else { None };
     if config.wake {
@@ -99,7 +108,13 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
         robot.run(&waiting);
         finished.send(())
     });
-    let shown = window::show(&shared, config, &character, whole_robot, || !working.is_finished());
+    let awake = || !working.is_finished();
+    let shown = if config.phone_screen {
+        remote::show(&shared, config, &character, awake);
+        Ok(())
+    } else {
+        window::show(&shared, config, &character, whole_robot, awake)
+    };
     shared.quit();
     let stopped = done.recv_timeout(FINISH_WITHIN);
     anyhow::ensure!(stopped != Err(RecvTimeoutError::Disconnected), "Clank stopped unexpectedly");
@@ -136,7 +151,8 @@ fn turn_off(shared: &Shared) -> Result<()> {
 }
 
 fn listed(bots: &Bots) -> String {
-    let names = bots.names();
+    let others = bots.others().into_iter().map(|(name, owner)| format!("{name} (only for {owner})"));
+    let names: Vec<_> = bots.names().into_iter().chain(others).collect();
     if names.is_empty() { "none yet".into() } else { names.join(", ") }
 }
 
@@ -155,6 +171,7 @@ fn notify(config: &Config, title: &str, text: &str, aloud: bool) -> Result<()> {
 
 fn show_bots(config: &Config) -> Result<()> {
     let bots = bots(config)?;
+    bots.show_everything();
     let jobs = bots.report();
     println!("Connected: {}\nJobs:{}", listed(&bots), if jobs.is_empty() { " none" } else { &jobs });
     Ok(())
@@ -164,6 +181,17 @@ fn open_link(config: &Config) -> Result<()> {
     let address = connect::door(config)?;
     connect::explain_connector(config, &address)?;
     address.stay_open()
+}
+
+fn screen_key(config: &Config) -> Result<String> {
+    store::secret(&config.data("screen-key.txt"))
+}
+
+fn show_on_phone(config: &Config) -> Result<()> {
+    if !config.phone_screen {
+        return Err(clank::Plain::error("Write CLANK_PHONE_SCREEN=on in .env and start Clank again first."));
+    }
+    remote::explain(config, &screen_key(config)?)
 }
 
 fn main() -> Result<()> {
@@ -187,6 +215,7 @@ fn main() -> Result<()> {
         ["bots", "try", name @ ..] if !name.is_empty() => connect::try_bot(&*bots(&config)?, &name.join(" ")),
         ["connect", name @ ..] if !name.is_empty() => connect::guide(&config, &*bots(&config)?, &name.join(" ")),
         ["phone"] => pair_phone(&config),
+        ["screen"] => show_on_phone(&config),
         ["link"] => open_link(&config),
         _ => {
             println!("{HELP}");

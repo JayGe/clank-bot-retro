@@ -11,6 +11,8 @@
 | Things on your desk | He writes down what he saw, where and when, for two weeks, in `data/`. The AI gets that list only when you ask where something is | "Forget what you saw on my desk" |
 | Gestures | Read on his own computer and forgotten at once. **A wave switches the microphone on**, like saying his name | "Stop watching me" |
 | Your town | Only if you tell him. The town goes to [Open-Meteo](https://open-meteo.com), a free weather service, three times an hour. It is kept in `data/` | Delete `data/place.json` while he is closed |
+| Lamps and plugs | Only what you listed, and only when you ask. The order goes straight to your own Home Assistant. The AI is told the names on the list | Leave `CLANK_HOUSE_DEVICES` empty |
+| His face on a phone | Off unless you switch it on. Then anyone on your Wi-Fi who has the secret address sees what is on his face. It isn't encrypted, so use it only on a network you trust | `CLANK_PHONE_SCREEN=off` |
 | Smart speakers | He looks for them on your network, to be jealous of. The AI is told only the type | `CLANK_RIVALS=off` |
 | iPhone notifications | Straight from the phone to the screen, after you pair it. Never saved or sent to an AI | **Forget This Device** on the iPhone |
 | What he needs to recognize things | On the first start he downloads four files, 83 MB together, from Hugging Face. Nothing about you is sent | `CLANK_NOTICE=off` |

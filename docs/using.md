@@ -21,7 +21,7 @@ Say "Hey Clank" and carry on. He listens a few seconds more after each answer.
 | "Good night." | He sleeps, shows the time and keeps your messages until you talk to him |
 | "Turn yourself off", then "yes" | He shuts down |
 
-Your Grok Bots work the same way: [connect one](grok-bots.md).
+Your Grok Bots work the same way: [connect one](grok-bots.md). So do your lamps: [connect your home](smart-home.md).
 
 ## When nobody is talking
 
@@ -70,6 +70,16 @@ CLANK_NOTICE=on cargo run --release
 | Arrows | Move the head |
 | C | Clear the card or photo |
 | Esc | Quit |
+
+## A phone as his face
+
+No screen yet? Use an old phone or tablet on the same Wi-Fi. Write `CLANK_PHONE_SCREEN=on` in `.env`, start him, and run:
+
+```bash
+cargo run --release -- screen
+```
+
+Scan the code with the phone. Touch the face to talk. He still hears, sees and speaks through the computer he runs on.
 
 ## Notifications
 

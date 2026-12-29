@@ -51,6 +51,20 @@ fn he_learns_the_town_only_from_the_person_and_then_knows_the_weather() {
 }
 
 #[test]
+fn he_switches_a_lamp_only_when_someone_asks() {
+    let folder = tempfile::tempdir().unwrap();
+    let raw = "[smug] Darkness. [house: desk lamp | off] [house: front door | on]";
+    let (mut clank, calls) = brain(&folder, &[raw; 2]);
+    let (house, sent) = crate::house::tests::house("http://homeassistant.local:8123", 200);
+    clank.house = house;
+    assert_eq!(clank.answer("how was your day?", no_photo).unwrap().text, "Darkness.");
+    assert!(lock(&sent).is_empty(), "he switched something nobody asked for");
+    let reply = clank.answer("turn the lamp off", no_photo).unwrap();
+    assert!(reply.text.contains("front door isn't on my list") && lock(&sent).len() == 1);
+    assert!(lock(&calls)[0].0.contains("desk lamp, coffee machine"));
+}
+
+#[test]
 fn faces_and_lookouts_need_a_person_who_asked() {
     let sight = "[happy] Sure. [meet: Sam] [forget: Alex] [when: stops | Your print is done.]";
     let read = |said: &str| {

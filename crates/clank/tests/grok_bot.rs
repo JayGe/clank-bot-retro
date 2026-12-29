@@ -100,7 +100,10 @@ fn a_spoken_job_reaches_a_bot_and_its_question_and_answer_are_spoken_back() {
         clank: format!("http://127.0.0.1:{port}"),
         clank_key: "clank-key".into(),
     };
-    let doors = vec![(port, link::for_bots(shared.clone(), "clank-key")), (bot_port, bot.routes())];
+    let doors = vec![
+        link::Door::private(port, link::for_bots(shared.clone(), "clank-key")),
+        link::Door::private(bot_port, bot.routes()),
+    ];
     let _server = link::serve(doors).unwrap();
     let script = Arc::new(Mutex::new(vec![
         "Book lunch.",

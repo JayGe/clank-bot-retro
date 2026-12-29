@@ -14,6 +14,7 @@ use crate::brain::topics::{
 };
 use crate::character::Character;
 use crate::dials::Dials;
+use crate::house::House;
 use crate::speech::{Piece, SOUNDS, first_sentence, pieces, plain, speakable};
 use crate::state::Mood;
 use crate::timers::Timers;
@@ -100,6 +101,7 @@ pub struct Reply {
     pub forgets: Option<String>,
     pub place: Option<String>,
     pub weather: Option<String>,
+    pub house: Vec<(String, String)>,
     pub lookouts: Vec<(String, String)>,
     pub sleep: bool,
     pub off: bool,
@@ -127,6 +129,7 @@ impl Reply {
             || self.forgets.is_some()
             || self.place.is_some()
             || self.weather.is_some()
+            || !self.house.is_empty()
             || !self.lookouts.is_empty()
             || !(self.timers.is_empty() && self.cancelled.is_empty() && self.dials.is_empty())
     }
@@ -193,6 +196,7 @@ pub fn parse(raw: &str) -> Reply {
             "watch" if matches!(value, "on" | "off") => reply.watch = Some(value == "on"),
             "meet" if !value.is_empty() => reply.meets = Some(value.into()),
             "forget" if !value.is_empty() => reply.forgets = Some(value.into()),
+            "house" if value.contains('|') => reply.house.push(pair(value)),
             "weather" if !value.is_empty() => reply.weather = Some(value.into()),
             "place" if !value.is_empty() => reply.place = Some(value.into()),
             "when" if !value.is_empty() => {
@@ -242,6 +246,7 @@ pub struct Brain {
     pub dials: Dials,
     pub sees: String,
     pub weather: Arc<Weather>,
+    pub house: House,
 }
 
 impl Brain {
@@ -256,6 +261,7 @@ impl Brain {
             bots,
             character,
             sees: String::new(),
+            house: House::new(None),
             weather: Arc::new(Weather::online(data.join("place.json"))?),
         })
     }
@@ -265,12 +271,15 @@ impl Brain {
         let timers = if timers.is_empty() { timers } else { format!("\n\nTimers and reminders set:{timers}") };
         let (clock, dials) = (now.strftime("%A %-d %B %Y, %H:%M"), self.dials.report());
         let bots = self.bots.names();
-        let bots = if bots.is_empty() { "none connected yet".into() } else { bots.join(", ") };
+        let bots = if bots.is_empty() { "none right now".into() } else { bots.join(", ") };
+        let others =
+            self.bots.others().into_iter().map(|(bot, owner)| format!(" {bot} works only while you see {owner}."));
+        let bots = format!("{bots}.{}", others.collect::<String>());
         let facts: String = self.memory.facts().iter().map(|fact| format!("\n- {fact}")).collect();
         let known = if facts.is_empty() { facts } else { format!("\n\nWhat you remember about this person:{facts}") };
         format!(
             "{}\n\n{}{}\n\nRight now your thinking is done by {} ({}). AIs you can use: {}.\n\
-Bots you can pass jobs to: {bots}. Your dials: {dials}.{known}{timers}\n\n{}\n{}\nIt is {clock}.",
+Bots you can pass jobs to: {bots} Your dials: {dials}.{known}{timers}\n\n{}\n{}\nIt is {clock}.",
             self.character.words,
             rules(),
             if may_look { LOOK_RULE } else { "" },
@@ -278,7 +287,18 @@ Bots you can pass jobs to: {bots}. Your dials: {dials}.{known}{timers}\n\n{}\n{}
             ai.ai.model(),
             self.ais.names(),
             self.sees,
-            self.weather.report()
+            self.weather.report() + &self.house_rule()
+        )
+    }
+
+    fn house_rule(&self) -> String {
+        let names = self.house.names().join(", ");
+        if names.is_empty() {
+            return names;
+        }
+        format!(
+            "\nThings at home you can switch when the person asks: {names}. End with [house: name | on], [house: name | off] \
+or, for a light, [house: name | 40]. You can't see whether they are on."
         )
     }
 
@@ -286,6 +306,11 @@ Bots you can pass jobs to: {bots}. Your dials: {dials}.{known}{timers}\n\n{}\n{}
         let bots = self.bots.names();
         let about_bots = is_about_bots(said, &bots);
         let mut turns = self.memory.turns().to_vec();
+        let others: Vec<_> = self.bots.others().into_iter().map(|(bot, _)| bot.to_lowercase()).collect();
+        let private = |turn: &Turn| others.iter().any(|bot| turn.content.to_lowercase().contains(bot));
+        if turns.iter().any(private) {
+            turns = turns.chunks(2).filter(|pair| !pair.iter().any(private)).flatten().cloned().collect();
+        }
         if !about_bots {
             let kept = turns.chunks(2).filter(|pair| !pair.iter().any(|turn| is_about_bots(&turn.content, &bots)));
             turns = kept.flatten().cloned().collect();
@@ -350,6 +375,9 @@ Bots you can pass jobs to: {bots}. Your dials: {dials}.{known}{timers}\n\n{}\n{}
             reply = aloud.whole(&raw);
         }
         reply.keep_what_was_asked(said);
+        if !self.house.is_asked(said) {
+            reply.house.clear();
+        }
         reply.never_silent(looked);
         if let Some((name, question)) = &reply.asks {
             let words = self.ais.guest(name, &[Turn::new(Role::User, question)]);
@@ -378,13 +406,15 @@ Bots you can pass jobs to: {bots}. Your dials: {dials}.{known}{timers}\n\n{}\n{}
         let cancelled: Vec<_> = cancelled.collect();
         let set = reply.timers.iter().map(|(when, label)| self.timers.add(when, label, &now));
         let watched = reply.watch.map(|on| self.dials.watch(on));
+        let at_home: Vec<_> = reply.house.iter().map(|(name, value)| self.house.set(name, value)).collect();
         let turned = reply.dials.iter().map(|(dial, value)| self.dials.set(dial, value));
         let done = [sent, replied, called, switched, watched, moved]
             .into_iter()
             .flatten()
             .chain(cancelled)
             .chain(set)
-            .chain(turned);
+            .chain(turned)
+            .chain(at_home);
         for problem in done.collect::<Vec<_>>().into_iter().filter_map(Result::err) {
             reply.say(&excuse(&problem));
         }

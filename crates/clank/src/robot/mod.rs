@@ -173,6 +173,7 @@ impl Robot {
             self.mind.hushed = false;
         }
         let done = match event {
+            Event::Card { job: Some(job), .. } if !self.shared.may_tell(&job) => Ok(()),
             Event::Card { .. } if resting => {
                 self.mind.hold(event);
                 Ok(())
@@ -345,7 +346,12 @@ impl Robot {
         };
         let wanted = self.notice || talking && self.follow;
         let wanted = wanted && awake && !muted && self.brain.dials.watching();
-        if wanted { self.eyes.open() } else { self.eyes.close() }
+        if wanted {
+            self.eyes.open();
+        } else {
+            self.eyes.close();
+            self.shared.meet(None);
+        }
     }
 
     fn resent(&mut self, rival: &str) -> Result<()> {
