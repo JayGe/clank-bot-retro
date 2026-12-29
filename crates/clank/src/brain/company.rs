@@ -1,9 +1,10 @@
 use super::{Brain, Reply, excuse, parse};
 use crate::brain::memory::{Role, Turn};
-use crate::brain::topics::{asks_to_remember, names_a_bot};
+use crate::brain::topics::{asks_to_remember, asks_to_switch, names_a_bot};
 use crate::speech::quoted;
 use anyhow::Result;
 
+pub(super) const NOTHING_CONNECTED: &str = "I can't switch that. Nothing at home is connected to me yet.";
 const MOST_USES: usize = 3;
 const LONGEST_LINE: usize = 400;
 
@@ -23,12 +24,31 @@ impl Brain {
     pub(super) fn house_rule(&self) -> String {
         let names = self.house.names().join(", ");
         if names.is_empty() {
-            return names;
+            let nothing = "\nNothing at home is connected to you, so you can't switch a lamp or anything else, and you never did. Say so.";
+            return if self.gadgets.rule().is_empty() { nothing.into() } else { names };
         }
         format!(
             "\nThings at home you can switch when the person asks: {names}. End with [house: name | on], [house: name | off] \
 or, for a light, [house: name | 40]. You can't see whether they are on. You can only switch them now, never at a later time: say so, and offer a reminder."
         )
+    }
+
+    pub(super) fn cannot_switch(&self, said: &str) -> bool {
+        let nothing = self.house.names().is_empty() && self.gadgets.rule().is_empty();
+        nothing && !self.follows_up && asks_to_switch(said) && !names_a_bot(said, &self.bots.names())
+    }
+
+    pub(super) fn nothing_connected(&self, said: &str) -> Option<Reply> {
+        let mut reply = Reply::default();
+        reply.say(NOTHING_CONNECTED);
+        self.cannot_switch(said).then_some(reply)
+    }
+
+    pub(super) fn admit_nothing_switched(&self, said: &str, reply: &mut Reply) {
+        let acted = !reply.house.is_empty() || !reply.uses.is_empty() || reply.job.is_some();
+        if !self.house.names().is_empty() && asks_to_switch(said) && !acted && !reply.text.ends_with('?') {
+            reply.say("I haven't switched anything.");
+        }
     }
 
     pub(super) fn company_rule(&self) -> String {

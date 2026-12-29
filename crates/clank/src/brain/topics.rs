@@ -212,6 +212,20 @@ pub fn asks_for_a_job(said: &str, bots: &[String]) -> bool {
     told || first.is_some_and(|word| deeds.contains(&word)) || (names_a_bot(&said, bots) && !is_question(&said))
 }
 
+pub fn asks_to_switch(said: &str) -> bool {
+    let polite = [
+        "hey", "clank", "please", "can", "could", "would", "will", "you", "and", "then", "now", "okay", "ok", "just",
+        "go", "ahead",
+    ];
+    let things = ["light", "lights", "lamp", "lamps", "fan", "heater", "heating", "plug", "tv", "television", "blinds"];
+    let kept = simple(said);
+    let order: Vec<_> = kept.split_whitespace().skip_while(|word| polite.contains(word)).collect();
+    let Some(first) = order.first() else { return false };
+    let names_a_thing = order.iter().any(|word| things.contains(word));
+    let short = order.len() <= 4 && things.contains(first) && order.iter().any(|word| ["on", "off"].contains(word));
+    short || (names_a_thing && ["turn", "switch", "dim", "shut", "put"].contains(first))
+}
+
 pub fn asks_to_be_told(said: &str) -> bool {
     has_a_word(
         said,

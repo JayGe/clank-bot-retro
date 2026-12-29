@@ -31,7 +31,7 @@ impl Brain {
     }
 
     pub(super) fn needs_no_ai(&self, said: &str) -> bool {
-        (self.offer.is_some() && is_yes(said)) || self.introduction(said).is_some()
+        (self.offer.is_some() && is_yes(said)) || self.introduction(said).is_some() || self.cannot_switch(said)
     }
 
     pub(super) fn accepted(&mut self, said: &str) -> Option<Reply> {
@@ -62,6 +62,7 @@ impl Brain {
         self.refuse_strangers(said, reply);
         self.forget_only_who_was_meant(said, reply);
         self.offer_what_nobody_asked_for(said, reply);
+        self.admit_nothing_switched(said, reply);
     }
 
     fn forget_only_who_was_meant(&self, said: &str, reply: &mut Reply) {

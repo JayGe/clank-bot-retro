@@ -34,7 +34,7 @@ Your Grok Bots work the same way: [connect one](grok-bots.md). So do your lamps:
 ## When nobody is talking
 
 He looks around now and then. When you sit down he turns to you, and if you were gone for half an hour he has something
-to say about it. The first time each morning he says good morning, by name if he knows your face, with the weather. Left alone for a while, he gets sleepy. A greeting never switches the microphone on.
+to say about it. The first time each morning he says good morning, by name if he knows your face, with the weather. Left alone for a while, he gets sleepy. A greeting never switches the microphone on, except the first time: he introduces himself, and listens to your answers.
 
 ## With your hands
 

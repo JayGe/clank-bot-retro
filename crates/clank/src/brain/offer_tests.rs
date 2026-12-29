@@ -130,3 +130,31 @@ fn forgetting_my_face_never_forgets_everyone() {
     let reply = clank.answer("forget my face", no_photo).unwrap();
     assert!(reply.forgets.is_none() && reply.text.ends_with("Tell me which name to forget."));
 }
+
+#[test]
+fn with_nothing_connected_he_never_claims_to_switch_a_lamp() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, calls) = brain(&folder, &["[smug] The lamp is on.", "[happy] Fine."]);
+    for said in ["Turn on the lamp.", "Hey Clank, could you please switch the lights off?", "Lights off!"] {
+        let reply = clank.answer(said, no_photo).unwrap();
+        assert_eq!(reply.text, super::company::NOTHING_CONNECTED, "{said}");
+    }
+    assert!(lock(&calls).is_empty(), "no AI may word this answer");
+    clank.answer("Did you turn on the lamp?", no_photo).unwrap();
+    assert!(lock(&calls)[0].0.contains("Nothing at home is connected to you"));
+}
+
+#[test]
+fn with_a_lamp_connected_he_admits_when_he_switched_nothing() {
+    let folder = tempfile::tempdir().unwrap();
+    let raw = ["[smug] Already glowing.", "[curious] Which lamp?", "[smug] Darkness. [house: desk lamp | off]"];
+    let (mut clank, _) = brain(&folder, &raw);
+    let (house, sent) = crate::house::tests::house("http://homeassistant.local:8123", 200);
+    clank.house = house;
+    let mut told = |said: &str| clank.answer(said, no_photo).unwrap().text;
+    assert_eq!(told("Turn on the lamp."), "Already glowing. I haven't switched anything.");
+    assert_eq!(told("Turn on the lamp."), "Which lamp?");
+    assert!(lock(&sent).is_empty());
+    assert_eq!(told("Turn off the lamp."), "Darkness.");
+    assert_eq!(lock(&sent).len(), 1);
+}

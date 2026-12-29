@@ -386,7 +386,7 @@ Bots you can pass jobs to: {bots} Your dials: {dials}. {}{private}\n\n{}\n{}\nIt
         let mut turns = self.question(said);
         let mut aloud = Aloud { hear, said: String::new() };
         let mut ahead = self.ahead.take();
-        let accepted = self.accepted(said).or_else(|| self.introduced(said));
+        let accepted = self.accepted(said).or_else(|| self.introduced(said)).or_else(|| self.nothing_connected(said));
         let agreed = accepted.is_some();
         let mut reply = if let Some(accepted) = accepted {
             accepted
