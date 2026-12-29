@@ -102,6 +102,11 @@ welcome: [start here](CONTRIBUTING.md).
 [TARS replica by Charles Diaz](https://www.hackster.io/charlesdiaz/how-to-build-your-own-replica-of-tars-from-interstellar-224833)
 it grew from, are why this robot exists. Clank's design and software are his own.
 
+## Support Clank
+
+Clank is free and open source. The best ways to help are to star the repo, build your own, share photos of it, and
+report anything that doesn't fit or work.
+
 ## License
 
 [Apache 2.0](LICENSE). The name listener is from k2-fsa, the face finder is YuNet and the font is Bricolage Grotesque;
