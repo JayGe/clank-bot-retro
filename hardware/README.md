@@ -1,14 +1,14 @@
 # Build the robot
 
-Everything needed to build one Clank, as of 28 December 2026. **Nobody has built this version yet.** It has been checked
-in a computer model only, so start with the small parts and measure the real ones.
+Everything needed to build one Clank, as of 29 December 2026. **Nobody has finished this version yet.** The first one is
+being built now, so start with the small parts and measure the real ones.
 
 About 124 mm wide and 185 mm tall. Black, with thin white trim.
 
 1. [Buy the parts](#main-parts)
 2. [Try the software on the table](#try-it-on-the-table-first)
 3. [Print the small parts, then the robot](#print)
-4. [Wire it](#wiring) and [put it together](#put-it-together)
+4. [Put it together](build-guide/README.md), step by step, with a short clip for each step
 
 ## Main parts
 
@@ -23,7 +23,7 @@ About 124 mm wide and 185 mm tall. Black, with thin white trim.
 | [Raspberry Pi 5 camera cable](https://www.raspberrypi.com/products/camera-cable/), 300 mm | 1 | "Standard–Mini". The cable in the camera's box doesn't fit a Pi 5 |
 | [Adafruit ItsyBitsy RP2040](https://www.adafruit.com/product/4888), 4888 | 1 | Runs the motors and button. Solder its pins on |
 | USB-A to Micro USB **data** cable | 1 | For the ItsyBitsy |
-| [Hiwonder LFD-01M servo](https://www.hiwonder.com/products/lfd-01m) | 2 | 180 degrees, metal gears. Some boxes say LFD-01, without the M: look for a metal shaft, not white plastic |
+| [Hiwonder LFD-01M servo](https://www.hiwonder.com/products/lfd-01m) | 2 | 180 degrees, metal gears. The LFD-01, without the M, has plastic gears. It is the same size and fits, but wears sooner |
 | [Hiwonder 6 V 5 A adapter](https://www.hiwonder.com/products/power-adapter-6v-5a) | 1 | 5.5 x 2.1 mm plug. **Measure it first: under 6.3 V, center positive** |
 | Panel power socket, 5.5 x 2.1 mm, MCM 52T9559 | 1 | 11.1 mm hole |
 | Small 4 ohm 3 W speaker with a PH2.0 plug | 1 | |
@@ -70,15 +70,18 @@ Screw lengths come from the computer model. Buy a small assortment, because the 
 |---|---|---|
 | M3 x 8 button head screws | 10 | Base, neck cover, head |
 | M3 x 12 button head screws | 6 | Head |
-| M2.5 x 5 / x 6 / x 8 / x 12 screws | 4 / 6 / 17 / 1 | Most inside parts. The x 12 holds the cable spool |
+| M2.5 x 5 / x 6 / x 8 / x 12 screws | 4 / 6 / 17 / 1 | Most inside parts. The x 12 holds the cable spool. The motors' own screws come in their bags |
 | M2.5 x 18 and x 22 screws | 3 and 1 | Pi and screen |
 | M2 x 6 screws for plastic | 6 | Camera 4, reSpeaker 2 |
 | M3 heat-set inserts, up to 4 mm long | 16 | Follow the seller's hole size. The model has 4 mm holes |
-| M2.5 heat-set inserts, up to 4 mm long | 9 | Same |
+| M2.5 heat-set inserts, up to 4 mm long | 7 | Same. Two of the small holes in the crown stay empty |
 | Stick-on **steel** wheel weights, 7 g, up to 19 x 12 x 3.9 mm | 56 | Base, two layers, **packed tight up to the deck**. They stop Clank tipping and hold the deck up |
 | Rubber feet, 10 x 2.5 mm | 8 | Under the base |
 | Foam, 1 mm | 1 sheet | Speaker, motor board, over the steel |
-| Zip ties, up to 3.5 mm wide | 2 | Fuse |
+| Foam tape | 1 strip | Holds the fuse to its tray |
+| Jumper wires, socket ends | 4 | From the motor board to G, 9, 10 and 11 |
+| Small 2-pin and 3-pin wire connectors | 1 set | The motors and base wiring, so the base can come off again |
+| Right-angle USB-A plugs or adapters | 2 | At his left side. There is only 13 mm of room under the side cap |
 | 22 gauge **stranded** wire, about 25 ft | 1 roll | Motor power, neck and button. Solid wire can break where the head moves |
 | Heat-shrink tubing, 1/8 and 3/16 inch | 1 pack each | Every joint. With one color of wire, mark minus with black |
 
@@ -91,7 +94,8 @@ Screw lengths come from the computer model. Buy a small assortment, because the 
 | White PETG, a few grams | The thin lines |
 | Soldering iron and solder | Motor board pins, power wires, and melting in the inserts |
 | Multimeter | **Not optional.** You check the motor power before you plug anything in |
-| Screwdrivers, side cutters, wire stripper | |
+| Breadboard | Holds the motor board's pins straight while you solder |
+| Screwdrivers, side cutters, wire stripper | One thin enough for a 4 mm hole, and one shorter than 80 mm |
 
 ## Try it on the table first
 
@@ -102,7 +106,7 @@ each. **Leave the servos unplugged** until the motor power has been measured.
 
 ## Wiring
 
-**Never connect the 6 V motor supply to the Pi or to a power pin on the ItsyBitsy.** They share only ground.
+**Never connect the 6 V motor supply to the Pi or to a power pin on the ItsyBitsy.** They share only ground. The Pi has its own power supply.
 
 | From | To |
 |---|---|
@@ -131,7 +135,8 @@ For a Bambu P1S with a 0.4 mm nozzle, in PETG. PLA is fine for trying the fit, b
 motors, so don't build the robot from it. Any printer with a bed that large can use the same files.
 
 1. **First:** the plate in `print/0-start-here/`, in black. Under two hours and 33 g. These nine small parts belong in the
-   robot, so nothing is wasted if they fit. Try the servos, the motor board, the sound board, the speaker, the button and the
+   robot, so nothing is wasted if they fit. Printed before 29 December? Print the neck cover again: it now has a gap at the
+   back, so the cables slip in from the side. Try the servos, the motor board, the sound board, the speaker, the button and the
    power socket in them.
 2. **After you have measured the parts:** the five plates in `print/2-robot/`. About 14 hours and 350 g together. Delete
    the small parts you already have from plates 2, 3 and 4.
@@ -142,7 +147,7 @@ Measure these before the big plates:
 
 | Measure | Because |
 |---|---|
-| Servo and its horn | The holders were drawn around an MG90S, not the LFD-01M. The LFD-01M is listed as [22.3 x 12 x 23.2 mm](https://openelab.io/products/lfd-01m-servo) |
+| Servo and its horn | The holders were drawn around an MG90S. An LFD-01 fits them. The arm that comes with it has not been checked in the neck |
 | Gap between the Pi and the screen, cooler fitted | At 15 mm or less, parts touch |
 | Screen weight | At 165 g, fast nods are too much for the servo. The software moves gently because of this |
 | ItsyBitsy with its pins and plugs | Its tray is a close fit |
@@ -152,22 +157,8 @@ Measure these before the big plates:
 
 ## Put it together
 
-A first draft from the computer model. Nobody has tried this order yet.
-
-1. Melt in all the inserts.
-2. Stick the steel into the foot, screw on the deck and add the rubber feet.
-3. Fit the speaker with its hood and clamp.
-4. Fit the reSpeaker to its holder, then the fuse tray and fuse.
-5. Fit one servo to the turning carrier, and the carrier to the crown.
-6. Fit the horns to the neck post, center the servo and seat the post.
-7. Feed the cables through the neck and press in the joint cover.
-8. Fit the button plate and socket plate to the body, then the crown.
-9. Connect the base wiring and screw on the foot.
-10. Fit the other servo to its mount and join that to the neck post. Then fit the head frame to it.
-11. Fit the cable spool, motor board tray, spacers, Pi and screen.
-12. Fit the camera to the head front and wind its cable on the spool.
-13. Screw the frame into the head front. Connect everything and test it.
-14. Fit the head back, side caps and white pieces.
+Follow the [build guide](build-guide/README.md). It has 19 steps, each with a short clip, the parts you need and what to
+watch out for. The order matters: some screws cannot be reached later.
 
 `design/` holds the 3D model and `pictures/` shows the result.
 
