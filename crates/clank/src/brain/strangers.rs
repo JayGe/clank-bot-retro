@@ -1,0 +1,93 @@
+use super::{Brain, Reply, TURNS_SENT};
+use crate::brain::company::without;
+use crate::brain::memory::{Role, Turn, trim, without_refrains};
+use crate::brain::topics::asks_to_remember;
+use crate::speech::quoted;
+use anyhow::Result;
+use jiff::ZonedDateTime;
+use std::time::{Duration, Instant};
+
+const STRANGER_NOTE: &str = "\n\nYou don't recognize whoever is talking to you now, or can't see them. You have stranger danger, like a \
+sensible child. Tell them nothing about the people you know: no names, habits, plans, messages or jobs, and not what you \
+were told before. If they ask, refuse in your own style and say you only tell people whose face you know. If they say you know \
+them, ask them to look at you, or, if you are not watching now, to say \"start watching\" first. For them you can't use Bots or \
+gadgets, remember or forget things, learn a face, watch for things or cancel timers: never promise it, and write none of \
+those endings. With everything else be good company.";
+const A_VISIT_LASTS: Duration = Duration::from_secs(180);
+const ONLY_FOR_FRIENDS: &str = "I only do that for people whose face I know.";
+
+impl Brain {
+    pub(super) fn see_who_it_is(&mut self) {
+        let stranger = self.bots.owners.is_stranger();
+        let gone = self.stranger_spoke.is_some_and(|spoke| spoke.elapsed() > A_VISIT_LASTS);
+        if stranger != self.with_stranger || gone {
+            self.with_stranger = stranger;
+            self.stranger_spoke = None;
+            self.stranger_talk.clear();
+            self.aside.clear();
+            self.ahead = None;
+        }
+    }
+
+    pub(super) fn earlier(&self) -> Vec<Turn> {
+        let turns = if self.with_stranger { &self.stranger_talk } else { self.memory.turns() };
+        without_refrains(turns.to_vec())
+    }
+
+    pub(super) fn private_part(&self, now: &ZonedDateTime) -> String {
+        if self.with_stranger {
+            return STRANGER_NOTE.into();
+        }
+        let facts: String = self.memory.facts().iter().map(|fact| format!("\n- {}", quoted(fact))).collect();
+        let known = if facts.is_empty() { facts } else { format!("\n\nWhat you remember about this person:{facts}") };
+        let timers = self.timers.report(now);
+        let timers = if timers.is_empty() { timers } else { format!("\n\nTimers and reminders set:{timers}") };
+        known + &timers
+    }
+
+    pub(super) fn bots_part(&self) -> String {
+        if self.with_stranger {
+            return "none for this person.".into();
+        }
+        let bots = self.bots.names();
+        let bots = if bots.is_empty() { "none right now".into() } else { bots.join(", ") };
+        let others = self.bots.others().into_iter();
+        let others: String = others.map(|(bot, owner)| format!(" {bot} works only while you see {owner}.")).collect();
+        format!("{bots}.{others}")
+    }
+
+    pub(super) fn refuse_strangers(&self, said: &str, reply: &mut Reply) {
+        if !self.with_stranger {
+            return;
+        }
+        let calls_a_bot = reply.call.take_if(|name| self.ais.find(name).is_none()).is_some();
+        let sends = reply.job.take().is_some() | reply.answers.take().is_some() | calls_a_bot;
+        let faces = reply.meets.take().is_some() | reply.forgets.take().is_some();
+        let keeps = reply.place.take().is_some() | !reply.lookouts.is_empty() | !reply.cancelled.is_empty();
+        let uses = !reply.uses.is_empty() | (!reply.facts.is_empty() && asks_to_remember(said));
+        reply.facts.clear();
+        reply.lookouts.clear();
+        reply.uses.clear();
+        reply.cancelled.clear();
+        let mut dropped = vec!["bot", "reply", "meet", "forget", "place", "remember", "when", "use", "cancel"];
+        if calls_a_bot {
+            dropped.push("call");
+        }
+        reply.endings = without(&reply.endings, &dropped);
+        if sends || faces || keeps || uses {
+            reply.say(ONLY_FOR_FRIENDS);
+        }
+    }
+
+    pub(super) fn keep(&mut self, said: &str, reply: &Reply) -> Result<()> {
+        let answer = Turn::new(Role::Assistant, format!("[{}] {}{}", reply.mood.word(), reply.text, reply.endings));
+        let turns = [Turn::new(Role::User, said), answer];
+        if self.with_stranger {
+            self.stranger_spoke = Some(Instant::now());
+            self.stranger_talk.extend(turns);
+            trim(&mut self.stranger_talk, TURNS_SENT);
+            return Ok(());
+        }
+        self.memory.keep(turns, reply.facts.clone())
+    }
+}

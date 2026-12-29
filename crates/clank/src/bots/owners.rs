@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub struct Owners {
     here: Mutex<Option<String>>,
     trusted: AtomicBool,
+    guarded: AtomicBool,
 }
 
 impl Owners {
@@ -21,8 +22,17 @@ impl Owners {
         self.trusted.store(true, Ordering::Relaxed);
     }
 
+    pub fn guard(&self, knows_faces: bool) {
+        self.guarded.store(knows_faces, Ordering::Relaxed);
+    }
+
+    pub fn is_stranger(&self) -> bool {
+        let guarded = self.guarded.load(Ordering::Relaxed) && !self.trusted.load(Ordering::Relaxed);
+        guarded && lock(&self.here).is_none()
+    }
+
     pub fn allow(&self, bot: &BotLink) -> bool {
-        let Some(owner) = &bot.owner else { return true };
+        let Some(owner) = &bot.owner else { return !self.is_stranger() };
         self.trusted.load(Ordering::Relaxed)
             || lock(&self.here).as_ref().is_some_and(|here| here.trim().to_lowercase() == owner.trim().to_lowercase())
     }

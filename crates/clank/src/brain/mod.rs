@@ -2,13 +2,14 @@ pub mod ahead;
 pub mod ai;
 mod company;
 pub mod memory;
+mod strangers;
 pub mod topics;
 
 use crate::Plain;
 use crate::bots::Bots;
 use crate::brain::ahead::Ahead;
 use crate::brain::ai::{Ais, Choice};
-use crate::brain::memory::{Memory, Role, Turn, trim, without_refrains};
+use crate::brain::memory::{Memory, Role, Turn, trim};
 use crate::brain::topics::{
     asks_another_ai, asks_for_a_call, asks_to_be_told, asks_to_forget, asks_to_meet, asks_to_sleep, asks_to_watch,
     is_about_bots, names, needs_eyes,
@@ -18,7 +19,7 @@ use crate::dials::Dials;
 use crate::friends::{Banter, Friends};
 use crate::gadgets::Gadgets;
 use crate::house::House;
-use crate::speech::{Piece, SOUNDS, first_sentence, pieces, plain, quoted, speakable};
+use crate::speech::{Piece, SOUNDS, first_sentence, pieces, plain, speakable};
 use crate::state::Mood;
 use crate::timers::Timers;
 use crate::weather::Weather;
@@ -26,6 +27,7 @@ use anyhow::Result;
 use jiff::ZonedDateTime;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Instant;
 
 const LOOK_RULE: &str = "\nIf you need to see something to answer, reply with only [look]. You will then get a photo.";
 const PHOTO_NOTE: &str = "(This is the photo you asked for, just taken by your camera. Answer now from what it shows.)";
@@ -257,6 +259,9 @@ pub struct Brain {
     pub ais: Ais,
     ahead: Option<Ahead>,
     aside: Vec<Turn>,
+    with_stranger: bool,
+    stranger_talk: Vec<Turn>,
+    stranger_spoke: Option<Instant>,
     pub memory: Memory,
     pub bots: Arc<Bots>,
     pub character: Character,
@@ -276,6 +281,9 @@ impl Brain {
             ais,
             ahead: None,
             aside: Vec::new(),
+            with_stranger: false,
+            stranger_talk: Vec::new(),
+            stranger_spoke: None,
             memory: Memory::open(data.join("memory.json"))?,
             timers: Timers::open(data.join("timers.json"))?,
             dials: Dials::open(data.join("dials.json"), &character)?,
@@ -291,19 +299,11 @@ impl Brain {
     }
 
     fn system(&self, now: &ZonedDateTime, ai: &Choice, may_look: bool) -> String {
-        let timers = self.timers.report(now);
-        let timers = if timers.is_empty() { timers } else { format!("\n\nTimers and reminders set:{timers}") };
         let (clock, dials) = (now.strftime("%A %-d %B %Y, %H:%M"), self.dials.report());
-        let bots = self.bots.names();
-        let bots = if bots.is_empty() { "none right now".into() } else { bots.join(", ") };
-        let others =
-            self.bots.others().into_iter().map(|(bot, owner)| format!(" {bot} works only while you see {owner}."));
-        let bots = format!("{bots}.{}", others.collect::<String>());
-        let facts: String = self.memory.facts().iter().map(|fact| format!("\n- {}", quoted(fact))).collect();
-        let known = if facts.is_empty() { facts } else { format!("\n\nWhat you remember about this person:{facts}") };
+        let (bots, private) = (self.bots_part(), self.private_part(now));
         format!(
             "{}\n\n{}{}\n\nRight now your thinking is done by {} ({}). AIs you can use: {}.\n\
-Bots you can pass jobs to: {bots} Your dials: {dials}. {}{known}{timers}\n\n{}\n{}\nIt is {clock}.",
+Bots you can pass jobs to: {bots} Your dials: {dials}. {}{private}\n\n{}\n{}\nIt is {clock}.",
             self.character.words,
             rules(),
             if may_look { LOOK_RULE } else { "" },
@@ -330,7 +330,7 @@ or, for a light, [house: name | 40]. You can't see whether they are on."
     fn question(&self, said: &str) -> Vec<Turn> {
         let bots = self.bots.names();
         let about_bots = is_about_bots(said, &bots);
-        let mut turns = without_refrains(self.memory.turns().to_vec());
+        let mut turns = self.earlier();
         let others: Vec<_> = self.bots.others().into_iter().map(|(bot, _)| bot.to_lowercase()).collect();
         let private = |turn: &Turn| others.iter().any(|bot| turn.content.to_lowercase().contains(bot));
         if turns.iter().any(private) {
@@ -354,6 +354,7 @@ or, for a light, [house: name | 40]. You can't see whether they are on."
     }
 
     pub fn think_ahead(&mut self, said: &str) {
+        self.see_who_it_is();
         let Ok(now) = self.ais.now() else { return };
         self.ahead = (!said.is_empty() && !needs_eyes(said)).then(|| {
             let system = self.system(&ZonedDateTime::now(), now, true);
@@ -372,6 +373,7 @@ or, for a light, [house: name | 40]. You can't see whether they are on."
         hear: &mut dyn FnMut(&Reply),
     ) -> Result<Reply> {
         let now = ZonedDateTime::now();
+        self.see_who_it_is();
         let mut turns = self.question(said);
         let mut aloud = Aloud { hear, said: String::new() };
         let mut ahead = self.ahead.take();
@@ -404,14 +406,14 @@ or, for a light, [house: name | 40]. You can't see whether they are on."
         if looked {
             self.distrust_the_photo(said, &mut reply);
         }
+        self.refuse_strangers(said, &mut reply);
         reply.never_silent(looked);
         if let Some((name, question)) = &reply.asks {
             let words = self.ais.guest(name, &[Turn::new(Role::User, question)]);
             let words = words.map(|words| format!("{name} says: {words}")).unwrap_or_else(|problem| excuse(&problem));
             reply.say(&words);
         }
-        let answer = Turn::new(Role::Assistant, format!("[{}] {}{}", reply.mood.word(), reply.text, reply.endings));
-        self.memory.keep([Turn::new(Role::User, said), answer], reply.facts.clone())?;
+        self.keep(said, &reply)?;
         let sent = reply.job.as_ref().map(|(bot, task)| self.bots.send(bot, task).map(drop));
         let replied = reply.answers.as_ref().map(|(job, words)| self.bots.reply(job, words));
         let called = reply.call.as_ref().filter(|name| self.ais.find(name).is_none());
@@ -457,6 +459,7 @@ or, for a light, [house: name | 40]. You can't see whether they are on."
     }
 
     pub fn talk_to(&mut self, name: &str, said: &str) -> Result<String> {
+        self.see_who_it_is();
         self.aside.push(Turn::new(Role::User, said));
         trim(&mut self.aside, TURNS_SENT - 1);
         match self.ais.guest(name, &self.aside) {

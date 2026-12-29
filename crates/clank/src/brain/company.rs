@@ -11,7 +11,7 @@ fn brief(words: &str) -> String {
     words.chars().take(LONGEST_LINE).collect()
 }
 
-fn without(endings: &str, dropped: &[&str]) -> String {
+pub(super) fn without(endings: &str, dropped: &[&str]) -> String {
     let is_kept = |ending: &&str| {
         let name = ending.trim_start().trim_start_matches('[').split([':', ']']).next().unwrap_or_default();
         !dropped.contains(&name)

@@ -51,6 +51,10 @@ impl Mind {
         self.held.push_back(event);
     }
 
+    pub(super) fn holds(&self) -> bool {
+        !self.held.is_empty()
+    }
+
     pub(super) fn release(&mut self) -> VecDeque<Event> {
         std::mem::take(&mut self.held)
     }

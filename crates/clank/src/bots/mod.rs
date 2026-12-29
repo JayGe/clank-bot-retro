@@ -129,7 +129,7 @@ pub struct Bots {
     web: Box<dyn Post>,
     path: PathBuf,
     jobs: Mutex<Vec<Job>>,
-    owners: Owners,
+    pub owners: Owners,
 }
 
 fn now() -> u64 {
@@ -155,11 +155,11 @@ impl Bots {
 
     pub fn others(&self) -> Vec<(String, String)> {
         let others = (self.links)().into_iter().filter(|bot| !self.owners.allow(bot));
-        others.filter_map(|bot| Some((bot.name, bot.owner?))).collect()
+        others.map(|bot| (bot.name, bot.owner.unwrap_or_default())).collect()
     }
 
     pub fn may_show(&self, job: &Job) -> bool {
-        !self.others().iter().any(|(name, _)| *name == job.bot)
+        !self.owners.is_stranger() && !self.others().iter().any(|(name, _)| *name == job.bot)
     }
 
     pub fn meet(&self, name: Option<&str>) -> bool {
@@ -171,11 +171,15 @@ impl Bots {
     }
 
     pub fn open_to_see(&self) -> Vec<Job> {
-        let others = self.others();
-        self.open_jobs().into_iter().filter(|job| !others.iter().any(|(name, _)| *name == job.bot)).collect()
+        let (stranger, others) = (self.owners.is_stranger(), self.others());
+        let shown = |job: &Job| !stranger && !others.iter().any(|(name, _)| *name == job.bot);
+        self.open_jobs().into_iter().filter(shown).collect()
     }
 
     fn refuse_others(&self, name: &str) -> Result<()> {
+        if self.owners.is_stranger() {
+            return Err(Plain::error("But I use my Bots only for people I know."));
+        }
         match self.others().into_iter().find(|(bot, _)| bot.eq_ignore_ascii_case(name.trim())) {
             Some((bot, owner)) => Err(Plain::error(format!("But {bot} belongs to {owner}, and I don't see {owner}."))),
             None => Ok(()),
@@ -345,7 +349,8 @@ impl Bots {
 
     fn describe(&self, wanted: impl Fn(&Job, u64) -> bool) -> String {
         let (now, others, jobs) = (now(), self.others(), lock(&self.jobs));
-        let allowed = |job: &&Job| !others.iter().any(|(name, _)| *name == job.bot);
+        let stranger = self.owners.is_stranger();
+        let allowed = |job: &&Job| !stranger && !others.iter().any(|(name, _)| *name == job.bot);
         jobs.iter()
             .filter(allowed)
             .filter(|job| wanted(job, now))

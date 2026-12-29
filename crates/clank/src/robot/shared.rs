@@ -24,7 +24,7 @@ pub enum Event {
     Called,
     Back(Option<String>),
     Morning(Option<String>),
-    Noticed(String),
+    Noticed { words: String, urgent: bool },
     Ring(String),
     Visit(Visit),
     Card { card: Card, aloud: bool, job: Option<String> },
@@ -80,8 +80,17 @@ impl Shared {
     }
 
     pub(super) fn meet(&self, name: Option<&str>) {
+        let trusted = !self.bots.owners.is_stranger();
         if self.bots.meet(name) {
             self.announce_untold();
+        }
+        if trusted && self.bots.owners.is_stranger() {
+            self.change(|view| {
+                view.line = None;
+                if view.phase == Phase::Idle {
+                    view.caption.clear();
+                }
+            });
         }
     }
 
@@ -97,6 +106,10 @@ impl Shared {
 
     pub fn view(&self) -> View {
         let mut view = lock(&self.view).clone();
+        if self.bots.owners.is_stranger() && view.phase == Phase::Idle {
+            view.card.take_if(|card| card.from != Sender::Clank);
+            view.photo = None;
+        }
         view.loudness = self.meter.get();
         view.clock = ZonedDateTime::now().strftime("%H:%M").to_string();
         view.weather = self.weather.get().map(|weather| weather.label()).unwrap_or_default();

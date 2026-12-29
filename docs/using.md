@@ -14,7 +14,8 @@ Say "Hey Clank" and carry on. He listens a few seconds more after each answer.
 | "Switch to Claude." | Or to Grok or ChatGPT. He stays himself, with the same voice and memories |
 | "Ask ChatGPT if tea is better than coffee." | He passes on its answer |
 | "Put me through to Claude." | You talk to that AI itself, until you say "goodbye" |
-| "Remember my face, I'm Sam." | Look at him for a few seconds. From then on he greets you by name. "Forget Sam" undoes it |
+| "Remember my face, I'm Sam." | Look at him for a few seconds. From then on he greets you by name, and tells strangers nothing about you. "Forget Sam" undoes it |
+| "This is Alex. Remember this face as Alex." | Ask while he sees you, then let Alex sit in front of him alone. Strangers can't introduce themselves |
 | "Where did I leave my phone?" | He says where he last saw it, and when |
 | "Tell me when my print is done." | He watches until the machine has stopped moving for a minute, then says so. Point his camera at it |
 | "Watch my print." | He says when it is done, and also when it turns to spaghetti. Point his camera at it, so that the print fills much of the picture. He looks every 20 seconds and speaks up after a few minutes of bad looks. In 140 test pictures of one printer he recognized 51 of 69 failures and raised no false alarm, so he can miss one. He can't stop the printer |

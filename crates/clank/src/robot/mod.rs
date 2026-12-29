@@ -17,7 +17,7 @@ pub use crate::robot::mind::Mind;
 use crate::robot::phrases::{is_enough, is_for_him, is_goodbye, is_noise, is_yes};
 use crate::robot::shared::title;
 pub use crate::robot::shared::{Event, Shared, Visit};
-use crate::state::{Card, Mood, Phase, Rest, View};
+use crate::state::{Card, Mood, Phase, Rest, Sender, View};
 use anyhow::Result;
 use jiff::ZonedDateTime;
 use jiff::civil::Time;
@@ -93,6 +93,7 @@ impl Robot {
                 return Some(ring);
             }
             self.watch(false);
+            self.show_what_waited();
             while let Ok(event) = events.try_recv() {
                 self.mind.queue(event);
             }
@@ -124,6 +125,13 @@ impl Robot {
                     }
                 }
             }
+        }
+    }
+
+    fn show_what_waited(&mut self) {
+        let awake = lock(&self.shared.view).rest == Rest::Awake;
+        if awake && self.mind.holds() && !self.shared.bots.owners.is_stranger() {
+            self.wake_up();
         }
     }
 
@@ -165,6 +173,7 @@ impl Robot {
 
     pub fn handle(&mut self, event: Event) {
         self.shared.stop.store(self.shared.leaving(), Ordering::Relaxed);
+        let stranger = self.put_private_things_away();
         let rest = lock(&self.shared.view).rest;
         let resting = rest != Rest::Awake;
         self.mind.acted = Some(Instant::now());
@@ -175,6 +184,10 @@ impl Robot {
         }
         let done = match event {
             Event::Card { job: Some(job), .. } if !self.shared.may_tell(&job) => Ok(()),
+            Event::Card { job: None, .. } | Event::Noticed { urgent: false, .. } if stranger => {
+                self.mind.hold(event);
+                Ok(())
+            }
             Event::Card { .. } if resting => {
                 self.mind.hold(event);
                 Ok(())
@@ -199,7 +212,25 @@ impl Robot {
             self.excuse(done);
         }
         self.shared.change(|view| view.phase = Phase::Idle);
+        if !stranger && self.shared.bots.owners.is_stranger() {
+            self.shared.change(|view| view.caption.clear());
+        }
         self.watch(false);
+    }
+
+    fn put_private_things_away(&mut self) -> bool {
+        let stranger = self.shared.bots.owners.is_stranger();
+        if stranger {
+            let card = {
+                let mut view = lock(&self.shared.view);
+                view.photo = None;
+                view.card.take_if(|card| card.from != Sender::Clank)
+            };
+            if let Some(card) = card {
+                self.mind.hold(Event::Card { card, aloud: false, job: None });
+            }
+        }
+        stranger
     }
 
     fn act(&mut self, event: Event) -> Result<()> {
@@ -212,7 +243,7 @@ impl Robot {
                 Ok(())
             }
             Event::Visit(visit) => self.visited(&visit),
-            Event::Noticed(words) => {
+            Event::Noticed { words, .. } => {
                 self.point_out(&words);
                 Ok(())
             }
@@ -386,5 +417,7 @@ mod answering_tests;
 mod attack_tests;
 #[cfg(test)]
 mod greeting_tests;
+#[cfg(test)]
+mod stranger_tests;
 #[cfg(test)]
 pub mod tests;

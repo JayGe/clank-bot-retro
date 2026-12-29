@@ -100,7 +100,9 @@ impl People {
     }
 
     pub fn study(&mut self, look: Option<Look>, now: Instant) -> Result<Option<Met>> {
+        let someone_else = look.as_ref().and_then(|look| self.who(look)).map(str::to_owned);
         let Some(meeting) = &mut self.meeting else { return Ok(None) };
+        let look = look.filter(|_| someone_else.is_none_or(|name| same(&name, &meeting.name)));
         meeting.looks.extend(look);
         if meeting.looks.len() >= LOOKS_NEEDED {
             let Some(Meeting { name, looks, .. }) = self.meeting.take() else { return Ok(None) };
@@ -183,5 +185,17 @@ mod tests {
         let later = Instant::now() + PATIENCE + Duration::from_secs(1);
         assert_eq!(all.study(None, later).unwrap(), Some(Met::NoGoodLook("Sam".into())));
         assert!(!all.is_meeting() && all.names().is_empty());
+    }
+
+    #[test]
+    fn a_face_he_knows_never_gets_a_second_name() {
+        let folder = tempfile::tempdir().unwrap();
+        let (mut all, now) = (people(&folder), Instant::now());
+        for (name, angle) in [("Sam", 0.0), ("Alex", 0.0), ("Alex", 1.8)] {
+            all.meet(name).unwrap();
+            (0..LOOKS_NEEDED).for_each(|_| drop(all.study(Some(look(angle)), now).unwrap()));
+            assert_eq!(all.who(&look(0.0)), Some("Sam"));
+        }
+        assert_eq!(all.who(&look(1.8)), Some("Alex"));
     }
 }

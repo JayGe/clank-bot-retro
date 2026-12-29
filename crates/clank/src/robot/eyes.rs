@@ -48,6 +48,7 @@ impl Eyes {
         }
         if self.watching.is_some() {
             self.close();
+            self.senses.lost_sight();
             eprintln!("The camera stopped. Clank tries again in a minute.");
             self.blind = Some(Instant::now());
         }
@@ -60,6 +61,7 @@ impl Eyes {
             Ok(watching) => (self.watching, self.blind) = (Some(watching), None),
             Err(problem) => {
                 self.senses.watching(false);
+                self.senses.lost_sight();
                 if self.blind.replace(Instant::now()).is_none() {
                     eprintln!("Clank can't watch: {problem:#}");
                 }

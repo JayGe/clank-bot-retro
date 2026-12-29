@@ -15,6 +15,8 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+const TRUST_LASTS: Duration = Duration::from_secs(120);
+const DOUBT_AFTER: Duration = Duration::from_secs(10);
 const TIME_FOR_A_NAME: Duration = Duration::from_millis(2500);
 
 struct Greeting {
@@ -27,6 +29,7 @@ struct Visitor {
     presence: Presence,
     name: Option<String>,
     announced: Option<String>,
+    named_at: Option<Instant>,
     greeting: Option<Greeting>,
 }
 
@@ -52,7 +55,12 @@ impl Senses {
             shared,
         };
         senses.hold_still();
+        senses.guard();
         Ok(senses)
+    }
+
+    fn guard(&self) {
+        self.shared.bots.owners.guard(!lock(&self.people).names().is_empty());
     }
 
     fn hold_still(&self) {
@@ -74,10 +82,17 @@ impl Senses {
         });
     }
 
+    pub(super) fn lost_sight(&self) {
+        self.shared.meet(None);
+    }
+
     fn hear(&self, news: &News) {
         match lock(&self.lookouts).hear(news) {
             Ok(done) if done.is_empty() => return,
-            Ok(done) => done.into_iter().for_each(|words| self.shared.tell(Event::Noticed(words))),
+            Ok(done) => {
+                let urgent = matches!(news, News::Print { .. } | News::Stopped);
+                done.into_iter().for_each(|words| self.shared.tell(Event::Noticed { words, urgent }));
+            }
             Err(problem) => eprintln!("lookouts: {problem:#}"),
         }
         self.hold_still();
@@ -96,7 +111,7 @@ impl Senses {
     fn face(&self, place: Option<(f32, f32)>) {
         self.shared.set_person(place);
         let now = Instant::now();
-        let (change, company, late) = {
+        let (change, company, late, unsure) = {
             let mut visitor = lock(&self.visitor);
             let change = visitor.presence.look(place.is_some(), now);
             match change {
@@ -108,9 +123,13 @@ impl Senses {
             let late = visitor
                 .greeting
                 .take_if(|greeting| nobody_known || now.duration_since(greeting.since) > TIME_FOR_A_NAME);
-            (change, visitor.presence.company(), late)
+            let unsure = visitor.named_at.take_if(|at| now.duration_since(*at) > TRUST_LASTS).is_some();
+            if unsure {
+                visitor.name = None;
+            }
+            (change, visitor.presence.company(), late, unsure)
         };
-        if matches!(company, Company::Alone | Company::Bored) {
+        if unsure || change == Some(Change::Left) {
             self.shared.meet(None);
         }
         self.shared.change(|view| {
@@ -133,11 +152,19 @@ impl Senses {
         }
     }
 
+    fn still_sure(&self) -> bool {
+        lock(&self.visitor).named_at.is_some_and(|at| at.elapsed() < DOUBT_AFTER)
+    }
+
     fn who(&self, name: Option<String>) {
+        if name.is_none() && self.still_sure() {
+            return;
+        }
         self.shared.meet(name.as_deref());
         let (greeting, new) = {
             let mut visitor = lock(&self.visitor);
             visitor.name.clone_from(&name);
+            visitor.named_at = name.is_some().then(Instant::now);
             let new = name.is_some() && visitor.announced != name;
             if new {
                 visitor.announced.clone_from(&name);
@@ -172,6 +199,7 @@ impl Senses {
             return lock(&self.desk).forget();
         }
         lock(&self.people).forget(name)?;
+        self.guard();
         lock(&self.mornings).forget(name)?;
         self.shared.meet(None);
         let mut visitor = lock(&self.visitor);
@@ -202,6 +230,9 @@ impl Senses {
             (Company::Here, None) => "You see someone in front of you, and don't know who it is.".into(),
             _ => "You see nobody in front of you.".to_owned(),
         };
+        if self.shared.bots.owners.is_stranger() {
+            return here;
+        }
         let people = lock(&self.people);
         let known = people.names();
         let known = if known.is_empty() { "nobody yet".into() } else { known.join(", ") };
@@ -219,11 +250,15 @@ impl Witness for Senses {
             Sight::Face(place) => self.face(place),
             Sight::Who(name) => self.who(name),
             Sight::Met(Met::Friend(name)) => {
-                self.shared.tell(Event::Noticed(format!("Got it, {name}. I'll know your face now.")));
+                self.guard();
+                self.who(Some(name.clone()));
+                self.shared
+                    .tell(Event::Noticed { words: format!("Got it, {name}. I'll know your face now."), urgent: true });
             }
-            Sight::Met(Met::NoGoodLook(name)) => self
-                .shared
-                .tell(Event::Noticed(format!("I couldn't get a good look, {name}. Sit closer and ask me again."))),
+            Sight::Met(Met::NoGoodLook(name)) => {
+                let words = format!("I couldn't get a good look, {name}. Sit closer and ask me again.");
+                self.shared.tell(Event::Noticed { words, urgent: true });
+            }
             Sight::Hand(_) => {}
             Sight::Gesture(Gesture::Wave) => self.shared.waved(),
             Sight::Gesture(Gesture::Stop) => self.shared.hushed(),
@@ -266,7 +301,7 @@ mod tests {
     }
 
     fn told(events: &Receiver<Event>) -> Vec<String> {
-        let words = |event| if let Event::Noticed(words) = event { Some(words) } else { None };
+        let words = |event| if let Event::Noticed { words, .. } = event { Some(words) } else { None };
         events.try_iter().filter_map(words).collect()
     }
 
@@ -357,5 +392,34 @@ mod tests {
         senses.saw(Sight::News(News::Stopped));
         assert!(!senses.shared.view().still);
         assert_eq!(told(&events), ["The print is done."]);
+    }
+
+    #[test]
+    fn he_trusts_a_face_only_while_he_keeps_seeing_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let (senses, _events) = senses(&folder);
+        let owners = &senses.shared.bots.owners;
+        assert!(!owners.is_stranger());
+        senses.saw(Sight::Met(Met::Friend("Sam".into())));
+        owners.guard(true);
+        assert!(!owners.is_stranger(), "he forgot who he just met");
+        sit_down(&senses);
+        assert!(!owners.is_stranger());
+        lock(&senses.visitor).named_at = Instant::now().checked_sub(TRUST_LASTS + Duration::from_secs(1));
+        sit_down(&senses);
+        assert!(owners.is_stranger(), "he still trusted someone he no longer recognized");
+        senses.look_out("arrives Sam", "Sam is back.").unwrap();
+        assert_eq!(senses.report(true), "You see someone in front of you, and don't know who it is.");
+        senses.saw(Sight::Who(Some("Sam".into())));
+        senses.saw(Sight::Who(None));
+        assert!(!owners.is_stranger(), "one look away ended the talk");
+        lock(&senses.visitor).named_at = Instant::now().checked_sub(DOUBT_AFTER);
+        senses.saw(Sight::Who(None));
+        assert!(owners.is_stranger());
+        senses.saw(Sight::Who(Some("Sam".into())));
+        senses.watching(false);
+        senses.watching(true);
+        senses.saw(Sight::Face(None));
+        assert!(!owners.is_stranger(), "taking a photo ended the talk");
     }
 }

@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 const CALM: Duration = Duration::from_millis(600);
 const QUICK: Duration = Duration::from_millis(200);
 const WHO_EVERY: Duration = Duration::from_secs(4);
+const WHO_IS_NEW_EVERY: Duration = Duration::from_secs(1);
 const WHO_AT_FIRST: Duration = Duration::from_millis(400);
 const THINGS_EVERY: Duration = Duration::from_secs(20);
 const PRINT_EVERY: Duration = Duration::from_secs(20);
@@ -78,6 +79,7 @@ pub struct Watcher {
     motion: Motion,
     prints: Option<Prints>,
     named: Option<Option<String>>,
+    sure: bool,
 }
 
 impl Watcher {
@@ -97,6 +99,7 @@ impl Watcher {
             motion: Motion::default(),
             prints: None,
             named: None,
+            sure: false,
         })
     }
 
@@ -154,7 +157,8 @@ impl Watcher {
         if lock(&self.people).is_meeting() {
             let face = self.nearest.filter(|_| alone);
             let look = face.map(|face| known.recognizer.look(picture, &face)).transpose()?.flatten();
-            if let Some(met) = lock(&self.people).study(look, now)? {
+            let met = lock(&self.people).study(look, now)?;
+            if let Some(met) = met {
                 self.witness.saw(Sight::Met(met));
                 self.named = None;
             }
@@ -164,13 +168,18 @@ impl Watcher {
             self.named = None;
             return Ok(());
         };
-        let every = if self.named.is_some() { WHO_EVERY } else { WHO_AT_FIRST };
+        let every = match &self.named {
+            Some(Some(_)) if self.sure => WHO_EVERY,
+            Some(None) if self.sure => WHO_IS_NEW_EVERY,
+            _ => WHO_AT_FIRST,
+        };
         if lock(&self.people).names().is_empty() || !time_for(&mut self.rhythm.who, every, now) {
             return Ok(());
         }
         let Some(look) = known.recognizer.look(picture, &face)? else { return Ok(()) };
         let name = lock(&self.people).who(&look).map(str::to_owned);
-        if self.named.replace(name.clone()).is_some_and(|before| before == name) {
+        self.sure = self.named.replace(name.clone()).is_some_and(|before| before == name);
+        if self.sure {
             self.witness.saw(Sight::Who(name));
         }
         Ok(())

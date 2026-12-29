@@ -34,7 +34,7 @@ Mention another assistant and he takes it personally.
 - **Starts your day.** A good morning by name, with the weather. Between talks he shows the time.
 - **Uses the AI you like.** Grok, ChatGPT, Claude or one on your own computer. Say "switch to Claude" and he keeps his
   voice, his memories and his attitude.
-- **Knows you.** Ask him to remember your face and he greets you by name. He looks at you while you talk.
+- **Knows you.** Ask him to remember your face and he greets you by name. He looks at you while you talk, and tells strangers nothing about you.
 - **Keeps an eye out.** "Watch my print." He says when it is done, or when it turns to spaghetti. "Where did I leave my phone?" He remembers.
 - **Reads your hands.** Wave and he listens. Hold up a palm and he hushes. Thumbs up means yes.
 - **Has a life of his own.** He looks around, gets sleepy when left alone, and has a comment when you come back.
