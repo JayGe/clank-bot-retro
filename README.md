@@ -14,7 +14,7 @@
 This is the real design with his real screens, animated. [Download it as a
 video](https://github.com/jon-lange/clank-bot/raw/main/hardware/pictures/clank.mp4).
 
-[Build him](hardware/README.md) · [Meet him on your Mac](#meet-him-on-your-mac) · [Talk to him](docs/using.md) ·
+[Website](https://heyclank.dev) · [Build him](hardware/README.md) · [Meet him on your Mac](#meet-him-on-your-mac) · [Talk to him](docs/using.md) ·
 [Connect a Grok Bot](docs/grok-bots.md) · [Get help](docs/help.md)
 
 Say "Hey Clank" and he wakes up, turns to you and answers. Ask what's on your desk and he takes a look. Say "put me
@@ -110,10 +110,6 @@ it grew from, are why this robot exists. Clank's design and software are his own
 
 Clank is free and open source. The best ways to help are to star the repo, build your own, share photos of it, and
 report anything that doesn't fit or work.
-
-## Community Crowd Funding $CLANK 
-
-6jQc5gPrhEQwQFztyvhNMTdJABNmdzYVWu95cKaVpump
 
 ## License
 
