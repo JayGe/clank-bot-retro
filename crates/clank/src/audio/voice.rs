@@ -1,21 +1,38 @@
 use crate::audio::sound::{Meter, Playback};
 use crate::config::{Config, Key};
 use crate::speech::plain;
+use crate::web;
 use anyhow::Result;
 use serde_json::{Value, json};
 use std::io::Read;
 use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::sync::mpsc::sync_channel;
+use std::time::Instant;
 
 const RATE: u32 = 24000;
+const PARTS_AHEAD: usize = 2;
+
+pub type Parts<'a> = &'a mut (dyn Iterator<Item = String> + Send);
 
 pub trait Voice: Send {
     fn say(&mut self, spoken: &str, volume: f32, stop: &AtomicBool, meter: &Arc<Meter>) -> Result<()>;
+
+    fn say_parts(&mut self, parts: Parts, volume: f32, stop: &AtomicBool, meter: &Arc<Meter>) -> Result<()> {
+        for part in parts {
+            if stop.load(Ordering::Relaxed) {
+                break;
+            }
+            self.say(&part, volume, stop, meter)?;
+        }
+        Ok(())
+    }
+
+    fn get_ready(&self) {}
 }
 
-type Pieces = Box<dyn Iterator<Item = Result<Vec<f32>>>>;
+type Pieces = Box<dyn Iterator<Item = Result<Vec<f32>>> + Send>;
 
 struct Samples<R> {
     source: R,
@@ -72,9 +89,8 @@ impl Online {
 
     fn pieces(&self, text: &str) -> Result<Pieces> {
         let (url, key, body) = self.request(text);
-        let request = ureq::post(url).config().timeout_global(Some(Duration::from_secs(60)));
-        let request = request.timeout_recv_response(Some(Duration::from_secs(10))).build();
-        let answer = request.header("Authorization", key.bearer()).send_json(&body)?;
+        let answer = web::post(url, &[("Authorization", &key.bearer())], &body)?;
+        anyhow::ensure!(answer.status().is_success(), "it answered with status {}", answer.status());
         let samples = Samples { source: answer.into_body().into_reader(), odd: None };
         Ok(Box::new(samples.map(|piece| piece.map(|sound| louder(&sound)))))
     }
@@ -144,18 +160,49 @@ pub fn best(
 
 impl Voice for Speaker {
     fn say(&mut self, spoken: &str, volume: f32, stop: &AtomicBool, meter: &Arc<Meter>) -> Result<()> {
-        let preferred = self.online.iter().map(|voice| voice.pieces(spoken));
-        let (pieces, rate) = best(preferred, || Computer::pieces(&plain(spoken)))?;
-        let mut playback = Playback::open(rate, volume, meter.clone())?;
-        for piece in pieces {
-            playback.feed(&piece?, stop)?;
-            if stop.load(Ordering::Relaxed) {
-                break;
+        self.say_parts(&mut std::iter::once(spoken.to_owned()), volume, stop, meter)
+    }
+
+    fn say_parts(&mut self, parts: Parts, volume: f32, stop: &AtomicBool, meter: &Arc<Meter>) -> Result<()> {
+        let online = &self.online;
+        let said = std::thread::scope(|scope| {
+            let (ready, sounds) = sync_channel(PARTS_AHEAD);
+            scope.spawn(move || {
+                for part in parts {
+                    let asked = Instant::now();
+                    let preferred = online.iter().map(|voice| voice.pieces(&part));
+                    let sound = best(preferred, || Computer::pieces(&plain(&part)));
+                    println!("voice ready in {:.2}s", asked.elapsed().as_secs_f32());
+                    if stop.load(Ordering::Relaxed) || ready.send(sound).is_err() {
+                        break;
+                    }
+                }
+            });
+            let mut open_rate = RATE;
+            let mut playback = Playback::open(open_rate, volume, meter.clone())?;
+            for sound in sounds {
+                let (pieces, rate) = sound?;
+                if rate != open_rate {
+                    playback.finish(stop)?;
+                    (playback, open_rate) = (Playback::open(rate, volume, meter.clone())?, rate);
+                }
+                for piece in pieces {
+                    playback.feed(&piece?, stop)?;
+                    if stop.load(Ordering::Relaxed) {
+                        return playback.finish(stop);
+                    }
+                }
             }
-        }
-        let ended = playback.finish(stop);
+            playback.finish(stop)
+        });
         meter.set(0.0);
-        ended
+        said
+    }
+
+    fn get_ready(&self) {
+        if let Some(Online::Grok { .. }) = self.online.first() {
+            web::get_ready("https://api.x.ai");
+        }
     }
 }
 
@@ -207,7 +254,7 @@ mod tests {
         let config = Config::load(crate::config::HOME.as_ref());
         let mut sound = Vec::new();
         for voice in Speaker::new(&config, "cosmo").online {
-            let asked = std::time::Instant::now();
+            let asked = Instant::now();
             let pieces = started(voice.pieces("[sigh] A HomePod. <whisper>How sad.</whisper>").unwrap()).unwrap();
             println!("first sound after {:.2}s", asked.elapsed().as_secs_f32());
             sound = pieces.flat_map(Result::unwrap).collect::<Vec<f32>>();
@@ -215,7 +262,7 @@ mod tests {
             assert!((1.0..12.0).contains(&seconds) && crate::audio::sound::loudness(&sound) > 0.02);
         }
         let seconds = sound.len() as f32 / RATE as f32;
-        let (stop, playing) = (AtomicBool::new(false), std::time::Instant::now());
+        let (stop, playing) = (AtomicBool::new(false), Instant::now());
         let mut playback = Playback::open(RATE, 0.0, Arc::default()).unwrap();
         playback.feed(&vec![0.0; sound.len()], &stop).unwrap();
         playback.finish(&stop).unwrap();

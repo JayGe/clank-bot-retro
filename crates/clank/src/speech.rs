@@ -1,4 +1,5 @@
 pub const SOUNDS: [&str; 6] = ["pause", "laugh", "chuckle", "sigh", "tsk", "exhale"];
+const SHORTEST_SENTENCE: usize = 4;
 const STYLES: [&str; 2] = ["whisper", "emphasis"];
 
 #[derive(Debug, PartialEq, Eq)]
@@ -62,6 +63,19 @@ pub fn speakable(text: &str) -> String {
     tidy(&kept.collect::<String>())
 }
 
+pub fn first_sentence(raw: &str) -> Option<&str> {
+    let ends = raw.char_indices().filter(|(_, letter)| matches!(letter, '.' | '!' | '?')).map(|(at, _)| at + 1);
+    let mut whole = ends.map(|end| raw.split_at(end)).filter(|(said, rest)| {
+        let open = |opening, closing| said.matches(opening).count() != said.matches(closing).count();
+        let styles = pieces(said).into_iter().filter_map(|piece| match piece {
+            Piece::Style { closing, .. } => Some(if closing { -1 } else { 1 }),
+            _ => None,
+        });
+        rest.starts_with([' ', '\n', '[']) && !open('[', ']') && !open('<', '>') && styles.sum::<i32>() == 0
+    });
+    whole.find(|(said, _)| bare(&plain(said)).chars().count() >= SHORTEST_SENTENCE).map(|(said, _)| said)
+}
+
 pub fn plain(text: &str) -> String {
     let words = pieces(text).into_iter().filter_map(|piece| match piece {
         Piece::Words(words) => Some(words),
@@ -88,6 +102,22 @@ mod tests {
         }
     }
 
+    #[test]
+    fn the_first_sentence_is_found_as_soon_as_it_is_whole() {
+        for (raw, first) in [
+            ("[smug] Lima. Everyone", Some("[smug] Lima.")),
+            ("[smug] Lima.", None),
+            ("[smug] Dr. Who? Obviously", Some("[smug] Dr. Who?")),
+            ("It is 3.5 meters", None),
+            ("[sad] <whisper>How sad. Really.</whisper> Bye.", None),
+            ("[happy] Sure.[timer: 10m | tea", Some("[happy] Sure.")),
+            ("[bot: inbox | check mail. Then", None),
+            ("[look]", None),
+        ] {
+            assert_eq!(first_sentence(raw), first, "{raw}");
+        }
+    }
+
     proptest::proptest! {
         #[test]
         fn no_tag_from_an_ai_is_ever_shown(before in "[a-z <>\\[\\]é]{0,20}", name in "[a-z]{1,9}", value in "[a-z |:]{0,20}") {
@@ -99,6 +129,9 @@ mod tests {
         #[test]
         fn any_words_at_all_can_be_read(raw in ".{0,200}") {
             let _ = (plain(&raw), speakable(&raw));
+            if let Some(first) = first_sentence(&raw) {
+                assert!(speakable(&raw).starts_with(&speakable(first)), "{raw}");
+            }
         }
     }
 }

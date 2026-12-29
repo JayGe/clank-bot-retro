@@ -1,9 +1,10 @@
+use crate::Plain;
 use crate::audio::sound::chime;
 use crate::robot::Robot;
+use crate::robot::answering::Mouth;
 use crate::state::{Card, Mood, Phase, Sender};
-use crate::{Plain, lock};
 use anyhow::Result;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 
 const RINGS: usize = 3;
 
@@ -64,44 +65,18 @@ impl Robot {
             return;
         }
         self.shared.change(|view| (view.phase, view.caption) = (Phase::Speaking, shown.into()));
-        if let Err(problem) = self.say(spoken) {
-            eprintln!("Clank couldn't speak: {problem:#}");
-            let why = problem.downcast_ref::<Plain>().map_or("I can't speak right now.".into(), Plain::to_string);
-            let words = if shown.is_empty() { crate::speech::plain(spoken) } else { shown.into() };
-            self.shared.change(|view| view.caption = format!("{why} {words}"));
-        }
+        let (volume, shared) = (self.brain.dials.volume(), &self.shared);
+        let (voice, ears) = (self.voice.as_mut(), self.ears.as_mut());
+        let mouth = Mouth { voice, ears, shared, volume, wake: self.wake };
+        let (said, called) = mouth.say(std::iter::once(spoken.to_owned()));
+        self.mind.interrupted |= called;
+        self.could_not_speak(said, if shown.is_empty() { spoken } else { shown });
     }
 
-    fn say(&mut self, spoken: &str) -> Result<()> {
-        let (volume, stop, meter) = (self.brain.dials.volume(), &self.shared.stop, &self.shared.meter);
-        if !self.wake || lock(&self.shared.view).muted {
-            return self.voice.say(spoken, volume, stop, meter);
-        }
-        let muted = || lock(&self.shared.view).muted;
-        let (ears, voice, finished) = (&mut self.ears, &mut self.voice, AtomicBool::new(false));
-        ears.rest();
-        let (said, called) = std::thread::scope(|scope| {
-            let listening = scope.spawn(|| {
-                while !finished.load(Ordering::Relaxed) && !muted() {
-                    match ears.hears_name() {
-                        Ok(true) if !muted() => {
-                            stop.store(true, Ordering::Relaxed);
-                            return true;
-                        }
-                        Ok(_) => {}
-                        Err(_) => return false,
-                    }
-                }
-                false
-            });
-            let said = voice.say(spoken, volume, stop, meter);
-            finished.store(true, Ordering::Relaxed);
-            (said, listening.join().unwrap_or(false))
-        });
-        self.mind.interrupted = called;
-        if !called {
-            self.ears.rest();
-        }
-        said
+    pub(super) fn could_not_speak(&self, said: Result<()>, words: &str) {
+        let Err(problem) = said else { return };
+        eprintln!("Clank couldn't speak: {problem:#}");
+        let why = problem.downcast_ref::<Plain>().map_or("I can't speak right now.".into(), Plain::to_string);
+        self.shared.change(|view| view.caption = format!("{why} {}", crate::speech::plain(words)));
     }
 }

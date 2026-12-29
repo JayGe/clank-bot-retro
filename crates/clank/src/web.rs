@@ -1,0 +1,52 @@
+use crate::Plain;
+use anyhow::Result;
+use serde_json::Value;
+use std::io::{BufRead, BufReader};
+use std::sync::LazyLock;
+use std::time::Duration;
+use ureq::Agent;
+use ureq::http::Response;
+
+const LONGEST_ANSWER: Duration = Duration::from_secs(60);
+const FIRST_SIGN_OF_LIFE: Duration = Duration::from_secs(20);
+const KEPT_OPEN: Duration = Duration::from_secs(90);
+
+static AGENT: LazyLock<Agent> = LazyLock::new(|| {
+    let settings = Agent::config_builder().http_status_as_error(false).max_idle_age(KEPT_OPEN);
+    settings.timeout_global(Some(LONGEST_ANSWER)).timeout_recv_response(Some(FIRST_SIGN_OF_LIFE)).build().into()
+});
+
+pub type Answer = Response<ureq::Body>;
+
+pub fn post(url: &str, headers: &[(&str, &str)], body: &Value) -> Result<Answer> {
+    let request = headers.iter().fold(AGENT.post(url), |request, (name, value)| request.header(*name, *value));
+    Ok(request.send_json(body)?)
+}
+
+pub fn get_ready(site: &'static str) {
+    std::thread::spawn(move || AGENT.get(site).call().and_then(|mut answer| answer.body_mut().read_to_vec()));
+}
+
+pub fn ask(url: &str, headers: &[(&str, &str)], body: &Value) -> Result<Answer> {
+    let answer = post(url, headers, body).map_err(|problem| {
+        eprintln!("AI: {problem}");
+        Plain::error("I can't reach my AI. Is the internet working?")
+    })?;
+    match answer.status().as_u16() {
+        200 => Ok(answer),
+        401 | 403 => Err(Plain::error("My AI key was not accepted.")),
+        429 => Err(Plain::error("My AI account is out of credit or too busy.")),
+        other => anyhow::bail!("the AI answered with status {other}"),
+    }
+}
+
+pub fn events(answer: Answer) -> impl Iterator<Item = Result<Value>> {
+    let lines = BufReader::new(answer.into_body().into_reader()).lines();
+    lines.filter_map(|line| match line {
+        Ok(line) => {
+            let data = line.strip_prefix("data:")?.trim();
+            (data != "[DONE]").then(|| Ok(serde_json::from_str(data)?))
+        }
+        Err(problem) => Some(Err(problem.into())),
+    })
+}

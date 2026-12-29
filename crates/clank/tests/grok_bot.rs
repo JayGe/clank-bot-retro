@@ -114,7 +114,7 @@ fn a_spoken_job_reaches_a_bot_and_its_question_and_answer_are_spoken_back() {
         "Book lunch.",
     ]));
     let character = Character::read("name: Clank\nvoice: x\ncolor: #000000\n\nx").unwrap();
-    let ais = vec![Choice { name: "Test".into(), ai: Box::new(Obedient) }];
+    let ais = vec![Choice { name: "Test".into(), ai: Arc::new(Obedient) }];
     let ais = Ais::open(ais, folder.path().join("ai.json")).unwrap();
     let mut clank = Robot {
         brain: Brain::new(ais, bots.clone(), character, folder.path()).unwrap(),

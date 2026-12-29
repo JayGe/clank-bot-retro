@@ -111,7 +111,7 @@ color: #000000
 x",
     )
     .unwrap();
-    let ais = [("Grok", Box::new(Echo) as Box<dyn Ai>), ("ChatGPT", Box::new(Guest))];
+    let ais = [("Grok", Arc::new(Echo) as Arc<dyn Ai>), ("ChatGPT", Arc::new(Guest))];
     let ais = ais.into_iter().map(|(name, ai)| Choice { name: name.into(), ai }).collect();
     let ais = Ais::open(ais, folder.path().join("ai.json")).unwrap();
     let brain = Brain::new(ais, staff, character, folder.path()).unwrap();
@@ -180,7 +180,7 @@ fn a_bot_job_goes_out_and_its_question_and_answer_come_back() {
 fn a_problem_is_explained_plainly_and_clank_carries_on() {
     let folder = tempfile::tempdir().unwrap();
     let (mut clank, _, _, _) = robot(&folder, "fail");
-    let alone = vec![Choice { name: "Grok".into(), ai: Box::new(Echo) }];
+    let alone = vec![Choice { name: "Grok".into(), ai: Arc::new(Echo) }];
     clank.brain.ais = Ais::open(alone, folder.path().join("alone.json")).unwrap();
     clank.handle(Event::Talk);
     let view = clank.shared.view();
@@ -480,6 +480,6 @@ fn he_promises_to_watch_only_when_he_may_but_always_lets_go() {
         clank.respond(said, None).unwrap();
         lock(&heard).join(" ")
     };
-    assert!(says("tell me when my print is done").contains(CANNOT_WATCH));
-    assert!(!says("stop watching for my print").contains(CANNOT_WATCH));
+    assert!(says("tell me when my print is done").contains(answering::CANNOT_WATCH));
+    assert!(!says("stop watching for my print").contains(answering::CANNOT_WATCH));
 }

@@ -21,7 +21,7 @@ impl Ai for Scripted {
 
 fn brain(folder: &tempfile::TempDir, answers: &[&'static str]) -> (Brain, Calls) {
     let calls = Calls::default();
-    let scripted = |answers: &[&'static str]| Box::new(Scripted(Mutex::new(answers.to_vec()), calls.clone()));
+    let scripted = |answers: &[&'static str]| Arc::new(Scripted(Mutex::new(answers.to_vec()), calls.clone()));
     let main = Choice { name: "Grok".into(), ai: scripted(answers) };
     let guest = Choice { name: "ChatGPT".into(), ai: scripted(&["[off] Yes. [remember: x]", "[happy] Hello."]) };
     let ais = Ais::open(vec![main, guest], folder.path().join("ai.json")).unwrap();
@@ -99,7 +99,7 @@ fn he_remembers_what_he_did_and_not_only_what_he_said() {
     let past = &lock(&calls)[1].1[1].content;
     assert_eq!(past, "[smug] Done. [set: humor | 60] [timer: 10m | tea]");
     assert_eq!(clank.memory.turns()[3].content, "[sleepy] Night. [sleep]");
-    let system = clank.system(&ZonedDateTime::now(), clank.ais.now().unwrap());
+    let system = clank.system(&ZonedDateTime::now(), clank.ais.now().unwrap(), true);
     assert!(system.contains("humor 60") && system.contains("\"tea\" at "));
 }
 

@@ -27,6 +27,16 @@ pub trait Ears: Send {
     fn rest(&mut self);
     fn record(&mut self, patience: f32, stop: &AtomicBool, meter: &Meter) -> Result<Vec<f32>>;
     fn transcribe(&mut self, sound: &[f32]) -> Result<String>;
+
+    fn record_and_tell(
+        &mut self,
+        patience: f32,
+        stop: &AtomicBool,
+        meter: &Meter,
+        _: &mut dyn FnMut(&str),
+    ) -> Result<Vec<f32>> {
+        self.record(patience, stop, meter)
+    }
 }
 
 fn is_finished(said: &str) -> bool {
@@ -98,10 +108,15 @@ impl<'scope> Guess<'scope> {
         }
     }
 
-    fn is_wanted(&mut self, paused: bool) -> bool {
-        if self.working.as_ref().is_some_and(ScopedJoinHandle::is_finished) {
-            self.collect();
+    fn news(&mut self) -> Option<&str> {
+        if !self.working.as_ref().is_some_and(ScopedJoinHandle::is_finished) {
+            return None;
         }
+        self.collect();
+        self.said.as_deref()
+    }
+
+    fn is_wanted(&self, paused: bool) -> bool {
         paused && self.working.is_none() && self.said.is_none()
     }
 
@@ -177,6 +192,16 @@ impl Ears for Whisper {
     }
 
     fn record(&mut self, patience: f32, stop: &AtomicBool, meter: &Meter) -> Result<Vec<f32>> {
+        self.record_and_tell(patience, stop, meter, &mut |_| {})
+    }
+
+    fn record_and_tell(
+        &mut self,
+        patience: f32,
+        stop: &AtomicBool,
+        meter: &Meter,
+        tell: &mut dyn FnMut(&str),
+    ) -> Result<Vec<f32>> {
         self.said = None;
         let (microphone, mut sound) = match self.open.take() {
             Some(open) => open,
@@ -202,6 +227,11 @@ impl Ears for Whisper {
                 }
                 if finished {
                     break;
+                }
+                if let Some(said) = guess.news()
+                    && is_finished(without_name(said, name))
+                {
+                    tell(said);
                 }
                 if let Some(model) = model
                     && guess.is_wanted(end.paused())

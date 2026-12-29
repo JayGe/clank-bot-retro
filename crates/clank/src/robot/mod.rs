@@ -1,3 +1,4 @@
+mod answering;
 mod eyes;
 mod mind;
 mod phrases;
@@ -8,15 +9,13 @@ mod speaking;
 use crate::audio::ears::Ears;
 use crate::audio::name::without_name;
 use crate::audio::voice::Voice;
-use crate::brain::topics::asks_where;
-use crate::brain::{Brain, Reply, excuse};
+use crate::brain::Brain;
 use crate::lock;
 pub use crate::robot::eyes::Eyes;
 pub use crate::robot::mind::Mind;
 use crate::robot::phrases::{is_enough, is_for_him, is_goodbye, is_yes};
 use crate::robot::shared::title;
 pub use crate::robot::shared::{Event, Shared};
-use crate::sight::camera::to_jpeg;
 use crate::state::{Card, Mood, Phase, Rest, View};
 use anyhow::Result;
 use jiff::ZonedDateTime;
@@ -32,10 +31,6 @@ const CHAT_PATIENCE: f32 = 4.0;
 const TRY_MICROPHONE_AGAIN: Duration = Duration::from_secs(10);
 const LOOK_AROUND: Duration = Duration::from_millis(300);
 const BACK_AGAIN: &str = "It's me again.";
-const WATCHING_IS_OFF: &str = "But noticing people is off in my settings.";
-const CANNOT_WATCH: &str = "But I'm not allowed to watch right now, so I can't do that.";
-const EYES_NOT_READY: &str = "But I can't see well enough yet. Ask me again in a minute.";
-const REALLY_OFF: &str = "Shall I really turn myself off? Say yes.";
 const TURNING_OFF: &str = "Good night. Wait until my screen is dark before you unplug me.";
 
 #[derive(Clone, Copy)]
@@ -266,7 +261,7 @@ impl Robot {
         let patience = if matches!(start, Start::Chat) { CHAT_PATIENCE } else { PATIENCE };
         self.watch(true);
         self.shared.take_nod();
-        let sound = self.ears.record(patience, &self.shared.stop, &self.shared.meter)?;
+        let sound = self.listen(patience, matches!(start, Start::Called))?;
         if lock(&self.shared.view).muted || self.shared.leaving() {
             return Ok(None);
         }
@@ -278,7 +273,7 @@ impl Robot {
         self.shared.change(|view| view.phase = Phase::Thinking);
         let began = Instant::now();
         let heard = if nodded { "Yes.".into() } else { self.ears.transcribe(&sound)? };
-        println!("heard in {:.1}s", began.elapsed().as_secs_f32());
+        println!("heard in {:.2}s", began.elapsed().as_secs_f32());
         let name = &self.brain.character.name;
         let said = if matches!(start, Start::Called) { without_name(&heard, name) } else { heard.as_str() };
         match start {
@@ -341,59 +336,8 @@ impl Robot {
             (view.rest == Rest::Awake, view.muted)
         };
         let wanted = self.notice || talking && self.follow;
-        if wanted && awake && !muted && self.brain.dials.watching() { self.eyes.open() } else { self.eyes.close() }
-    }
-
-    fn respond(&mut self, said: &str, mood: Option<Mood>) -> Result<()> {
-        self.brain.sees = self.eyes.senses.report(asks_where(said));
-        let (eyes, shared, began) = (&mut self.eyes, &self.shared, Instant::now());
-        let mut reply = self.brain.answer(said, || {
-            shared.change(|view| view.phase = Phase::Looking);
-            let photo = eyes.photo()?;
-            let shown = picture(&photo).map(Arc::new);
-            shared.change(|view| (view.phase, view.photo) = (Phase::Thinking, shown));
-            to_jpeg(&photo)
-        })?;
-        self.act_on_sight(&mut reply);
-        println!("answered in {:.1}s", began.elapsed().as_secs_f32());
-        self.shared.change(|view| {
-            view.mood = mood.unwrap_or(reply.mood);
-            view.line = reply.call.or(view.line.take());
-        });
-        self.speak(&reply.text, &reply.spoken);
-        if reply.watch == Some(true) && !self.notice {
-            self.speak(WATCHING_IS_OFF, WATCHING_IS_OFF);
-        }
-        if reply.off {
-            self.mind.asked_to_turn_off = true;
-            self.speak(REALLY_OFF, REALLY_OFF);
-        }
-        if reply.sleep {
-            self.eyes.close();
-            self.shared.change(|view| {
-                *view = View { rest: Rest::Asked, muted: view.muted, wake: view.wake.take(), ..View::default() };
-            });
-        }
-        Ok(())
-    }
-
-    fn act_on_sight(&mut self, reply: &mut Reply) {
-        let new = |(trigger, _): &(String, String)| !trigger.eq_ignore_ascii_case("off");
-        let wants_eyes = reply.meets.is_some() || reply.lookouts.iter().any(new);
-        if wants_eyes && !(self.notice && self.brain.dials.watching()) {
-            return reply.say(CANNOT_WATCH);
-        }
-        self.watch(true);
-        if wants_eyes && !self.eyes.can_recognize() {
-            return reply.say(EYES_NOT_READY);
-        }
-        let senses = &self.eyes.senses;
-        let met = reply.meets.iter().map(|name| senses.meet(name));
-        let forgot = reply.forgets.iter().map(|name| senses.forget(name));
-        let waiting = reply.lookouts.iter().map(|(trigger, words)| senses.look_out(trigger, words));
-        for problem in met.chain(forgot).chain(waiting).collect::<Vec<_>>().into_iter().filter_map(Result::err) {
-            reply.say(&excuse(&problem));
-        }
+        let wanted = wanted && awake && !muted && self.brain.dials.watching();
+        if wanted { self.eyes.open() } else { self.eyes.close() }
     }
 
     fn resent(&mut self, rival: &str) -> Result<()> {
@@ -428,6 +372,8 @@ impl Robot {
     }
 }
 
+#[cfg(test)]
+mod answering_tests;
 #[cfg(test)]
 mod attack_tests;
 #[cfg(test)]

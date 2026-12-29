@@ -1,13 +1,13 @@
 use crate::Plain;
 use crate::brain::memory::{Role, Turn};
 use crate::config::{Config, Key, Provider};
-use crate::{speech, store};
+use crate::{speech, store, web};
 use anyhow::Result;
 use base64::{Engine, prelude::BASE64_STANDARD};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::path::PathBuf;
-use std::time::Duration;
+use std::sync::Arc;
 
 const GUEST_RULES: &str = "Your words are spoken aloud by a small desk robot, so answer in one to three short sentences \
 of plain speech, with no lists, markdown, links or emoji.";
@@ -15,24 +15,12 @@ of plain speech, with no lists, markdown, links or emoji.";
 pub trait Ai: Send + Sync {
     fn model(&self) -> &str;
     fn ask(&self, system: &str, turns: &[Turn], photo: Option<&[u8]>) -> Result<String>;
-}
 
-fn post(url: &str, headers: &[(&str, &str)], body: &Value) -> Result<Value> {
-    let mut request =
-        ureq::post(url).config().timeout_global(Some(Duration::from_secs(60))).http_status_as_error(false).build();
-    for (name, value) in headers {
-        request = request.header(*name, *value);
+    fn ask_aloud(&self, system: &str, turns: &[Turn], photo: Option<&[u8]>, _: &mut dyn FnMut(&str)) -> Result<String> {
+        self.ask(system, turns, photo)
     }
-    let mut answer = request.send_json(body).map_err(|problem| {
-        eprintln!("AI: {problem}");
-        Plain::error("I can't reach my AI. Is the internet working?")
-    })?;
-    match answer.status().as_u16() {
-        200 => Ok(answer.body_mut().read_json()?),
-        401 | 403 => Err(Plain::error("My AI key was not accepted.")),
-        429 => Err(Plain::error("My AI account is out of credit or too busy.")),
-        other => anyhow::bail!("the AI answered with status {other}"),
-    }
+
+    fn get_ready(&self) {}
 }
 
 fn messages(turns: &[Turn], picture: Option<Value>, text_type: &str) -> Vec<Value> {
@@ -44,6 +32,7 @@ fn messages(turns: &[Turn], picture: Option<Value>, text_type: &str) -> Vec<Valu
 }
 
 struct Responses {
+    site: &'static str,
     url: &'static str,
     key: Key,
     model: String,
@@ -58,9 +47,13 @@ impl Responses {
         });
         json!({
             "model": self.model, "instructions": system, "input": messages(turns, picture, "input_text"),
-            "store": false, "reasoning": {"effort": self.effort},
+            "store": false, "stream": true, "prompt_cache_key": "clank", "reasoning": {"effort": self.effort},
         })
     }
+}
+
+fn whole(mut answer: web::Answer) -> Result<Value> {
+    Ok(answer.body_mut().read_json()?)
 }
 
 fn joined(parts: &Value) -> String {
@@ -68,9 +61,22 @@ fn joined(parts: &Value) -> String {
     parts.filter_map(|part| part["text"].as_str()).collect()
 }
 
-fn last_message(answer: &Value) -> String {
-    let mut items = answer["output"].as_array().into_iter().flatten();
-    items.rfind(|item| item["type"] == "message").map(|item| joined(&item["content"])).unwrap_or_default()
+fn read_aloud(events: impl Iterator<Item = Result<Value>>, hear: &mut dyn FnMut(&str)) -> Result<String> {
+    let mut said = String::new();
+    for event in events {
+        let event = event?;
+        match event["type"].as_str().unwrap_or_default() {
+            "response.output_item.added" if event["item"]["type"] == "message" => said.clear(),
+            "response.output_text.delta" => {
+                said += event["delta"].as_str().unwrap_or_default();
+                hear(&said);
+            }
+            "response.completed" | "response.incomplete" => return Ok(said),
+            "response.failed" | "error" => anyhow::bail!("the AI gave up in the middle of its answer"),
+            _ => {}
+        }
+    }
+    anyhow::bail!("the AI's answer was cut short")
 }
 
 impl Ai for Responses {
@@ -79,8 +85,22 @@ impl Ai for Responses {
     }
 
     fn ask(&self, system: &str, turns: &[Turn], photo: Option<&[u8]>) -> Result<String> {
-        let key = self.key.bearer();
-        Ok(last_message(&post(self.url, &[("Authorization", &key)], &self.body(system, turns, photo))?))
+        self.ask_aloud(system, turns, photo, &mut |_| {})
+    }
+
+    fn ask_aloud(
+        &self,
+        system: &str,
+        turns: &[Turn],
+        photo: Option<&[u8]>,
+        hear: &mut dyn FnMut(&str),
+    ) -> Result<String> {
+        let (key, body) = (self.key.bearer(), self.body(system, turns, photo));
+        read_aloud(web::events(web::ask(self.url, &[("Authorization", &key)], &body)?), hear)
+    }
+
+    fn get_ready(&self) {
+        web::get_ready(self.site);
     }
 }
 
@@ -102,7 +122,7 @@ impl Ai for Claude {
         let messages = messages(turns, picture, "text");
         let body = json!({"model": self.model, "max_tokens": 1024, "system": system, "messages": messages});
         let headers = [("x-api-key", self.key.reveal()), ("anthropic-version", "2023-06-01")];
-        Ok(joined(&post("https://api.anthropic.com/v1/messages", &headers, &body)?["content"]))
+        Ok(joined(&whole(web::ask("https://api.anthropic.com/v1/messages", &headers, &body)?)?["content"]))
     }
 }
 
@@ -146,39 +166,41 @@ impl Ai for OwnServer {
         let key = self.key.as_ref().map(Key::bearer);
         let headers: Vec<_> = key.iter().map(|key| ("Authorization", key.as_str())).collect();
         let url = format!("{}/chat/completions", self.url.trim_end_matches('/'));
-        let answer = post(&url, &headers, &json!({"model": self.model, "messages": all}))?;
+        let answer = whole(web::ask(&url, &headers, &json!({"model": self.model, "messages": all}))?)?;
         Ok(without_thoughts(answer["choices"][0]["message"]["content"].as_str().unwrap_or_default()).into())
     }
 }
 
-fn connect(config: &Config, provider: &Provider) -> Option<Box<dyn Ai>> {
+fn connect(config: &Config, provider: &Provider) -> Option<Arc<dyn Ai>> {
     let chosen = config.model.clone().filter(|_| *provider == config.provider);
     let model = |usual: &str| chosen.clone().unwrap_or_else(|| usual.into());
     Some(match provider {
-        Provider::Grok => Box::new(Responses {
+        Provider::Grok => Arc::new(Responses {
+            site: "https://api.x.ai",
             url: "https://api.x.ai/v1/responses",
             key: config.grok_key.clone()?,
             model: model("grok-4.3"),
             effort: if chosen.is_some() { "low" } else { "none" },
         }),
-        Provider::OpenAi => Box::new(Responses {
+        Provider::OpenAi => Arc::new(Responses {
+            site: "https://api.openai.com",
             url: "https://api.openai.com/v1/responses",
             key: config.openai_key.clone()?,
             model: model("gpt-6-luna"),
             effort: "low",
         }),
-        Provider::Claude => Box::new(Claude { key: config.claude_key.clone()?, model: model("claude-haiku-5-5") }),
+        Provider::Claude => Arc::new(Claude { key: config.claude_key.clone()?, model: model("claude-haiku-5-5") }),
         Provider::Own => {
             let own = config.own.clone()?;
-            Box::new(OwnServer { url: own.url, key: own.key, model: model(&own.model) })
+            Arc::new(OwnServer { url: own.url, key: own.key, model: model(&own.model) })
         }
-        Provider::Demo => Box::new(Demo),
+        Provider::Demo => Arc::new(Demo),
     })
 }
 
 pub struct Choice {
     pub name: String,
-    pub ai: Box<dyn Ai>,
+    pub ai: Arc<dyn Ai>,
 }
 
 #[derive(Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -235,7 +257,7 @@ impl Ais {
         chosen.or(self.all.first()).ok_or_else(|| Plain::error("I have no AI yet. Add a key to my settings."))
     }
 
-    pub fn first_answer(&self, ask: impl Fn(&Choice) -> Result<String>) -> Result<String> {
+    pub fn first_answer(&self, mut ask: impl FnMut(&Choice) -> Result<String>) -> Result<String> {
         let now = self.now()?;
         let mut answer = ask(now);
         for other in self.all.iter().filter(|other| other.name != now.name) {
@@ -291,15 +313,29 @@ mod tests {
 
     #[test]
     fn requests_and_answers_have_the_right_shape() {
-        let grok = Responses { url: "", key: Key::new("k"), model: "m".into(), effort: "none" };
+        let grok = Responses { site: "", url: "", key: Key::new("k"), model: "m".into(), effort: "none" };
         let body = grok.body("s", &[Turn::new(Role::User, "what?")], Some(&[1]));
         assert_eq!(body["store"], false);
         assert_eq!(body["input"][0]["role"], "user");
         assert_eq!(body["input"][0]["content"][0]["type"], "input_image");
         assert_eq!(body["input"][0]["content"][1]["text"], "what?");
-        let answer = json!({"output": [{"type": "message", "content": [{"text": "Draft."}]}, {"type": "reasoning"},
-            {"type": "message", "content": [{"text": "Fi"}, {"text": "nal."}]}]});
-        assert_eq!(last_message(&answer), "Final.");
+    }
+
+    #[test]
+    fn an_answer_is_heard_as_it_is_written_and_never_taken_for_whole_when_it_is_cut() {
+        let word = |words: &str| Ok(json!({"type": "response.output_text.delta", "delta": words}));
+        let message = || Ok(json!({"type": "response.output_item.added", "item": {"type": "message"}}));
+        let kind = |kind: &str| Ok(json!({"type": kind}));
+        let read = |events: Vec<Result<Value>>| {
+            let mut heard = Vec::new();
+            let said = read_aloud(events.into_iter(), &mut |so_far| heard.push(so_far.to_owned()));
+            (said.ok(), heard)
+        };
+        let done = || kind("response.completed");
+        let (said, heard) = read(vec![message(), word("Draft."), message(), word("Fi"), word("nal."), done()]);
+        assert_eq!((said.as_deref(), heard), (Some("Final."), ["Draft.", "Fi", "Final."].map(String::from).into()));
+        assert_eq!(read(vec![word("Half an"), kind("response.failed")]).0, None);
+        assert_eq!(read(vec![word("Half an")]).0, None);
     }
 
     #[test]
