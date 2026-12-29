@@ -1,3 +1,4 @@
+use crate::audio::live::{Live, Opening};
 use crate::audio::sound::{Meter, Playback};
 use crate::config::{Config, Key};
 use crate::speech::plain;
@@ -8,7 +9,7 @@ use std::io::Read;
 use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::sync_channel;
+use std::sync::mpsc::{SyncSender, channel, sync_channel};
 use std::time::Instant;
 
 const RATE: u32 = 24000;
@@ -29,7 +30,7 @@ pub trait Voice: Send {
         Ok(())
     }
 
-    fn get_ready(&self) {}
+    fn get_ready(&mut self) {}
 }
 
 type Pieces = Box<dyn Iterator<Item = Result<Vec<f32>>> + Send>;
@@ -127,16 +128,68 @@ impl Computer {
 
 pub struct Speaker {
     online: Vec<Online>,
+    opening: Option<Opening>,
 }
 
 impl Speaker {
     pub fn new(config: &Config, voice: &str) -> Self {
         if voice == "local" {
-            return Self { online: Vec::new() };
+            return Self { online: Vec::new(), opening: None };
         }
         let grok = config.grok_key.clone().map(|key| Online::Grok { key, name: voice.into() });
         let openai = config.openai_key.clone().map(|key| Online::OpenAi { key });
-        Self { online: grok.into_iter().chain(openai).collect() }
+        Self { online: grok.into_iter().chain(openai).collect(), opening: None }
+    }
+}
+
+type Sound = Result<(Pieces, u32)>;
+
+fn live_address(voice: &str) -> String {
+    let form = "language=en&codec=pcm&text_normalization=true&optimize_streaming_latency=0";
+    format!("wss://api.x.ai/v1/tts?voice={voice}&sample_rate={RATE}&{form}")
+}
+
+fn begin(live: &mut Live, part: &str) -> Result<Vec<f32>> {
+    live.say(part)?;
+    live.hear()?.ok_or_else(|| anyhow::anyhow!("no sound came back"))
+}
+
+fn pour(live: &mut Live, first: Vec<f32>, ready: &SyncSender<Sound>) -> Result<()> {
+    let (tell, rest) = channel();
+    let pieces = std::iter::once(Ok(first)).chain(rest);
+    let pieces: Pieces = Box::new(pieces.map(|piece| piece.map(|sound| louder(&sound))));
+    ready.send(Ok((pieces, RATE))).map_err(|_| anyhow::anyhow!("nobody is listening any more"))?;
+    while let Some(piece) = live.hear().transpose() {
+        let lost = piece.is_err();
+        tell.send(piece)?;
+        anyhow::ensure!(!lost, "the live voice stopped early");
+    }
+    Ok(())
+}
+
+fn fetch(online: &[Online], opening: Option<Opening>, parts: Parts, stop: &AtomicBool, ready: &SyncSender<Sound>) {
+    let opened = opening.filter(Opening::is_finished).and_then(|opened| opened.join().ok());
+    let mut live = opened.and_then(|live| live.inspect_err(|problem| eprintln!("No live voice: {problem}")).ok());
+    for part in parts {
+        let asked = Instant::now();
+        let begun = live.take().and_then(|mut live| {
+            let first = begin(&mut live, &part);
+            Some((first.inspect_err(|problem| eprintln!("The live voice failed: {problem}")).ok()?, live))
+        });
+        if let Some((first, mut open)) = begun {
+            println!("live voice ready in {:.2}s", asked.elapsed().as_secs_f32());
+            live = pour(&mut open, first, ready).is_ok().then_some(open);
+        } else {
+            let preferred = online.iter().map(|voice| voice.pieces(&part));
+            let sound = best(preferred, || Computer::pieces(&plain(&part)));
+            println!("voice ready in {:.2}s", asked.elapsed().as_secs_f32());
+            if ready.send(sound).is_err() {
+                break;
+            }
+        }
+        if stop.load(Ordering::Relaxed) {
+            break;
+        }
     }
 }
 
@@ -164,20 +217,10 @@ impl Voice for Speaker {
     }
 
     fn say_parts(&mut self, parts: Parts, volume: f32, stop: &AtomicBool, meter: &Arc<Meter>) -> Result<()> {
-        let online = &self.online;
+        let (online, opening) = (&self.online, self.opening.take());
         let said = std::thread::scope(|scope| {
             let (ready, sounds) = sync_channel(PARTS_AHEAD);
-            scope.spawn(move || {
-                for part in parts {
-                    let asked = Instant::now();
-                    let preferred = online.iter().map(|voice| voice.pieces(&part));
-                    let sound = best(preferred, || Computer::pieces(&plain(&part)));
-                    println!("voice ready in {:.2}s", asked.elapsed().as_secs_f32());
-                    if stop.load(Ordering::Relaxed) || ready.send(sound).is_err() {
-                        break;
-                    }
-                }
-            });
+            scope.spawn(move || fetch(online, opening, parts, stop, &ready));
             let mut open_rate = RATE;
             let mut playback = Playback::open(open_rate, volume, meter.clone())?;
             for sound in sounds {
@@ -199,9 +242,9 @@ impl Voice for Speaker {
         said
     }
 
-    fn get_ready(&self) {
-        if let Some(Online::Grok { .. }) = self.online.first() {
-            web::get_ready("https://api.x.ai");
+    fn get_ready(&mut self) {
+        if let Some(Online::Grok { key, name }) = self.online.first() {
+            self.opening = Some(Live::open(live_address(name), key.clone()));
         }
     }
 }
