@@ -56,7 +56,7 @@ pub fn names_the_town(said: &str, town: &str) -> bool {
 }
 
 pub fn asks_to_be_told(said: &str) -> bool {
-    has_a_word(said, &["when", "if", "once", "until", "watch", "watching", "lookout", "stop", "cancel"])
+    has_a_word(said, &["when", "if", "once", "until", "watch", "watching", "lookout", "eye", "stop", "cancel"])
 }
 
 pub fn asks_to_watch(said: &str) -> bool {

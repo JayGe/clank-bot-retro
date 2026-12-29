@@ -76,6 +76,7 @@ fn faces_and_lookouts_need_a_person_who_asked() {
     assert_eq!(read("remember my face, I'm Sam"), (true, false, 0));
     assert_eq!(read("forget Alex"), (false, true, 0));
     assert_eq!(read("tell me when the print is done"), (false, false, 1));
+    assert_eq!(read("keep an eye on my print"), (false, false, 1));
 }
 
 #[test]

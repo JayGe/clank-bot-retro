@@ -240,6 +240,10 @@ impl Witness for Senses {
     fn facing(&self) -> f32 {
         self.shared.facing()
     }
+
+    fn watches_a_print(&self) -> bool {
+        lock(&self.lookouts).watches_a_print()
+    }
 }
 
 #[cfg(test)]

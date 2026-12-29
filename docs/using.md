@@ -16,6 +16,7 @@ Say "Hey Clank" and carry on. He listens a few seconds more after each answer.
 | "Remember my face, I'm Sam." | Look at him for a few seconds. From then on he greets you by name. "Forget Sam" undoes it |
 | "Where did I leave my phone?" | He says where he last saw it, and when |
 | "Tell me when my print is done." | He watches until the machine has stopped moving for a minute, then says so. Point his camera at it |
+| "Watch my print." | He says when it is done, and also when it turns to spaghetti. Point his camera at it, so that the print fills much of the picture. He looks every 20 seconds and speaks up after a few minutes of bad looks. In 140 test pictures of one printer he recognized 51 of 69 failures and raised no false alarm, so he can miss one. He can't stop the printer |
 | "Tell me when Sam comes in." | Or when anyone comes or goes, or when a cup or a cat appears or disappears |
 | "Stop watching me." | He stops noticing people, until you ask him to watch again |
 | "Good night." | He sleeps, shows the time and keeps your messages until you talk to him |

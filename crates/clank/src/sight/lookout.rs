@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 const MOST: usize = 20;
 const QUIET_FOR: Duration = Duration::from_secs(60);
 const LOOKS: usize = 2;
+const BAD_LOOKS: usize = 5;
 const CHANGED: f32 = 0.006;
 const SMALL: (u32, u32) = (64, 36);
 
@@ -20,6 +21,7 @@ pub enum Trigger {
     Disappears(String),
     Stops,
     Moves,
+    Fails,
 }
 
 impl Trigger {
@@ -39,6 +41,7 @@ impl Trigger {
             "disappears" => Self::Disappears(known()?),
             "stops" => Self::Stops,
             "moves" => Self::Moves,
+            "fails" => Self::Fails,
             _ => return Err(Plain::error("I didn't get what to watch for.")),
         })
     }
@@ -57,22 +60,25 @@ pub enum News {
     Things(Vec<&'static str>),
     Stopped,
     Moved,
+    Print { failed: bool },
 }
 
 pub struct Lookouts {
     path: PathBuf,
     waiting: Vec<Lookout>,
     looks: Vec<(Trigger, bool, usize)>,
+    bad: usize,
 }
 
 impl Lookouts {
     pub fn open(path: PathBuf) -> Result<Self> {
-        Ok(Self { waiting: store::load(&path)?, path, looks: Vec::new() })
+        Ok(Self { waiting: store::load(&path)?, path, looks: Vec::new(), bad: 0 })
     }
 
     pub fn add(&mut self, trigger: &str, words: &str) -> Result<()> {
         let lookout = Lookout { trigger: Trigger::read(trigger)?, words: words.trim().chars().take(120).collect() };
         self.looks.retain(|(trigger, _, _)| *trigger != lookout.trigger);
+        self.bad = 0;
         let kept = store::update(&self.path, &mut self.waiting, |waiting| {
             let room = waiting.len() < MOST;
             if room {
@@ -89,7 +95,11 @@ impl Lookouts {
     }
 
     pub fn holds_still(&self) -> bool {
-        self.waiting.iter().any(|one| matches!(one.trigger, Trigger::Stops | Trigger::Moves))
+        self.waiting.iter().any(|one| matches!(one.trigger, Trigger::Stops | Trigger::Moves | Trigger::Fails))
+    }
+
+    pub fn watches_a_print(&self) -> bool {
+        self.waiting.iter().any(|one| one.trigger == Trigger::Fails)
     }
 
     pub fn report(&self) -> String {
@@ -97,12 +107,16 @@ impl Lookouts {
     }
 
     pub fn hear(&mut self, news: &News) -> Result<Vec<String>> {
-        let looks = &mut self.looks;
+        let (looks, bad) = (&mut self.looks, &mut self.bad);
         let met = |trigger: &Trigger| match (trigger, news) {
             (Trigger::Arrives(None), News::Arrived(_))
             | (Trigger::Leaves, News::Left)
             | (Trigger::Stops, News::Stopped)
             | (Trigger::Moves, News::Moved) => true,
+            (Trigger::Fails, News::Print { failed }) => {
+                *bad = if *failed { *bad + 1 } else { bad.saturating_sub(1) };
+                *bad >= BAD_LOOKS
+            }
             (Trigger::Arrives(Some(wanted)), News::Arrived(Some(name))) => *wanted == name.to_lowercase(),
             (Trigger::Appears(wanted) | Trigger::Disappears(wanted), News::Things(names)) => {
                 let there = names.contains(&wanted.as_str());
@@ -129,7 +143,10 @@ impl Lookouts {
         }
         let ended: Vec<Lookout> =
             self.waiting.iter().zip(&done).filter(|(_, done)| **done).map(|(one, _)| one.clone()).collect();
-        store::update(&self.path, &mut self.waiting, |waiting| waiting.retain(|one| !ended.contains(one)))?;
+        let finished = ended.iter().any(|one| one.trigger == Trigger::Stops);
+        store::update(&self.path, &mut self.waiting, |waiting| {
+            waiting.retain(|one| !ended.contains(one) && !(finished && one.trigger == Trigger::Fails));
+        })?;
         self.looks.retain(|(trigger, _, _)| !ended.iter().any(|one| one.trigger == *trigger));
         Ok(ended.into_iter().map(|one| one.words).collect())
     }
@@ -191,6 +208,23 @@ mod tests {
         assert_eq!([hear(&[]), hear(&[]), hear(&[])], [0; 3], "it was never there");
         assert_eq!([hear(&["cup"]), hear(&["cup"]), hear(&["cup"]), hear(&[]), hear(&["cup"])], [0; 5]);
         assert_eq!([hear(&[]), hear(&[])], [0, 1]);
+    }
+
+    #[test]
+    fn a_print_has_failed_only_after_many_bad_looks_and_is_let_go_when_it_is_done() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut all = lookouts(&folder);
+        let look = |all: &mut Lookouts, failed| all.hear(&News::Print { failed }).unwrap().len();
+        all.add("fails", "Spaghetti!").unwrap();
+        for failed in [true, true, true, true, false, false, true, true] {
+            assert_eq!(look(&mut all, failed), 0);
+        }
+        assert_eq!((look(&mut all, true), all.watches_a_print()), (1, false));
+        all.add("fails", "Spaghetti!").unwrap();
+        all.add("stops", "It's done.").unwrap();
+        assert_eq!((0..4).map(|_| look(&mut all, true)).sum::<usize>(), 0, "he kept the old bad looks");
+        assert_eq!(all.hear(&News::Stopped).unwrap(), ["It's done."]);
+        assert!(!all.watches_a_print());
     }
 
     #[test]

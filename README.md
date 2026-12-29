@@ -7,7 +7,7 @@
 <details>
 <summary><b>See what he can do</b></summary>
 
-![Clank talks, greets Sam by name, says good morning with the weather, turns the lamp off, shows a message from a Grok Bot, says a print is finished, hushes, helps with homework as Milo, and switches to Claude](hardware/pictures/what-he-does.gif)
+![Clank talks, greets Sam by name, says good morning with the weather, turns the lamp off, shows a message from a Grok Bot, says a print has turned to spaghetti, hushes, helps with homework as Milo, and switches to Claude](hardware/pictures/what-he-does.gif)
 
 </details>
 
@@ -32,7 +32,7 @@ He also holds a grudge against every smart speaker in your house.
 - **Uses the AI you like.** Grok, ChatGPT, Claude or one on your own computer. Say "switch to Claude" and he keeps his
   voice, his memories and his attitude.
 - **Knows you.** Ask him to remember your face and he greets you by name. He looks at you while you talk.
-- **Keeps an eye out.** "Tell me when my print is done." "Where did I leave my phone?" He watches, and he remembers.
+- **Keeps an eye out.** "Watch my print." He says when it is done, or when it turns to spaghetti. "Where did I leave my phone?" He remembers.
 - **Reads your hands.** Wave and he listens. Hold up a palm and he hushes. Thumbs up means yes.
 - **Has a life of his own.** He looks around, gets sleepy when left alone, and has a comment when you come back.
 - **Remembers.** What you tell him stays, whichever AI he uses.
@@ -117,6 +117,7 @@ report anything that doesn't fit or work.
 
 ## License
 
-[Apache 2.0](LICENSE). The name listener is from k2-fsa, the face finder is YuNet and the font is Bricolage Grotesque;
+[Apache 2.0](LICENSE). The name listener is from k2-fsa, the face finder is YuNet, the print watcher is from
+[ha-print-failure-monitor](https://github.com/somus/ha-print-failure-monitor) and the font is Bricolage Grotesque;
 their licenses are beside them in `crates/clank/assets`. Emoji come from Noto Emoji.
 He downloads SFace, two MediaPipe hand models and YOLOX from [OpenCV](https://huggingface.co/opencv), all Apache 2.0.

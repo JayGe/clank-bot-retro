@@ -5,6 +5,7 @@ use crate::sight::hands::{Gesture, Gestures, Hand, Hands};
 use crate::sight::lookout::{Motion, News};
 use crate::sight::net::Point;
 use crate::sight::people::{Met, People, Recognizer};
+use crate::sight::prints::Prints;
 use crate::sight::things::{Thing, Things};
 use anyhow::Result;
 use image::RgbImage;
@@ -19,6 +20,7 @@ const QUICK: Duration = Duration::from_millis(200);
 const WHO_EVERY: Duration = Duration::from_secs(4);
 const WHO_AT_FIRST: Duration = Duration::from_millis(400);
 const THINGS_EVERY: Duration = Duration::from_secs(20);
+const PRINT_EVERY: Duration = Duration::from_secs(20);
 
 pub struct Knowledge {
     pub recognizer: Recognizer,
@@ -46,6 +48,7 @@ pub trait Witness: Send + Sync + 'static {
     fn saw(&self, sight: Sight);
     fn talking(&self) -> bool;
     fn facing(&self) -> f32;
+    fn watches_a_print(&self) -> bool;
 }
 
 #[derive(Default)]
@@ -53,6 +56,7 @@ struct Rhythm {
     face: Option<Instant>,
     who: Option<Instant>,
     things: Option<Instant>,
+    print: Option<Instant>,
 }
 
 fn time_for(last: &mut Option<Instant>, every: Duration, now: Instant) -> bool {
@@ -72,6 +76,7 @@ pub struct Watcher {
     nearest: Option<Face>,
     gestures: Gestures,
     motion: Motion,
+    prints: Option<Prints>,
     named: Option<Option<String>>,
 }
 
@@ -90,6 +95,7 @@ impl Watcher {
             nearest: None,
             gestures: Gestures::default(),
             motion: Motion::default(),
+            prints: None,
             named: None,
         })
     }
@@ -110,6 +116,7 @@ impl Watcher {
             }
         }
         let knowledge = self.knowledge.clone();
+        self.check_the_print(picture, now)?;
         let Some(known) = knowledge.get() else { return Ok(()) };
         if let Some(face) = self.nearest {
             let hand = known.hands.find(picture, &face.frame)?;
@@ -123,6 +130,23 @@ impl Watcher {
         if !self.witness.talking() && time_for(&mut self.rhythm.things, THINGS_EVERY, now) {
             self.witness.saw(Sight::Things(known.things.find(picture)?, picture.dimensions()));
         }
+        Ok(())
+    }
+
+    fn check_the_print(&mut self, picture: &RgbImage, now: Instant) -> Result<()> {
+        if !self.witness.watches_a_print() {
+            self.prints = None;
+            return Ok(());
+        }
+        if self.witness.talking() || !time_for(&mut self.rhythm.print, PRINT_EVERY, now) {
+            return Ok(());
+        }
+        let prints = match self.prints.take() {
+            Some(prints) => prints,
+            None => Prints::new()?,
+        };
+        let failed = self.prints.insert(prints).failed(picture)?;
+        self.witness.saw(Sight::News(News::Print { failed }));
         Ok(())
     }
 
@@ -196,6 +220,41 @@ mod tests {
     use crate::sight::faces::tests::scene;
     use std::sync::mpsc::{Sender, channel};
 
+    struct Printing(Mutex<Vec<bool>>, AtomicBool);
+
+    impl Witness for Printing {
+        fn saw(&self, sight: Sight) {
+            if let Sight::News(News::Print { failed }) = sight {
+                lock(&self.0).push(failed);
+            }
+        }
+        fn talking(&self) -> bool {
+            false
+        }
+        fn facing(&self) -> f32 {
+            0.0
+        }
+        fn watches_a_print(&self) -> bool {
+            self.1.load(Ordering::Relaxed)
+        }
+    }
+
+    #[test]
+    fn he_judges_a_print_only_while_asked_and_not_all_the_time() {
+        let folder = tempfile::tempdir().unwrap();
+        let people = People::open(folder.path().join("people.json")).unwrap();
+        let printer = Arc::new(Printing(Mutex::default(), AtomicBool::new(false)));
+        let mut watcher = Watcher::new(Arc::default(), Arc::new(Mutex::new(people)), printer.clone()).unwrap();
+        let picture = image::load_from_memory(include_bytes!("../../tests/pictures/failed.jpg")).unwrap().to_rgb8();
+        let start = Instant::now();
+        let mut look = |second| watcher.look(&picture, start + Duration::from_secs(second)).unwrap();
+        look(0);
+        assert!(lock(&printer.0).is_empty(), "nobody asked");
+        printer.1.store(true, Ordering::Relaxed);
+        [30, 31, 60].into_iter().for_each(&mut look);
+        assert_eq!(*lock(&printer.0), [true, true]);
+    }
+
     struct Note(Mutex<Sender<bool>>);
 
     impl Witness for Note {
@@ -209,6 +268,9 @@ mod tests {
         }
         fn facing(&self) -> f32 {
             0.0
+        }
+        fn watches_a_print(&self) -> bool {
+            false
         }
     }
 

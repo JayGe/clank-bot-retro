@@ -94,6 +94,9 @@ impl Witness for Aloud {
     fn facing(&self) -> f32 {
         0.0
     }
+    fn watches_a_print(&self) -> bool {
+        false
+    }
 }
 
 pub fn see(config: &Config) -> Result<()> {
