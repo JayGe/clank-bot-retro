@@ -1,5 +1,6 @@
 use super::{Brain, Reply, excuse, parse};
 use crate::brain::memory::{Role, Turn};
+use crate::brain::topics::{asks_another_ai, asks_to_remember, names_a_bot};
 use crate::speech::quoted;
 use anyhow::Result;
 
@@ -10,8 +11,12 @@ fn brief(words: &str) -> String {
     words.chars().take(LONGEST_LINE).collect()
 }
 
-fn without_uses(endings: &str) -> String {
-    endings.split_inclusive(']').filter(|ending| !ending.trim_start().starts_with("[use:")).collect()
+fn without(endings: &str, dropped: &[&str]) -> String {
+    let is_kept = |ending: &&str| {
+        let name = ending.trim_start().trim_start_matches('[').split([':', ']']).next().unwrap_or_default();
+        !dropped.contains(&name)
+    };
+    endings.split_inclusive(']').filter(is_kept).collect()
 }
 
 impl Brain {
@@ -20,13 +25,39 @@ impl Brain {
     }
 
     pub(super) fn keep_company_asked_for(&self, said: &str, reply: &mut Reply) {
+        if !self.house.is_asked(said) {
+            reply.house.clear();
+        }
         let person = !said.starts_with('(');
         reply.uses.retain(|(gadget, ..)| person && self.gadgets.is_asked(gadget, said));
         reply.uses.truncate(MOST_USES);
         if !reply.uses.iter().all(|(gadget, tool, _)| self.gadgets.knows(gadget, tool)) || reply.uses.is_empty() {
-            reply.endings = without_uses(&reply.endings);
+            reply.endings = without(&reply.endings, &["use"]);
         }
         reply.friend.take_if(|(name, _)| !person || !self.friends.is_asked(name, said));
+    }
+
+    pub(super) fn distrust_the_photo(&self, said: &str, reply: &mut Reply) {
+        let mut dropped = vec!["off"];
+        reply.off = false;
+        if !asks_another_ai(said) {
+            reply.ai = None;
+            dropped.push("ai");
+        }
+        if !asks_to_remember(said) {
+            reply.facts.clear();
+            dropped.push("remember");
+        }
+        let may_send = names_a_bot(said, &self.bots.names());
+        let sends = reply.job.is_some() || reply.answers.is_some();
+        if !may_send {
+            (reply.job, reply.answers) = (None, None);
+            dropped.extend(["bot", "reply"]);
+        }
+        reply.endings = without(&reply.endings, &dropped);
+        if sends && !may_send {
+            reply.say("I haven't sent that to anyone. Name the Bot if you want me to.");
+        }
     }
 
     pub(super) fn use_gadgets(&self, said: &str, reply: &mut Reply) {

@@ -399,10 +399,10 @@ or, for a light, [house: name | 40]. You can't see whether they are on."
             reply = aloud.whole(&raw);
         }
         reply.keep_what_was_asked(said);
-        if !self.house.is_asked(said) {
-            reply.house.clear();
-        }
         self.keep_company_asked_for(said, &mut reply);
+        if looked {
+            self.distrust_the_photo(said, &mut reply);
+        }
         reply.never_silent(looked);
         if let Some((name, question)) = &reply.asks {
             let words = self.ais.guest(name, &[Turn::new(Role::User, question)]);

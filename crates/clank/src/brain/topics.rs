@@ -55,6 +55,10 @@ pub fn names_the_town(said: &str, town: &str) -> bool {
     !first.is_empty() && has_a_word(said, &[first.as_str()])
 }
 
+pub fn asks_to_remember(said: &str) -> bool {
+    has_a_word(said, &["remember", "memorize", "memorise"])
+}
+
 pub fn asks_to_be_told(said: &str) -> bool {
     has_a_word(said, &["when", "if", "once", "until", "watch", "watching", "lookout", "eye", "stop", "cancel"])
 }
@@ -63,12 +67,16 @@ pub fn asks_to_watch(said: &str) -> bool {
     has_a_word(said, &["watch", "watching", "notice", "noticing", "eyes", "camera", "look", "looking"])
 }
 
+pub fn names_a_bot(said: &str, bots: &[String]) -> bool {
+    let bots = bots.join(" ").to_lowercase();
+    let named = bots.split_whitespace().filter(|word| word.len() > 3);
+    has_a_word(said, &named.chain(["bot", "bots", "agent", "agents"]).collect::<Vec<_>>())
+}
+
 pub fn is_about_bots(said: &str, bots: &[String]) -> bool {
-    let (said, bots) = (said.to_lowercase(), bots.join(" ").to_lowercase());
-    let named: Vec<_> = bots.split_whitespace().filter(|word| word.len() > 3).collect();
-    let usual = ["bot", "bots", "job", "jobs", "task", "tasks", "agent", "agents", "news", "update", "updates"];
-    let mut words = said.split(|letter: char| !letter.is_alphanumeric());
-    words.any(|word| usual.contains(&word) || named.contains(&word))
+    let said = said.to_lowercase();
+    names_a_bot(&said, bots)
+        || has_a_word(&said, &["job", "jobs", "task", "tasks", "news", "update", "updates"])
         || ["did they", "have they", "they say", "they said"].iter().any(|phrase| said.contains(phrase))
 }
 
