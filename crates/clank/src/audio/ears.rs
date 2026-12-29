@@ -19,6 +19,7 @@ const USUAL_FINGERPRINT: &str = "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3f
 const POSITIONS_A_SECOND: usize = 50;
 const FEWEST_POSITIONS: usize = 384;
 const MOST_POSITIONS: usize = 1500;
+const MOST_HELPERS: usize = 4;
 
 pub trait Ears: Send {
     fn load(&mut self) -> Result<()>;
@@ -104,6 +105,10 @@ fn positions(samples: usize) -> i32 {
     needed.clamp(FEWEST_POSITIONS, MOST_POSITIONS) as i32
 }
 
+fn helpers(cores: usize) -> i32 {
+    (cores / 2).clamp(1, MOST_HELPERS) as i32
+}
+
 fn words(text: &str) -> String {
     let noise = |word: &&str| !word.starts_with(['[', '(', '*']) && !word.ends_with([']', ')', '*']);
     text.split_whitespace().filter(noise).collect::<Vec<_>>().join(" ")
@@ -182,6 +187,7 @@ impl Ears for Whisper {
         self.load()?;
         let mut state = self.model.as_ref().context("the speech model is missing")?.create_state()?;
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+        params.set_n_threads(helpers(std::thread::available_parallelism().map_or(1, usize::from)));
         params.set_language(Some("en"));
         params.set_suppress_nst(true);
         params.set_print_progress(false);
@@ -233,6 +239,11 @@ mod tests {
     fn the_speech_model_looks_no_further_than_the_sound() {
         let seconds = [1, 5, 15, 20, 40].map(|seconds| positions(seconds * RATE as usize));
         assert_eq!(seconds, [384, 384, 800, 1050, 1500]);
+    }
+
+    #[test]
+    fn hearing_leaves_half_the_processor_to_the_camera_and_the_face() {
+        assert_eq!([1, 2, 4, 8, 16].map(helpers), [1, 1, 2, 4, 4]);
     }
 
     #[test]
