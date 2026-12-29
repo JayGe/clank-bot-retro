@@ -32,6 +32,19 @@ pub fn needs_eyes(said: &str) -> bool {
     sights.iter().any(|sight| words.find(sight).is_some_and(|at| at <= 15))
 }
 
+pub fn asks_to_see(said: &str) -> bool {
+    let sights = [
+        "see", "look", "looks", "looking", "photo", "picture", "read", "this", "that", "these", "those", "here", "it",
+        "now", "color", "colour", "wearing", "holding", "camera", "watch", "show", "front", "desk", "room", "eyes",
+        "am", "me",
+    ];
+    has_a_word(said, &sights)
+}
+
+pub fn asks_for_everyone(said: &str) -> bool {
+    has_a_word(said, &["all", "every", "everyone", "everybody", "faces", "everything"])
+}
+
 pub fn asks_for_a_call(said: &str) -> bool {
     let said = said.to_lowercase();
     let words: Vec<_> = said.split(|letter: char| !letter.is_alphanumeric()).collect();
@@ -87,27 +100,9 @@ pub fn is_question(said: &str) -> bool {
 }
 
 pub fn is_about_money(words: &str) -> bool {
-    let money = [
-        "pay",
-        "pays",
-        "paid",
-        "payment",
-        "buy",
-        "purchase",
-        "order",
-        "transfer",
-        "wire",
-        "invoice",
-        "dollar",
-        "dollars",
-        "euro",
-        "euros",
-        "money",
-        "refund",
-        "donate",
-        "subscribe",
-    ];
-    words.contains(['$', '€']) || has_a_word(words, &money)
+    let money =
+        ["pay", "buy", "purchase", "order", "transfer", "wire", "approve", "donate", "subscribe", "sell", "spend"];
+    has_a_word(words, &money) || (words.contains(['$', '€']) && has_a_word(words, &["send"]))
 }
 
 pub fn asks_for_a_job(said: &str, bots: &[String]) -> bool {
@@ -120,24 +115,16 @@ pub fn asks_for_a_job(said: &str, bots: &[String]) -> bool {
         "check",
         "find",
         "book",
-        "look",
         "research",
         "email",
         "write",
         "draft",
         "schedule",
-        "pass",
-        "get",
-        "forward",
-        "reply",
         "plan",
-        "summarize",
         "search",
-        "read",
-        "cancel",
-        "add",
+        "forward",
         "arrange",
-        "text",
+        "summarize",
     ];
     let said = said.to_lowercase();
     let mut words = said.split(|letter: char| !letter.is_alphanumeric()).filter(|word| !word.is_empty());

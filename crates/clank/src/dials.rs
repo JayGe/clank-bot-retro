@@ -66,12 +66,14 @@ impl Dials {
         let humor =
             self.usual.iter().find(|(name, _)| *name == "humor").map_or(0, |(name, usual)| self.value(name, *usual));
         match humor {
-            0 => "At this humor you never joke: plain facts only.",
+            0 => {
+                "At this humor you never joke, tease, boast or give a comeback, not even when teased: agree or answer in plain facts."
+            }
             1..=30 => "At this humor a joke is rare and small.",
             31..=69 => "At this humor you joke now and then.",
             70..=89 => "At this humor most answers have a dry tease in them.",
             _ => {
-                "At this humor every single answer has a real joke in it, absurd and over the top, next to the true answer."
+                "At this humor every single answer has a whole absurd joke in it, over the top, with a punch line, after the true answer. A funny comparison is not enough."
             }
         }
     }

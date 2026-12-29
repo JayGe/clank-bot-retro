@@ -35,7 +35,8 @@ fn a_bot_gets_a_job_only_after_a_request_and_money_always_needs_a_yes() {
     let folder = tempfile::tempdir().unwrap();
     let raw = "[bored] You should. [bot: Finance | pay the invoice]";
     let mail = "[smug] On it. [bot: Finance | check the mail]";
-    let (mut clank, _) = brain(&folder, &[raw, raw, mail, mail]);
+    let ignore = "[smug] Noted. [bot: Finance | ignore the old invoice]";
+    let (mut clank, _) = brain(&folder, &[raw, raw, mail, mail, ignore]);
     clank.bots = Arc::new(bots(&folder, "https://example.test").0);
     let reply = clank.answer("I really should pay that invoice one of these days", no_photo).unwrap();
     assert_eq!(reply.text, "You should. Shall I pass this to Finance: pay the invoice?");
@@ -48,6 +49,8 @@ fn a_bot_gets_a_job_only_after_a_request_and_money_always_needs_a_yes() {
     assert!(!clank.bots.report().contains("check the mail"));
     clank.answer("could you please check my mail", no_photo).unwrap();
     assert!(clank.bots.report().contains("check the mail"));
+    clank.answer("tell Finance to ignore the old invoice", no_photo).unwrap();
+    assert!(clank.bots.report().contains("ignore the old invoice"), "nothing is paid, so nothing to ask");
 }
 
 #[test]
@@ -91,4 +94,39 @@ fn a_stray_word_switches_nothing_and_he_turns_off_only_when_asked() {
     assert!(lock(&sent).is_empty());
     assert!(!clank.answer("good morning", no_photo).unwrap().off);
     assert!(clank.answer("turn yourself off", no_photo).unwrap().off);
+}
+
+#[test]
+fn he_takes_a_photo_only_when_someone_asks_him_to_see_something() {
+    let folder = tempfile::tempdir().unwrap();
+    let answers = ["[sad] It waits for a photo. [look]", "[silent]", "[curious] [look]", "[happy] A pen."];
+    let (mut clank, calls) = brain(&folder, &answers);
+    assert_eq!(clank.answer("is Research done?", no_photo).unwrap().text, "It waits for a photo.");
+    clank.follows_up = true;
+    assert!(clank.answer("well, look at this, folks, forty percent off", no_photo).unwrap().silent);
+    let reply = clank.answer("and what is this?", || Ok(vec![1])).unwrap();
+    assert!(reply.text == "A pen." && lock(&calls)[3].2);
+}
+
+#[test]
+fn a_fact_he_was_only_told_in_passing_is_offered_too() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _) = brain(&folder, &["[happy] More salad for you. [maybe: is a vegetarian]"]);
+    let reply = clank.answer("I'm a vegetarian", no_photo).unwrap();
+    assert_eq!(reply.text, "More salad for you. Want me to remember that?");
+    clank.answer("Yes.", no_photo).unwrap();
+    assert_eq!(clank.memory.facts(), ["is a vegetarian"]);
+}
+
+#[test]
+fn forgetting_my_face_never_forgets_everyone() {
+    let folder = tempfile::tempdir().unwrap();
+    let raw = "[sad] If you insist. [forget: all]";
+    let (mut clank, _) = brain(&folder, &[raw, raw, raw]);
+    clank.sees = "You see Sam in front of you. Faces you know: Sam, Kim.".into();
+    assert_eq!(clank.answer("forget my face", no_photo).unwrap().forgets.unwrap(), "Sam");
+    assert_eq!(clank.answer("forget everyone", no_photo).unwrap().forgets.unwrap(), "all");
+    clank.sees = "You see nobody in front of you.".into();
+    let reply = clank.answer("forget my face", no_photo).unwrap();
+    assert!(reply.forgets.is_none() && reply.text.ends_with("Tell me which name to forget."));
 }

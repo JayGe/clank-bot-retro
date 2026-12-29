@@ -69,7 +69,7 @@ impl Brain {
         reply.lookouts.clear();
         reply.uses.clear();
         reply.cancelled.clear();
-        let mut dropped = vec!["bot", "reply", "meet", "forget", "place", "remember", "when", "use", "cancel"];
+        let mut dropped = vec!["bot", "reply", "meet", "forget", "place", "remember", "maybe", "when", "use", "cancel"];
         if calls_a_bot {
             dropped.push("call");
         }
