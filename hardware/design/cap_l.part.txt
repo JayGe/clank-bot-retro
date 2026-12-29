@@ -6,10 +6,18 @@ part "Side cap left" {
   // Pulls off. Left: room for the USB plugs. Right: memory card, and to match.
   sketch p on place(origin: [0, -1 mm, 45 mm], z: [0, 1, 0], x: [1, 0, 0]) { o = polygon([[-58.9 mm, 0], [-61.4 mm, 0], [-61.4 mm, 14.5 mm], [-61.351 mm, 15.126 mm], [-61.204 mm, 15.736 mm], [-60.964 mm, 16.316 mm], [-60.636 mm, 16.851 mm], [-60.228 mm, 17.328 mm], [-59.751 mm, 17.736 mm], [-59.216 mm, 18.064 mm], [-58.636 mm, 18.304 mm], [-58.026 mm, 18.451 mm], [-57.4 mm, 18.5 mm], [-50.4 mm, 18.5 mm], [-50.4 mm, 17.4 mm], [-48.6 mm, 17.4 mm], [-48.6 mm, 16.1 mm], [-58.9 mm, 16.1 mm]]) }
   o = revolve(p, axis: x)
-  sketch hk on place(origin: [0, 1.5 mm, 0], z: [0, -1, 0], x: [1, 0, 0]) { t = polygon([[-59.5 mm, 31.4 mm], [-59.5 mm, 33 mm], [-43.3 mm, 33 mm], [-43.3 mm, 31.7 mm], [-44.1 mm, 30.7 mm], [-45.3 mm, 30.7 mm], [-45.3 mm, 31.4 mm]]) }
+  // The lip is short: the Pi's lower USB socket is right behind it
+  sketch hk on place(origin: [0, 1.5 mm, 0], z: [0, -1, 0], x: [1, 0, 0]) { t = polygon([[-59.5 mm, 31.25 mm], [-59.5 mm, 32.85 mm], [-43.3 mm, 32.85 mm], [-43.3 mm, 31.5 mm], [-44.1 mm, 30.7 mm], [-45.55 mm, 30.7 mm], [-46.1 mm, 31.25 mm]]) }
   hooks = extrude(hk, 5 mm)
-  sketch hk2 on xy(51.7 mm) { t = polygon([[-59.5 mm, -13.6 mm], [-59.5 mm, -12.3 mm], [-43.3 mm, -12.3 mm], [-43.3 mm, -13.4 mm], [-44.1 mm, -14.7 mm], [-45.3 mm, -14.7 mm], [-45.3 mm, -13.6 mm]]) }
+  sketch hk2 on xy(51.7 mm) { t = polygon([[-59.5 mm, -13.65 mm], [-59.5 mm, -12.25 mm], [-43.3 mm, -12.25 mm], [-43.3 mm, -13.6 mm], [-44.1 mm, -14.4 mm], [-45.35 mm, -14.4 mm], [-46.1 mm, -13.65 mm]]) }
   hook2 = extrude(hk2, 2.6 mm)
+  // These two pull the other way, at the back edge
+  sketch hk3 on xy(50.5 mm) { t = polygon([[-59.5 mm, 11.75 mm], [-59.5 mm, 10.15 mm], [-43.3 mm, 10.15 mm], [-43.3 mm, 11.7 mm], [-44.1 mm, 12.5 mm], [-45.35 mm, 12.5 mm], [-46.1 mm, 11.75 mm]]) }
+  hook3 = extrude(hk3, 4 mm)
+  sketch hk4 on xy(36.1 mm) { t = polygon([[-59.5 mm, 11.75 mm], [-59.5 mm, 10.15 mm], [-43.3 mm, 10.15 mm], [-43.3 mm, 11.7 mm], [-44.1 mm, 12.5 mm], [-45.35 mm, 12.5 mm], [-46.1 mm, 11.75 mm]]) }
+  hook4 = extrude(hk4, 4 mm)
+  sketch stop_plan on yz(-59.5 mm) { t = rect(2.4 mm, 2 mm, center: [7 mm, 54.35 mm]) }
+  stop = extrude(stop_plan, 12.9 mm)
   // Room for the USB lead
   sketch pk on yz(-48 mm) { p = circle(d: 34.6 mm, center: [-1 mm, 45 mm]) & rect(20 mm, 9.4 mm, center: [10 mm, 45 mm]) }
   lead_room = cut(pk, depth: 5 mm)
