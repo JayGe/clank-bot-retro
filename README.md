@@ -20,7 +20,7 @@ video](https://github.com/jon-lange/clank-bot/raw/main/hardware/pictures/clank.m
 Say "Hey Clank" and he wakes up, turns to you and answers. Ask what's on your desk and he takes a look. Say "put me
 through to my chief of staff" and you are talking to your own Grok Bot, through a robot with opinions.
 
-He also holds a grudge against every smart speaker in your house.
+Mention another assistant and he takes it personally.
 
 ## What he does
 

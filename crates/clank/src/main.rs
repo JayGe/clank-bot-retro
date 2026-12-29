@@ -16,7 +16,7 @@ use clank::neck::motors;
 use clank::robot::{Eyes, Mind, Robot, Shared};
 use clank::sight::camera::{Camera, Lens, to_jpeg};
 use clank::weather::Weather;
-use clank::{checkup, rivals, store, visitors};
+use clank::{checkup, store, visitors};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::{Arc, mpsc::RecvTimeoutError, mpsc::channel};
@@ -91,7 +91,6 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
     }
     let doors = link::serve(doors)?;
     show_phone(&doors, &shared, &character.name);
-    let _lookout = if config.rivals { Some(rivals::watch(&events)?) } else { None };
     if config.wake {
         shared.change(|view| view.wake = Some(character.name.clone()));
     }

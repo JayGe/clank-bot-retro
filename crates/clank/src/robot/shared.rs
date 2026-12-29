@@ -26,16 +26,9 @@ pub enum Event {
     Morning(Option<String>),
     Noticed(String),
     Ring(String),
-    Rival(&'static str),
     Visit(Visit),
     Card { card: Card, aloud: bool, job: Option<String> },
     Quit,
-}
-
-impl From<&'static str> for Event {
-    fn from(rival: &'static str) -> Self {
-        Self::Rival(rival)
-    }
 }
 
 pub struct Shared {

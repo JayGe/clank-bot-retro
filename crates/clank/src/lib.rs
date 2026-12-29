@@ -13,7 +13,6 @@ pub mod house;
 pub mod mcp;
 pub mod neck;
 pub mod phone;
-pub mod rivals;
 pub mod robot;
 pub mod sight;
 pub mod speech;

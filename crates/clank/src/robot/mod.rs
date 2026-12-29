@@ -185,7 +185,7 @@ impl Robot {
                 self.shared.change(|view| view.rest = rest);
                 Ok(())
             }
-            Event::Rival(_) | Event::Back(_) | Event::Morning(_) | Event::Visit(_) if resting => Ok(()),
+            Event::Back(_) | Event::Morning(_) | Event::Visit(_) if resting => Ok(()),
             event => {
                 self.wake_up();
                 self.act(event)
@@ -211,7 +211,6 @@ impl Robot {
                 self.ring(&words);
                 Ok(())
             }
-            Event::Rival(rival) => self.resent(rival),
             Event::Visit(visit) => self.visited(&visit),
             Event::Noticed(words) => {
                 self.point_out(&words);
@@ -329,7 +328,7 @@ impl Robot {
                 self.shared.change(|view| view.mood = Mood::Neutral);
                 self.speak(&words, &words);
             }
-            _ => self.respond(said, None)?,
+            _ => self.respond(said)?,
         }
         Ok(false)
     }
@@ -354,14 +353,6 @@ impl Robot {
             self.eyes.close();
             self.shared.meet(None);
         }
-    }
-
-    fn resent(&mut self, rival: &str) -> Result<()> {
-        self.shared.change(|view| view.phase = Phase::Thinking);
-        let noticed = format!(
-            "(Nobody spoke. You just detected a rival nearby on the home network: {rival}. React in one line.)"
-        );
-        self.respond(&noticed, Some(Mood::Offended))
     }
 
     fn show_card(&mut self, card: Card, aloud: bool, job: Option<&str>) -> Result<()> {

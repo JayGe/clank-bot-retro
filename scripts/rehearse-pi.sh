@@ -47,7 +47,7 @@ service=/etc/systemd/system/clank.service
 grep -q 'systemctl enable clank.service' /tmp/asked.txt || fail "Clank would not start with the Pi"
 
 step "Start him the way the Pi does"
-sed -i 's/^CLANK_AI=.*/CLANK_AI=demo/; s/^CLANK_RIVALS=.*/CLANK_RIVALS=off/' .env
+sed -i 's/^CLANK_AI=.*/CLANK_AI=demo/' .env
 export XDG_RUNTIME_DIR=/tmp/run WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1
 mkdir -p -m 700 "$XDG_RUNTIME_DIR"
 start="$(sed -n 's/^ExecStart=//p' "$service")"

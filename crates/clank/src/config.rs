@@ -168,7 +168,6 @@ pub struct Config {
     pub whisper: String,
     pub port: u16,
     pub link_port: u16,
-    pub rivals: bool,
     pub wake: bool,
     pub chat: bool,
     pub follow: bool,
@@ -239,7 +238,6 @@ impl Config {
             whisper: owned("CLANK_WHISPER").unwrap_or_else(|| "base.en-q8_0".into()),
             port: port("CLANK_PORT", 8765),
             link_port: port("CLANK_LINK_PORT", 8766),
-            rivals: on("CLANK_RIVALS", true),
             wake: on("CLANK_WAKE", true),
             chat: on("CLANK_CHAT", true),
             follow: on("CLANK_FOLLOW", on_the_robot),
@@ -311,9 +309,9 @@ mod tests {
 
     #[test]
     fn the_neck_and_switches_read_plain_words() {
-        let set = config("CLANK_PAN_ZERO=-3.5\nCLANK_TILT_BACKWARDS=ON\nCLANK_FOLLOW=off\nCLANK_RIVALS=Off\n");
+        let set = config("CLANK_PAN_ZERO=-3.5\nCLANK_TILT_BACKWARDS=ON\nCLANK_CHAT=Off\n");
         assert_eq!(set.neck, Fit { pan_zero: -3.5, tilt_backwards: true, ..Fit::default() });
-        assert!(!set.follow && !set.rivals && config("").rivals);
+        assert!(!set.chat && config("").chat);
     }
 
     #[test]

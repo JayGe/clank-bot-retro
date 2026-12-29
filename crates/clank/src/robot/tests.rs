@@ -203,14 +203,6 @@ fn mute_blocks_talking_and_space_interrupts() {
     assert!(clank.shared.stop.load(Ordering::Relaxed) && events.try_recv().is_err());
 }
 
-#[test]
-fn a_rival_causes_offence() {
-    let folder = tempfile::tempdir().unwrap();
-    let (mut clank, _, heard, _) = robot(&folder, "");
-    clank.handle(Event::Rival("Apple HomePod"));
-    assert_eq!((clank.shared.view().mood, lock(&heard).len()), (Mood::Offended, 1));
-}
-
 struct Heavy(Arc<AtomicBool>);
 
 impl Drop for Heavy {
@@ -372,7 +364,7 @@ fn asleep_he_holds_messages_until_someone_wakes_him() {
         aloud: true,
         job: None,
     });
-    clank.handle(Event::Rival("Apple HomePod"));
+    clank.handle(Event::Back(None));
     assert_eq!(*lock(&heard), ["Good night."]);
     clank.handle(Event::Called);
     clank.handle(events.try_recv().unwrap());
@@ -466,7 +458,7 @@ fn he_promises_to_watch_only_when_he_may_but_always_lets_go() {
     let says = |said: &'static str| {
         let folder = tempfile::tempdir().unwrap();
         let (mut clank, _events, heard, _) = robot(&folder, said);
-        clank.respond(said, None).unwrap();
+        clank.respond(said).unwrap();
         lock(&heard).join(" ")
     };
     assert!(says("tell me when my print is done").contains(answering::CANNOT_WATCH));

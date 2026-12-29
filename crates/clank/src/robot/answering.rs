@@ -7,7 +7,7 @@ use crate::lock;
 use crate::robot::phrases::is_enough;
 use crate::robot::{Robot, Shared, picture};
 use crate::sight::camera::to_jpeg;
-use crate::state::{Mood, Phase, Rest, View};
+use crate::state::{Phase, Rest, View};
 use anyhow::{Result, anyhow};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
@@ -85,9 +85,9 @@ impl Robot {
         self.ears.record_and_tell(patience, &shared.stop, &shared.meter, &mut think_ahead)
     }
 
-    pub(super) fn respond(&mut self, said: &str, mood: Option<Mood>) -> Result<()> {
+    pub(super) fn respond(&mut self, said: &str) -> Result<()> {
         let began = Instant::now();
-        let reply = self.think_and_speak(said, mood)?;
+        let reply = self.think_and_speak(said)?;
         println!("answered and spoken in {:.1}s", began.elapsed().as_secs_f32());
         if reply.watch == Some(true) && !self.notice {
             self.speak(WATCHING_IS_OFF, WATCHING_IS_OFF);
@@ -108,7 +108,7 @@ impl Robot {
         Ok(())
     }
 
-    fn think_and_speak(&mut self, said: &str, mood: Option<Mood>) -> Result<Reply> {
+    fn think_and_speak(&mut self, said: &str) -> Result<Reply> {
         self.brain.sees = self.eyes.senses.report(asks_where(said));
         let volume = self.brain.dials.volume();
         let (brain, eyes, shared, notice) = (&mut self.brain, &mut self.eyes, &self.shared, self.notice);
@@ -116,7 +116,7 @@ impl Robot {
         let mouth = Mouth { voice, ears, shared, volume, wake: self.wake };
         let show = |reply: &Reply| {
             shared.change(|view| {
-                (view.phase, view.mood) = (Phase::Speaking, mood.unwrap_or(reply.mood));
+                (view.phase, view.mood) = (Phase::Speaking, reply.mood);
                 view.caption.clone_from(&reply.text);
             });
         };
