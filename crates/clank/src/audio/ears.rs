@@ -2,6 +2,7 @@ use crate::audio::name::Spotter;
 use crate::audio::sound::{Meter, Microphone, loudness, shrink};
 use crate::config::Config;
 use anyhow::{Context, Result};
+use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
@@ -13,6 +14,11 @@ const KEPT_BEFORE: f32 = 1.5;
 const LONGEST: f32 = 20.0;
 const OVER_THE_ROOM: f32 = 2.0;
 const FAINTEST_VOICE: f32 = 0.002;
+const USUAL_MODEL: &str = "ggml-base.en.bin";
+const USUAL_FINGERPRINT: &str = "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002";
+const POSITIONS_A_SECOND: usize = 50;
+const FEWEST_POSITIONS: usize = 384;
+const MOST_POSITIONS: usize = 1500;
 
 pub trait Ears: Send {
     fn load(&mut self) -> Result<()>;
@@ -83,6 +89,21 @@ fn download(path: &Path) -> Result<()> {
     Ok(std::fs::rename(partial, path)?)
 }
 
+fn is_damaged(path: &Path) -> Result<bool> {
+    if !path.ends_with(USUAL_MODEL) {
+        return Ok(false);
+    }
+    let mut sum = Sha256::new();
+    std::io::copy(&mut std::fs::File::open(path)?, &mut sum)?;
+    let found: String = sum.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
+    Ok(found != USUAL_FINGERPRINT)
+}
+
+fn positions(samples: usize) -> i32 {
+    let needed = samples * POSITIONS_A_SECOND / RATE as usize + POSITIONS_A_SECOND;
+    needed.clamp(FEWEST_POSITIONS, MOST_POSITIONS) as i32
+}
+
 fn words(text: &str) -> String {
     let noise = |word: &&str| !word.starts_with(['[', '(', '*']) && !word.ends_with([']', ')', '*']);
     text.split_whitespace().filter(noise).collect::<Vec<_>>().join(" ")
@@ -92,8 +113,9 @@ impl Ears for Whisper {
     fn load(&mut self) -> Result<()> {
         if self.model.is_none() {
             whisper_rs::install_logging_hooks();
-            if !self.path.exists() {
+            if !self.path.exists() || is_damaged(&self.path)? {
                 download(&self.path)?;
+                anyhow::ensure!(!is_damaged(&self.path)?, "the speech model keeps arriving damaged");
             }
             self.model = Some(WhisperContext::new_with_params(&self.path, WhisperContextParameters::default())?);
         }
@@ -167,6 +189,8 @@ impl Ears for Whisper {
         params.set_print_timestamps(false);
         let mut padded = sound.to_vec();
         padded.resize(sound.len().max(RATE as usize * 11 / 10), 0.0);
+        params.set_audio_ctx(positions(padded.len()));
+        params.set_temperature_inc(0.0);
         state.full(params, &padded)?;
         Ok(words(&state.as_iter().map(|segment| segment.to_string()).collect::<String>()))
     }
@@ -203,6 +227,22 @@ mod tests {
         let hum = [0.02, 0.024, 0.018, 0.022].into_iter().cycle();
         assert_eq!(hum.take(200).position(|level| end.finished(level)), Some(60));
         assert!(!end.heard);
+    }
+
+    #[test]
+    fn the_speech_model_looks_no_further_than_the_sound() {
+        let seconds = [1, 5, 15, 20, 40].map(|seconds| positions(seconds * RATE as usize));
+        assert_eq!(seconds, [384, 384, 800, 1050, 1500]);
+    }
+
+    #[test]
+    fn a_damaged_speech_model_is_noticed() {
+        let folder = tempfile::tempdir().unwrap();
+        let [usual, own] = [USUAL_MODEL, "ggml-my-own.bin"].map(|name| folder.path().join(name));
+        for path in [&usual, &own] {
+            std::fs::write(path, "not a model").unwrap();
+        }
+        assert!(is_damaged(&usual).unwrap() && !is_damaged(&own).unwrap());
     }
 
     #[test]

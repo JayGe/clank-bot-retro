@@ -1,7 +1,7 @@
 use crate::Plain;
 use anyhow::Result;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{FromSample, SampleFormat, SizedSample, Stream, StreamConfig};
+use cpal::{BufferSize, FromSample, SampleFormat, SizedSample, Stream, StreamConfig, SupportedBufferSize};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TryRecvError, TrySendError, sync_channel};
@@ -10,6 +10,7 @@ use std::time::Duration;
 const NO_MICROPHONE: &str = "I can't hear anything. Check the microphone and its permission.";
 const NO_SPEAKER: &str = "I can't find a working speaker.";
 const TAIL_SECONDS: f32 = 0.2;
+const ROOMY: u32 = 4096;
 
 #[derive(Default)]
 pub struct Meter(AtomicU32);
@@ -84,7 +85,8 @@ impl Microphone {
         let device = cpal::default_host().default_input_device().ok_or_else(|| Plain::error(NO_MICROPHONE))?;
         let usual = device.default_input_config()?;
         let (sender, blocks) = sync_channel(256);
-        let config = usual.config();
+        let mut config = usual.config();
+        config.buffer_size = roomy(usual.buffer_size());
         let stream = match usual.sample_format() {
             SampleFormat::F32 => listen::<f32>(&device, config, sender),
             SampleFormat::I16 => listen::<i16>(&device, config, sender),
@@ -97,6 +99,13 @@ impl Microphone {
 
     pub fn next(&self) -> Result<Vec<f32>> {
         self.blocks.recv_timeout(Duration::from_secs(3)).map_err(|_| Plain::error(NO_MICROPHONE))
+    }
+}
+
+fn roomy(offered: &SupportedBufferSize) -> BufferSize {
+    match offered {
+        SupportedBufferSize::Range { min, max } if *max > 0 => BufferSize::Fixed(ROOMY.clamp(*min, *max)),
+        _ => BufferSize::Default,
     }
 }
 

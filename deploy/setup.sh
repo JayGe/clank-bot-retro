@@ -27,13 +27,20 @@ if ! grep -qx "$screen" "$settings"; then
   printf '\n[all]\n%s\n' "$screen" | sudo tee -a "$settings" >/dev/null
 fi
 
-card="$(sed -n 's/^ *[0-9]* \[\([^ ]*\) *\]: USB-Audio.*/\1/p' /proc/asound/cards 2>/dev/null | head -n 1 || true)"
-if [ -n "$card" ]; then
+usb_card() {
+  for card in /proc/asound/card[0-9]*; do
+    [ -f "$card/usbid" ] || continue
+    compgen -G "$card/pcm*$1" >/dev/null && cat "$card/id" && return
+  done
+}
+microphone="$(usb_card c || true)"
+speaker="$(usb_card p || true)"
+if [ -n "$microphone" ] && [ -n "$speaker" ]; then
   [ ! -f /etc/asound.conf ] || [ -f /etc/asound.conf.before-clank ] || sudo cp /etc/asound.conf /etc/asound.conf.before-clank
-  printf 'pcm.!default {\n  type plug\n  slave.pcm "hw:CARD=%s"\n}\nctl.!default {\n  type hw\n  card %s\n}\n' "$card" "$card" |
-    sudo tee /etc/asound.conf >/dev/null
+  printf 'pcm.!default {\n  type asym\n  playback.pcm "plughw:CARD=%s"\n  capture.pcm "plughw:CARD=%s"\n}\nctl.!default {\n  type hw\n  card %s\n}\n' \
+    "$speaker" "$microphone" "$speaker" | sudo tee /etc/asound.conf >/dev/null
 else
-  echo "No USB sound board found. Plug it in, then run this again."
+  echo "Clank needs a USB microphone and a USB speaker, or one USB sound board. Plug them in, then run this again."
 fi
 sudo usermod -aG audio,bluetooth,video,render,input,dialout "$USER"
 
