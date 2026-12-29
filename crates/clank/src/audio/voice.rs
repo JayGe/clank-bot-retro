@@ -145,7 +145,7 @@ impl Speaker {
 type Sound = Result<(Pieces, u32)>;
 
 fn live_address(voice: &str) -> String {
-    let form = "language=en&codec=pcm&text_normalization=true&optimize_streaming_latency=0";
+    let form = "language=en&codec=pcm&text_normalization=false&optimize_streaming_latency=1";
     format!("wss://api.x.ai/v1/tts?voice={voice}&sample_rate={RATE}&{form}")
 }
 

@@ -51,7 +51,7 @@ fn most_tokens(samples: usize) -> i32 {
 }
 
 fn helpers(cores: usize) -> i32 {
-    (cores / 2).clamp(1, MOST_HELPERS) as i32
+    (cores * 3 / 4).clamp(1, MOST_HELPERS) as i32
 }
 
 fn words(text: &str) -> String {
@@ -148,8 +148,8 @@ mod tests {
     }
 
     #[test]
-    fn hearing_leaves_half_the_processor_to_the_camera_and_the_face() {
-        assert_eq!([1, 2, 4, 8, 16].map(helpers), [1, 1, 2, 4, 4]);
+    fn hearing_leaves_a_core_to_the_camera_and_the_face() {
+        assert_eq!([1, 2, 4, 8, 16].map(helpers), [1, 1, 3, 4, 4]);
     }
 
     #[test]

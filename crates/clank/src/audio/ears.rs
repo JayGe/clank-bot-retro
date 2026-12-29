@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::ScopedJoinHandle;
 
 const TICK: f32 = 0.1;
-const GUESS_AFTER: f32 = 0.2;
+const GUESS_AFTER: f32 = 0.1;
 const SENTENCE_ENDS: f32 = 0.5;
 const SILENCE_ENDS: f32 = 1.0;
 const UNFINISHED_ENDS: f32 = 1.3;
@@ -245,7 +245,12 @@ impl Ears for Whisper {
             Ok(guess.last())
         })?;
         self.room = end.floor;
-        println!("loudest sound {:.4}, room {:.4}", end.loudest, end.floor.unwrap_or_default());
+        println!(
+            "quiet for {:.1}s, loudest sound {:.4}, room {:.4}",
+            end.quiet,
+            end.loudest,
+            end.floor.unwrap_or_default()
+        );
         Ok(if end.heard { shrink(&sound, rate, RATE) } else { Vec::new() })
     }
 
@@ -268,6 +273,16 @@ mod tests {
         let levels = [[0.001; 5].as_slice(), &[0.1; 10], &[0.001; 30]].concat();
         let stopped = levels.into_iter().position(|level| end.finished(level, None)).unwrap();
         assert!((23..=26).contains(&stopped));
+    }
+
+    #[test]
+    fn working_out_the_words_starts_at_the_first_quiet_moment() {
+        let mut end = Endpoint::new(6.0, Some(0.001));
+        let paused = [0.1, 0.1, 0.001].map(|level| {
+            end.finished(level, None);
+            end.paused()
+        });
+        assert_eq!(paused, [false, false, true]);
     }
 
     #[test]

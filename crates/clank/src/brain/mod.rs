@@ -33,7 +33,7 @@ fn rules() -> String {
     let sounds = SOUNDS.join("] [");
     format!(
         "Your words are spoken aloud, so answer in one to three short sentences of plain speech, with no lists, \
-markdown or emoji. Start every reply with your mood in square brackets, one of: {moods}.
+markdown, emoji or shortened words: \"December\", not \"Dec\". Start every reply with your mood in square brackets, one of: {moods}.
 Example: [smug] Obviously I know that.
 Act with your voice. You may add one or two of these where they fit: [{sounds}], <whisper>words</whisper>, \
 <emphasis>word</emphasis>. Use no other tags and no stage directions.
