@@ -33,6 +33,23 @@ fn whole_and_apart(idle: &View) -> Vec<Scene> {
     ]
 }
 
+fn new_tricks(idle: &View) -> (Vec<Scene>, Vec<Scene>) {
+    let says = |mood: Mood, words: &str| View { phase: Phase::Speaking, mood, caption: words.into(), ..idle.clone() };
+    let hears = |words: &str| View { phase: Phase::Listening, caption: words.into(), ..idle.clone() };
+    let morning = View { clock: "08:15".into(), weather: "12°  rain".into(), ..idle.clone() };
+    let home = vec![
+        scene(1.4, (8.0, 3.0), morning),
+        scene(2.6, (-4.0, -3.0), says(Mood::Happy, "Good morning, Sam! Rain today. Take the umbrella.")),
+        scene(1.0, (-8.0, 2.0), hears("You: turn the lamp off")),
+        scene(2.6, (12.0, -2.0), says(Mood::Smug, "Darkness. My best side.")),
+    ];
+    let homework = vec![
+        scene(1.2, (-6.0, 2.0), hears("You: what's 7 times 8?")),
+        scene(2.6, (8.0, -4.0), says(Mood::Curious, "You know 7 times 7. What's one more 7?")),
+    ];
+    (home, homework)
+}
+
 fn what_he_does(idle: &View) -> Vec<Scene> {
     let says = |mood: Mood, words: &str| View { phase: Phase::Speaking, mood, caption: words.into(), ..idle.clone() };
     let hears = |phase: Phase, words: &str| View { phase, caption: words.into(), ..idle.clone() };
@@ -70,7 +87,15 @@ fn main() -> anyhow::Result<()> {
     let mut screen = Canvas::new(SCREEN, SIZE / SCREEN.0)?;
     let (mut frame, mut moves) = (0usize, String::new());
     let idle = View { wake: Some("Clank".into()), clock: "09:41".into(), ..View::default() };
-    for scene in whole_and_apart(&idle).into_iter().chain(what_he_does(&idle)) {
+    let mut scenes = whole_and_apart(&idle);
+    let (home, homework) = new_tricks(&idle);
+    let mut known = what_he_does(&idle).into_iter();
+    scenes.extend(known.by_ref().take(5));
+    scenes.extend(home);
+    scenes.extend(known.by_ref().take(5));
+    scenes.extend(homework);
+    scenes.extend(known);
+    for scene in scenes {
         neck.nudge(scene.turn.0, scene.turn.1);
         for _ in 0..(scene.seconds * RATE as f32).round() as usize {
             let now = frame as f32 / RATE as f32;

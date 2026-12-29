@@ -7,7 +7,7 @@
 <details>
 <summary><b>See what he can do</b></summary>
 
-![Clank talks, greets Sam by name, shows a message from a Grok Bot, says a print is finished, hushes, and switches to Claude](hardware/pictures/what-he-does.gif)
+![Clank talks, greets Sam by name, says good morning with the weather, turns the lamp off, shows a message from a Grok Bot, says a print is finished, hushes, helps with homework as Milo, and switches to Claude](hardware/pictures/what-he-does.gif)
 
 </details>
 
