@@ -160,7 +160,7 @@ impl Config {
             bots: settings.bots(),
             character: owned("CLANK_CHARACTER").unwrap_or_else(|| "clank".into()),
             voice: owned("CLANK_VOICE"),
-            whisper: owned("CLANK_WHISPER").unwrap_or_else(|| "base.en".into()),
+            whisper: owned("CLANK_WHISPER").unwrap_or_else(|| "base.en-q8_0".into()),
             port: port("CLANK_PORT", 8765),
             link_port: port("CLANK_LINK_PORT", 8766),
             rivals: on("CLANK_RIVALS", true),

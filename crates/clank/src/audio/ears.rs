@@ -1,25 +1,25 @@
-use crate::audio::name::Spotter;
+use crate::audio::model::{Model, RATE};
+use crate::audio::name::{Spotter, without_name};
 use crate::audio::sound::{Meter, Microphone, loudness, shrink};
 use crate::config::Config;
+use crate::speech::bare;
 use anyhow::{Context, Result};
-use sha2::{Digest, Sha256};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
+use std::thread::ScopedJoinHandle;
 
-const RATE: u32 = 16000;
 const TICK: f32 = 0.1;
+const GUESS_AFTER: f32 = 0.2;
+const SENTENCE_ENDS: f32 = 0.5;
 const SILENCE_ENDS: f32 = 1.0;
+const UNFINISHED_ENDS: f32 = 1.3;
+const HALF_A_TICK: f32 = TICK / 2.0;
 const KEPT_BEFORE: f32 = 1.5;
 const LONGEST: f32 = 20.0;
 const OVER_THE_ROOM: f32 = 2.0;
 const FAINTEST_VOICE: f32 = 0.002;
-const USUAL_MODEL: &str = "ggml-base.en.bin";
-const USUAL_FINGERPRINT: &str = "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002";
-const POSITIONS_A_SECOND: usize = 50;
-const FEWEST_POSITIONS: usize = 384;
-const MOST_POSITIONS: usize = 1500;
-const MOST_HELPERS: usize = 4;
+const MORE_FOLLOWS: [&str; 14] =
+    ["and", "but", "or", "so", "because", "the", "a", "an", "to", "of", "with", "for", "um", "uh"];
 
 pub trait Ears: Send {
     fn load(&mut self) -> Result<()>;
@@ -27,6 +27,19 @@ pub trait Ears: Send {
     fn rest(&mut self);
     fn record(&mut self, patience: f32, stop: &AtomicBool, meter: &Meter) -> Result<Vec<f32>>;
     fn transcribe(&mut self, sound: &[f32]) -> Result<String>;
+}
+
+fn is_finished(said: &str) -> bool {
+    let last = said.split_whitespace().last().map(bare).unwrap_or_default();
+    said.ends_with(['.', '!', '?']) && !said.ends_with("...") && !MORE_FOLLOWS.contains(&last.as_str())
+}
+
+fn quiet_needed(said: Option<&str>) -> f32 {
+    match said {
+        None | Some("") => SILENCE_ENDS,
+        Some(said) if is_finished(said) => SENTENCE_ENDS,
+        Some(_) => UNFINISHED_ENDS,
+    }
 }
 
 struct Endpoint {
@@ -43,7 +56,7 @@ impl Endpoint {
         Self { patience, time: 0.0, quiet: 0.0, floor: room, loudest: 0.0, heard: false }
     }
 
-    fn finished(&mut self, level: f32) -> bool {
+    fn finished(&mut self, level: f32, said: Option<&str>) -> bool {
         self.time += TICK;
         let floor = self.floor.map_or(level, |floor| (floor * 1.02).min(level));
         (self.floor, self.loudest) = (Some(floor), self.loudest.max(level));
@@ -52,77 +65,86 @@ impl Endpoint {
         } else {
             self.quiet += TICK;
         }
-        self.time >= LONGEST || self.quiet >= if self.heard { SILENCE_ENDS } else { self.patience }
+        let needed = if self.heard { quiet_needed(said) } else { self.patience };
+        self.time >= LONGEST || self.quiet + HALF_A_TICK >= needed
+    }
+
+    fn talking(&self) -> bool {
+        self.quiet == 0.0
+    }
+
+    fn paused(&self) -> bool {
+        self.heard && self.quiet + HALF_A_TICK >= GUESS_AFTER
+    }
+}
+
+#[derive(Default)]
+struct Guess<'scope> {
+    working: Option<ScopedJoinHandle<'scope, Result<String>>>,
+    outdated: bool,
+    said: Option<String>,
+}
+
+impl<'scope> Guess<'scope> {
+    fn talked_on(&mut self) {
+        (self.outdated, self.said) = (true, None);
+    }
+
+    fn collect(&mut self) {
+        if let Some(Ok(Ok(said))) = self.working.take().map(ScopedJoinHandle::join)
+            && !self.outdated
+        {
+            self.said = Some(said);
+        }
+    }
+
+    fn is_wanted(&mut self, paused: bool) -> bool {
+        if self.working.as_ref().is_some_and(ScopedJoinHandle::is_finished) {
+            self.collect();
+        }
+        paused && self.working.is_none() && self.said.is_none()
+    }
+
+    fn work(&mut self, on: ScopedJoinHandle<'scope, Result<String>>) {
+        (self.outdated, self.working) = (false, Some(on));
+    }
+
+    fn last(mut self) -> Option<String> {
+        if !self.outdated {
+            self.collect();
+        }
+        self.said
     }
 }
 
 pub struct Whisper {
     path: PathBuf,
-    model: Option<WhisperContext>,
+    model: Option<Model>,
     name: String,
     spotter: Option<Spotter>,
     open: Option<(Microphone, Vec<f32>)>,
     room: Option<f32>,
+    said: Option<String>,
 }
 
 impl Whisper {
     pub fn new(config: &Config, name: &str) -> Self {
         Self {
-            path: config.data("models").join(format!("ggml-{}.bin", config.whisper)),
+            path: Model::file(config),
             model: None,
             name: name.into(),
             spotter: None,
             open: None,
             room: None,
+            said: None,
         }
     }
-}
-
-fn download(path: &Path) -> Result<()> {
-    let name = path.file_name().and_then(|name| name.to_str()).context("the speech model needs a name")?;
-    let url = format!("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{name}");
-    std::fs::create_dir_all(path.parent().context("the speech model needs a folder")?)?;
-    let partial = path.with_extension("partial");
-    let mut answer = ureq::get(url).call()?;
-    let expected = answer.body().content_length();
-    let copied = std::io::copy(&mut answer.body_mut().as_reader(), &mut std::fs::File::create(&partial)?)?;
-    anyhow::ensure!(expected.is_none_or(|size| size == copied), "the speech model download was cut short");
-    Ok(std::fs::rename(partial, path)?)
-}
-
-fn is_damaged(path: &Path) -> Result<bool> {
-    if !path.ends_with(USUAL_MODEL) {
-        return Ok(false);
-    }
-    let mut sum = Sha256::new();
-    std::io::copy(&mut std::fs::File::open(path)?, &mut sum)?;
-    let found: String = sum.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
-    Ok(found != USUAL_FINGERPRINT)
-}
-
-fn positions(samples: usize) -> i32 {
-    let needed = samples * POSITIONS_A_SECOND / RATE as usize + POSITIONS_A_SECOND;
-    needed.clamp(FEWEST_POSITIONS, MOST_POSITIONS) as i32
-}
-
-fn helpers(cores: usize) -> i32 {
-    (cores / 2).clamp(1, MOST_HELPERS) as i32
-}
-
-fn words(text: &str) -> String {
-    let noise = |word: &&str| !word.starts_with(['[', '(', '*']) && !word.ends_with([']', ')', '*']);
-    text.split_whitespace().filter(noise).collect::<Vec<_>>().join(" ")
 }
 
 impl Ears for Whisper {
     fn load(&mut self) -> Result<()> {
         if self.model.is_none() {
-            whisper_rs::install_logging_hooks();
-            if !self.path.exists() || is_damaged(&self.path)? {
-                download(&self.path)?;
-                anyhow::ensure!(!is_damaged(&self.path)?, "the speech model keeps arriving damaged");
-            }
-            self.model = Some(WhisperContext::new_with_params(&self.path, WhisperContextParameters::default())?);
+            self.model = Some(Model::load(&self.path)?);
         }
         Ok(())
     }
@@ -155,50 +177,54 @@ impl Ears for Whisper {
     }
 
     fn record(&mut self, patience: f32, stop: &AtomicBool, meter: &Meter) -> Result<Vec<f32>> {
+        self.said = None;
         let (microphone, mut sound) = match self.open.take() {
             Some(open) => open,
             None => (Microphone::open()?, Vec::new()),
         };
-        let tick = (microphone.rate as f32 * TICK) as usize;
+        let rate = microphone.rate;
+        let tick = (rate as f32 * TICK) as usize;
         let (mut judged, mut end) = (0, Endpoint::new(patience, self.room));
-        while !stop.load(Ordering::Relaxed) {
-            sound.extend(microphone.next()?);
-            let mut finished = false;
-            while sound.len() - judged >= tick {
-                let level = loudness(&sound[judged..judged + tick]);
-                meter.set(level * 12.0);
-                finished |= end.finished(level);
-                judged += tick;
+        let (model, name) = (self.model.as_ref(), &self.name);
+        self.said = std::thread::scope(|scope| -> Result<Option<String>> {
+            let mut guess = Guess::default();
+            while !stop.load(Ordering::Relaxed) {
+                sound.extend(microphone.next()?);
+                let mut finished = false;
+                while sound.len() - judged >= tick {
+                    let level = loudness(&sound[judged..judged + tick]);
+                    meter.set(level * 12.0);
+                    finished |= end.finished(level, guess.said.as_deref().map(|said| without_name(said, name)));
+                    judged += tick;
+                    if end.talking() {
+                        guess.talked_on();
+                    }
+                }
+                if finished {
+                    break;
+                }
+                if let Some(model) = model
+                    && guess.is_wanted(end.paused())
+                {
+                    let so_far = shrink(&sound, rate, RATE);
+                    guess.work(scope.spawn(move || model.words(&so_far)));
+                }
             }
-            if finished {
-                break;
-            }
-        }
-        meter.set(0.0);
+            meter.set(0.0);
+            drop(microphone);
+            Ok(guess.last())
+        })?;
         self.room = end.floor;
         println!("loudest sound {:.4}, room {:.4}", end.loudest, end.floor.unwrap_or_default());
-        Ok(if end.heard { shrink(&sound, microphone.rate, RATE) } else { Vec::new() })
+        Ok(if end.heard { shrink(&sound, rate, RATE) } else { Vec::new() })
     }
 
     fn transcribe(&mut self, sound: &[f32]) -> Result<String> {
-        if sound.len() < RATE as usize / 4 {
-            return Ok(String::new());
+        if let Some(said) = self.said.take() {
+            return Ok(said);
         }
         self.load()?;
-        let mut state = self.model.as_ref().context("the speech model is missing")?.create_state()?;
-        let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
-        params.set_n_threads(helpers(std::thread::available_parallelism().map_or(1, usize::from)));
-        params.set_language(Some("en"));
-        params.set_suppress_nst(true);
-        params.set_print_progress(false);
-        params.set_print_realtime(false);
-        params.set_print_timestamps(false);
-        let mut padded = sound.to_vec();
-        padded.resize(sound.len().max(RATE as usize * 11 / 10), 0.0);
-        params.set_audio_ctx(positions(padded.len()));
-        params.set_temperature_inc(0.0);
-        state.full(params, &padded)?;
-        Ok(words(&state.as_iter().map(|segment| segment.to_string()).collect::<String>()))
+        self.model.as_ref().context("the speech model is missing")?.words(sound)
     }
 }
 
@@ -210,54 +236,42 @@ mod tests {
     fn listening_ends_a_second_after_speech() {
         let mut end = Endpoint::new(6.0, None);
         let levels = [[0.001; 5].as_slice(), &[0.1; 10], &[0.001; 30]].concat();
-        let stopped = levels.into_iter().position(|level| end.finished(level)).unwrap();
+        let stopped = levels.into_iter().position(|level| end.finished(level, None)).unwrap();
         assert!((23..=26).contains(&stopped));
     }
 
     #[test]
     fn silence_ends_without_hearing_anything() {
         let mut end = Endpoint::new(6.0, None);
-        assert_eq!((0..200).position(|_| end.finished(0.001)), Some(60));
+        assert_eq!((0..200).position(|_| end.finished(0.001, None)), Some(59));
         assert!(!end.heard);
     }
 
     #[test]
     fn a_quiet_voice_is_heard_even_when_it_starts_at_once() {
         let mut end = Endpoint::new(6.0, Some(0.001));
-        assert!([[0.004; 10], [0.001; 10]].concat().into_iter().any(|level| end.finished(level)) && end.heard);
+        assert!([[0.004; 10], [0.001; 10]].concat().into_iter().any(|level| end.finished(level, None)) && end.heard);
     }
 
     #[test]
     fn a_noisy_room_is_not_a_voice() {
         let mut end = Endpoint::new(6.0, None);
         let hum = [0.02, 0.024, 0.018, 0.022].into_iter().cycle();
-        assert_eq!(hum.take(200).position(|level| end.finished(level)), Some(60));
+        assert_eq!(hum.take(200).position(|level| end.finished(level, None)), Some(59));
         assert!(!end.heard);
     }
 
     #[test]
-    fn the_speech_model_looks_no_further_than_the_sound() {
-        let seconds = [1, 5, 15, 20, 40].map(|seconds| positions(seconds * RATE as usize));
-        assert_eq!(seconds, [384, 384, 800, 1050, 1500]);
-    }
-
-    #[test]
-    fn hearing_leaves_half_the_processor_to_the_camera_and_the_face() {
-        assert_eq!([1, 2, 4, 8, 16].map(helpers), [1, 1, 2, 4, 4]);
-    }
-
-    #[test]
-    fn a_damaged_speech_model_is_noticed() {
-        let folder = tempfile::tempdir().unwrap();
-        let [usual, own] = [USUAL_MODEL, "ggml-my-own.bin"].map(|name| folder.path().join(name));
-        for path in [&usual, &own] {
-            std::fs::write(path, "not a model").unwrap();
-        }
-        assert!(is_damaged(&usual).unwrap() && !is_damaged(&own).unwrap());
-    }
-
-    #[test]
-    fn noises_are_not_words() {
-        assert_eq!(words(" [BLANK_AUDIO] Hello there. (music)"), "Hello there.");
+    fn a_finished_sentence_ends_sooner_than_an_unfinished_one() {
+        let quiet_after = |said: Option<&str>| {
+            let mut end = Endpoint::new(6.0, Some(0.001));
+            assert!((0..10).all(|_| !end.finished(0.1, None)));
+            (1..30).find(|_| end.finished(0.001, said)).unwrap()
+        };
+        let after = |said: &str| quiet_after(Some(without_name(said, "Clank")));
+        assert_eq!(quiet_after(None), 10);
+        assert_eq!(["Hey Clank, what time is it?", "Stop!", "Yes."].map(after), [5, 5, 5]);
+        assert_eq!(["Hey Clank.", ""].map(after), [10, 10]);
+        assert_eq!(["Tell Sam that", "I went to the...", "Buy milk and.", "Well,"].map(after), [13; 4]);
     }
 }

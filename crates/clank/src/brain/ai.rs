@@ -195,10 +195,6 @@ pub struct Ais {
     path: PathBuf,
 }
 
-fn simple(name: &str) -> String {
-    name.chars().filter(|letter| letter.is_alphanumeric()).flat_map(char::to_lowercase).collect()
-}
-
 fn usual_name(wanted: &str) -> &str {
     match wanted {
         "openai" | "gpt" => "chatgpt",
@@ -251,8 +247,9 @@ impl Ais {
     }
 
     pub fn find(&self, name: &str) -> Option<&Choice> {
-        let wanted = simple(name);
-        let named = |wanted: &str| self.all.iter().find(|choice| !wanted.is_empty() && simple(&choice.name) == wanted);
+        let wanted = speech::bare(name);
+        let named =
+            |wanted: &str| self.all.iter().find(|choice| !wanted.is_empty() && speech::bare(&choice.name) == wanted);
         named(&wanted).or_else(|| named(usual_name(&wanted)))
     }
 

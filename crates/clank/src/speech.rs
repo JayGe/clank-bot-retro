@@ -38,6 +38,10 @@ pub fn pieces(text: &str) -> Vec<Piece<'_>> {
     found
 }
 
+pub fn bare(word: &str) -> String {
+    word.chars().filter(|letter| letter.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+}
+
 fn tidy(text: &str) -> String {
     let mut text = text.split_whitespace().collect::<Vec<_>>().join(" ");
     for mark in [".", ",", "!", "?"] {
