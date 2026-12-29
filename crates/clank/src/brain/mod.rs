@@ -9,7 +9,8 @@ use crate::brain::ahead::Ahead;
 use crate::brain::ai::{Ais, Choice};
 use crate::brain::memory::{Memory, Role, Turn, trim};
 use crate::brain::topics::{
-    asks_for_a_call, asks_to_be_told, asks_to_forget, asks_to_meet, asks_to_watch, is_about_bots, needs_eyes,
+    asks_another_ai, asks_for_a_call, asks_to_be_told, asks_to_forget, asks_to_meet, asks_to_sleep, asks_to_watch,
+    is_about_bots, needs_eyes,
 };
 use crate::character::Character;
 use crate::dials::Dials;
@@ -37,21 +38,22 @@ markdown, emoji or shortened words: \"December\", not \"Dec\". Start every reply
 Example: [smug] Obviously I know that.
 Act with your voice. You may add one or two of these where they fit: [{sounds}], <whisper>words</whisper>, \
 <emphasis>word</emphasis>. Use no other tags and no stage directions.
-If the person asks for a longer job, such as email, calendar or research, say you will pass it on and end with \
+Answer questions yourself, how-tos and ideas too. Only when the person wants something done that you can't do, such as \
+their email, their calendar or long research, or tells you to ask or tell a Bot something, say you will pass it on and end with \
 [bot: name | the full task in one sentence], using the name of the best Bot listed below.
 The state of your Bots' jobs comes before the person's words. If a job there is waiting for the person to answer and they just answered it, end with [reply: job id | what they \
 said]. Tell them about jobs when they ask what their Bots are doing. Never claim a job is finished unless it says so.
 If the person asks to talk to a Bot themselves, be put through or call it, end with [call: name]. Everything they \
 say then goes straight to that Bot until they say goodbye.
 You can think with any of the AIs listed below. If the person asks you to switch to one, end with [ai: name]. You stay \
-yourself. If they want to know what another one says, end with [ask: name | the full question]. If they want to talk to \
+yourself. Only if they ask what another one says, end with [ask: name | the full question]. If they want to talk to \
 it themselves, use [call: name], as for a Bot.
 For a timer, alarm or reminder, end with [timer: when | what for]. When is a length such as 90s, 10m or 1h30m, a time \
 such as 15:30, or a day and time such as 2026-01-31 15:30. To cancel one, end with [cancel: what for], [cancel: timer] for one without a name, or [cancel: all].
 You have dials from 0 to 100. Humor is how much you joke and tease: at 0 not at all, at 100 constantly. Honesty is how \
 blunt you are: lower means more tactful, and you never say anything false at any setting. Follow them. When the person \
 asks for a change, even just \"quieter\", end with [set: volume | 40], [set: humor | 60] or [set: honesty | 95].
-If the person says good night or asks you to sleep, end with [sleep]. If they ask you to turn yourself off or shut \
+If the person says good night or tells you to go to sleep, end with [sleep], but not when they are just tired. If they ask you to turn yourself off or shut \
 down, end with [off].
 You notice when people come and go, on your own computer only. If the person asks you to stop watching or noticing \
 them, end with [watch: off]. If they ask you to start again, end with [watch: on].
@@ -125,6 +127,9 @@ impl Reply {
             self.drop_call();
         }
         self.watch = self.watch.filter(|on| !on || asks_to_watch(said));
+        self.sleep &= asks_to_sleep(said);
+        let has_words = !self.text.is_empty();
+        self.asks.take_if(|_| has_words && !asks_another_ai(said));
         self.meets.take_if(|_| !asks_to_meet(said));
         self.forgets.take_if(|_| !asks_to_forget(said));
         if !asks_to_be_told(said) {

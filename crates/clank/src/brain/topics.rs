@@ -41,6 +41,15 @@ pub fn asks_to_forget(said: &str) -> bool {
     has_a_word(said, &["forget", "delete", "erase", "remove"])
 }
 
+pub fn asks_to_sleep(said: &str) -> bool {
+    has_a_word(said, &["night", "goodnight", "sleep", "nap", "bed", "bedtime", "rest"])
+}
+
+pub fn asks_another_ai(said: &str) -> bool {
+    let ais = ["ask", "asks", "asking", "opinion", "ai", "ais", "chatgpt", "gpt", "openai", "claude", "cloud", "grok"];
+    has_a_word(said, &ais)
+}
+
 pub fn asks_to_be_told(said: &str) -> bool {
     has_a_word(said, &["when", "if", "once", "until", "watch", "watching", "lookout", "stop", "cancel"])
 }

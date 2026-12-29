@@ -49,6 +49,21 @@ fn faces_and_lookouts_need_a_person_who_asked() {
 }
 
 #[test]
+fn he_sleeps_and_asks_another_ai_only_when_told_to() {
+    let read = |raw: &str, said: &str| {
+        let mut reply = parse(raw);
+        reply.keep_what_was_asked(said);
+        (reply.sleep, reply.asks.is_some())
+    };
+    let both = "[sleepy] Then rest. [sleep] [ask: ChatGPT | What is tea?]";
+    assert_eq!(read(both, "I'm tired."), (false, false));
+    assert_eq!(["Good night.", "Goodnight, Clank", "Go to sleep."].map(|said| read(both, said).0), [true; 3]);
+    let asked = ["Ask ChatGPT what tea is.", "What does Claude say?", "Get a second opinion."];
+    assert_eq!(asked.map(|said| read(both, said).1), [true; 3]);
+    assert_eq!(read("[happy] [ask: ChatGPT | What is tea?]", "What is tea?"), (false, true));
+}
+
+#[test]
 fn tags_act_but_are_never_shown() {
     let reply = parse(
         "[Offended] [sigh] A HomePod. <whisper>How sad.</whisper> <script>x</script> [bot: inbox | check mail] [remember: likes tea]",
