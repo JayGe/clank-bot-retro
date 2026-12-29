@@ -10,10 +10,12 @@ pub struct Character {
     pub humor: u8,
     pub honesty: u8,
     pub hello: Vec<String>,
+    pub morning: Vec<String>,
     pub words: String,
 }
 
 const HELLO: &str = "There you are. | You're back. | Finally, company.";
+const MORNING: &str = "Good morning.";
 
 fn color(value: &str) -> Option<[u8; 3]> {
     let digits = value.strip_prefix('#').filter(|digits| digits.len() == 6)?;
@@ -48,6 +50,9 @@ impl Character {
             let value = optional(wanted).map_or(Some(usual), |value| value.parse().ok().filter(|value| *value <= 100));
             value.ok_or_else(|| Plain::error(format!("The {wanted} must be a number from 0 to 100.")))
         };
+        let lines = |wanted: &str, usual: &str| {
+            optional(wanted).unwrap_or(usual).split('|').map(|line| line.trim().to_owned()).collect()
+        };
         let shade = color(find("color")?).ok_or_else(|| Plain::error("The color must look like #e27048."))?;
         if words.trim().is_empty() {
             return Err(Plain::error("Leave an empty line after the first lines, then describe the character."));
@@ -58,7 +63,8 @@ impl Character {
             color: shade,
             humor: dial("humor", 75)?,
             honesty: dial("honesty", 90)?,
-            hello: optional("hello").unwrap_or(HELLO).split('|').map(|hello| hello.trim().to_owned()).collect(),
+            hello: lines("hello", HELLO),
+            morning: lines("morning", MORNING),
             words: words.trim().into(),
         })
     }

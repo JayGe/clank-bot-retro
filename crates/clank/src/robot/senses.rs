@@ -3,25 +3,31 @@ use crate::robot::shared::{Event, Shared};
 use crate::sight::desk::Desk;
 use crate::sight::hands::Gesture;
 use crate::sight::lookout::{Lookouts, News};
+use crate::sight::mornings::Mornings;
 use crate::sight::people::{Met, People};
 use crate::sight::presence::{Change, Presence};
 use crate::sight::things::{PERSON, Thing};
 use crate::sight::watch::{Sight, Witness};
 use crate::state::{Company, Mood, Phase};
 use anyhow::Result;
-use jiff::Timestamp;
+use jiff::{Timestamp, ZonedDateTime};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const TIME_FOR_A_NAME: Duration = Duration::from_millis(2500);
 
+struct Greeting {
+    since: Instant,
+    missed: bool,
+}
+
 #[derive(Default)]
 struct Visitor {
     presence: Presence,
     name: Option<String>,
     announced: Option<String>,
-    missed: Option<Instant>,
+    greeting: Option<Greeting>,
 }
 
 pub struct Senses {
@@ -29,6 +35,8 @@ pub struct Senses {
     pub(super) people: Arc<Mutex<People>>,
     desk: Mutex<Desk>,
     lookouts: Mutex<Lookouts>,
+    mornings: Mutex<Mornings>,
+    clock: fn() -> ZonedDateTime,
     visitor: Mutex<Visitor>,
 }
 
@@ -38,6 +46,8 @@ impl Senses {
             people: Arc::new(Mutex::new(People::open(data.join("people.json"))?)),
             desk: Mutex::new(Desk::open(data.join("desk.json"))?),
             lookouts: Mutex::new(Lookouts::open(data.join("lookouts.json"))?),
+            mornings: Mutex::new(Mornings::open(data.join("mornings.json"))?),
+            clock: ZonedDateTime::now,
             visitor: Mutex::default(),
             shared,
         };
@@ -54,7 +64,7 @@ impl Senses {
         if !on {
             let mut visitor = lock(&self.visitor);
             visitor.presence.paused();
-            (visitor.name, visitor.missed) = (None, None);
+            (visitor.name, visitor.greeting) = (None, None);
         }
         self.shared.change(|view| {
             view.watching = on;
@@ -73,6 +83,16 @@ impl Senses {
         self.hold_still();
     }
 
+    fn greet(&self, name: Option<String>, missed: bool) {
+        let morning = lock(&self.mornings).greet(name.as_deref(), &(self.clock)());
+        let morning = morning.inspect_err(|problem| eprintln!("mornings: {problem:#}")).unwrap_or(false);
+        if morning {
+            self.shared.tell(Event::Morning(name));
+        } else if missed {
+            self.shared.tell(Event::Back(name));
+        }
+    }
+
     fn face(&self, place: Option<(f32, f32)>) {
         self.shared.set_person(place);
         let now = Instant::now();
@@ -80,13 +100,15 @@ impl Senses {
             let mut visitor = lock(&self.visitor);
             let change = visitor.presence.look(place.is_some(), now);
             match change {
-                Some(Change::Arrived { missed: true }) => visitor.missed = Some(now),
-                Some(Change::Left) => (visitor.name, visitor.announced, visitor.missed) = (None, None, None),
+                Some(Change::Arrived { missed }) => visitor.greeting = Some(Greeting { since: now, missed }),
+                Some(Change::Left) => (visitor.name, visitor.announced, visitor.greeting) = (None, None, None),
                 _ => {}
             }
             let nobody_known = lock(&self.people).names().is_empty();
-            let late = visitor.missed.take_if(|since| nobody_known || now.duration_since(*since) > TIME_FOR_A_NAME);
-            (change, visitor.presence.company(), late.is_some())
+            let late = visitor
+                .greeting
+                .take_if(|greeting| nobody_known || now.duration_since(greeting.since) > TIME_FOR_A_NAME);
+            (change, visitor.presence.company(), late)
         };
         self.shared.change(|view| {
             view.company = company;
@@ -98,8 +120,8 @@ impl Senses {
                 };
             }
         });
-        if late {
-            self.shared.tell(Event::Back(None));
+        if let Some(greeting) = late {
+            self.greet(None, greeting.missed);
         }
         match change {
             Some(Change::Arrived { .. }) => self.hear(&News::Arrived(None)),
@@ -109,17 +131,17 @@ impl Senses {
     }
 
     fn who(&self, name: Option<String>) {
-        let (missed, new) = {
+        let (greeting, new) = {
             let mut visitor = lock(&self.visitor);
             visitor.name.clone_from(&name);
             let new = name.is_some() && visitor.announced != name;
             if new {
                 visitor.announced.clone_from(&name);
             }
-            (visitor.missed.take().is_some(), new)
+            (visitor.greeting.take(), new)
         };
-        if missed {
-            self.shared.tell(Event::Back(name.clone()));
+        if let Some(greeting) = greeting {
+            self.greet(name.clone(), greeting.missed);
         }
         if new {
             self.hear(&News::Arrived(name));
@@ -146,6 +168,7 @@ impl Senses {
             return lock(&self.desk).forget();
         }
         lock(&self.people).forget(name)?;
+        lock(&self.mornings).forget(name)?;
         let mut visitor = lock(&self.visitor);
         (visitor.name, visitor.announced) = (None, None);
         Ok(())
@@ -223,7 +246,8 @@ mod tests {
     fn senses(folder: &tempfile::TempDir) -> (Senses, Receiver<Event>) {
         let (sender, events) = channel();
         let (staff, _) = bots(folder, "https://example.test");
-        let senses = Senses::new(Arc::new(Shared::new(Arc::new(staff), sender)), folder.path()).unwrap();
+        let mut senses = Senses::new(Arc::new(Shared::new(Arc::new(staff), sender)), folder.path()).unwrap();
+        senses.clock = || jiff::civil::date(2026, 3, 1).at(8, 0, 0, 0).in_tz("UTC").unwrap();
         senses.watching(true);
         (senses, events)
     }
@@ -267,6 +291,27 @@ mod tests {
         senses.shared.change(|view| view.phase = Phase::Listening);
         senses.saw(Sight::Gesture(Gesture::Yes));
         assert!(stopped() && senses.shared.take_nod());
+    }
+
+    #[test]
+    fn he_says_good_morning_by_name_when_someone_he_knows_sits_down_first() {
+        let folder = tempfile::tempdir().unwrap();
+        let (senses, events) = senses(&folder);
+        let mornings = || {
+            let named = |event| if let Event::Morning(name) = event { Some(name) } else { None };
+            events.try_iter().filter_map(named).collect::<Vec<_>>()
+        };
+        senses.meet("Sam").unwrap();
+        (0..6).for_each(|_| drop(lock(&senses.people).study(Some(vec![1.0]), Instant::now()).unwrap()));
+        sit_down(&senses);
+        assert!(mornings().is_empty(), "he did not wait for the name");
+        senses.saw(Sight::Who(Some("Sam".into())));
+        assert_eq!(mornings(), [Some("Sam".to_owned())]);
+        senses.watching(false);
+        senses.watching(true);
+        sit_down(&senses);
+        senses.saw(Sight::Who(Some("Sam".into())));
+        assert!(mornings().is_empty(), "he said it twice");
     }
 
     #[test]

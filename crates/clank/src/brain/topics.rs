@@ -50,6 +50,11 @@ pub fn asks_another_ai(said: &str) -> bool {
     has_a_word(said, &ais)
 }
 
+pub fn names_the_town(said: &str, town: &str) -> bool {
+    let first = town.split([',', ' ']).next().unwrap_or_default().to_lowercase();
+    !first.is_empty() && has_a_word(said, &[first.as_str()])
+}
+
 pub fn asks_to_be_told(said: &str) -> bool {
     has_a_word(said, &["when", "if", "once", "until", "watch", "watching", "lookout", "stop", "cancel"])
 }

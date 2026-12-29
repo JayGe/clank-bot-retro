@@ -107,4 +107,5 @@ pub struct View {
     pub wake: Option<String>,
     pub rest: Rest,
     pub clock: String,
+    pub weather: String,
 }

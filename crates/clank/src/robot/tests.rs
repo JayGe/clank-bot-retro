@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::channel;
 
-struct Said(&'static str);
+pub(super) struct Said(pub(super) &'static str);
 
 impl Ears for Said {
     fn load(&mut self) -> Result<()> {
@@ -420,7 +420,10 @@ fn eyes(clank: &Robot, folder: &tempfile::TempDir, in_use: &Arc<AtomicBool>) -> 
     Eyes::new(Box::new(Mug(in_use.clone())), clank.shared.clone(), folder.path()).unwrap()
 }
 
-fn noticing(folder: &tempfile::TempDir, said: &'static str) -> (Robot, Receiver<Event>, Heard, Arc<AtomicBool>) {
+pub(super) fn noticing(
+    folder: &tempfile::TempDir,
+    said: &'static str,
+) -> (Robot, Receiver<Event>, Heard, Arc<AtomicBool>) {
     let (mut clank, events, heard, _) = robot(folder, said);
     let in_use = Arc::new(AtomicBool::new(false));
     (clank.eyes, clank.notice) = (eyes(&clank, folder, &in_use), true);
@@ -456,20 +459,6 @@ fn told_to_stop_watching_he_closes_his_eyes_and_only_the_person_can_open_them() 
     clank.ears = Box::new(Said("you can watch again"));
     clank.handle(Event::Talk);
     assert!(in_use.load(Ordering::Relaxed));
-}
-
-#[test]
-fn he_greets_in_turn_without_opening_the_microphone_and_never_from_his_sleep() {
-    let folder = tempfile::tempdir().unwrap();
-    let (mut clank, _events, heard, _) = noticing(&folder, "never heard");
-    clank.brain.character.hello = vec!["One.".into(), "Two.".into()];
-    clank.chat = true;
-    for _ in 0..3 {
-        clank.handle(Event::Back(None));
-    }
-    clank.shared.change(|view| view.rest = Rest::Night);
-    clank.handle(Event::Back(None));
-    assert_eq!(*lock(&heard), ["One.", "Two.", "One."]);
 }
 
 #[test]

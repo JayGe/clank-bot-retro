@@ -107,9 +107,24 @@ fn asleep(canvas: &mut Canvas, view: &View) {
     }
     let width = canvas.text_width(&view.clock, 84.0);
     canvas.text(&view.clock, 360.0 - width / 2.0, 470.0, 84.0, GREY);
+    let width = canvas.text_width(&view.weather, 34.0);
+    canvas.text(&view.weather, 360.0 - width / 2.0, 568.0, 34.0, GREY);
     if view.muted {
         canvas.text("Not listening or watching", EDGE, 650.0, 30.0, RED);
     }
+}
+
+fn is_calm(view: &View) -> bool {
+    view.phase == Phase::Idle && view.caption.is_empty() && view.card.is_none() && view.photo.is_none()
+}
+
+fn clock(canvas: &mut Canvas, view: &View) {
+    let time = canvas.text_width(&view.clock, 56.0);
+    let gap = if view.weather.is_empty() { 0.0 } else { 28.0 };
+    let weather = canvas.text_width(&view.weather, 34.0);
+    let left = (SCREEN.0 - time - gap - weather) / 2.0;
+    canvas.text(&view.clock, left, 536.0, 56.0, SOFT);
+    canvas.text(&view.weather, left + time + gap, 553.0, 34.0, GREY);
 }
 
 fn status(canvas: &mut Canvas, view: &View, accent: Rgb) {
@@ -139,7 +154,10 @@ fn status(canvas: &mut Canvas, view: &View, accent: Rgb) {
         canvas.text(CAMERA_ON, used + 56.0, 650.0, 30.0, shade);
         used += 56.0 + canvas.text_width(CAMERA_ON, 30.0);
     }
-    if view.card.is_none() {
+    if is_calm(view) {
+        clock(canvas, view);
+    }
+    if view.card.is_none() && !(is_calm(view) && view.staff.is_empty()) {
         let (corner, color) = if view.staff.is_empty() { (&view.clock, GREY) } else { (&view.staff, accent) };
         let corner = canvas.shortened(corner, SCREEN.0 - EDGE - used - 40.0, 26.0);
         let right = SCREEN.0 - EDGE - canvas.text_width(&corner, 26.0);
@@ -243,6 +261,21 @@ mod tests {
             (pixels.contains(&0x00f0_ece2), pixels.contains(&0x0078_7a80), pixels.contains(&0x00e6_463c))
         };
         assert_eq!((drawn(false), drawn(true)), ((false, true, false), (false, true, true)));
+    }
+
+    #[test]
+    fn the_time_and_the_weather_are_large_only_while_nothing_else_is_shown() {
+        let middle = |view: View| {
+            let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
+            Face::default().draw(&mut canvas, &View { clock: "08:15".into(), ..view }, 1.0);
+            let pixels: Vec<u32> = canvas.pixels().collect();
+            (530..610).flat_map(|y| (0..450).map(move |x| y * 720 + x)).filter(|at| pixels[*at] != 0x0010_1114).count()
+        };
+        let time = middle(View::default());
+        assert!(time > 200 && middle(View { weather: "12°  rain".into(), ..View::default() }) > time + 100);
+        assert_eq!(middle(View { phase: Phase::Thinking, ..View::default() }), 0);
+        let card = Card { title: "Tea".into(), text: String::new(), from: Sender::Clank };
+        assert_eq!(middle(View { card: Some(card), ..View::default() }), 0);
     }
 
     #[test]

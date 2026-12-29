@@ -8,6 +8,8 @@ Say "Hey Clank" and carry on. He listens a few seconds more after each answer.
 | "Hey Clank, stop." | His name interrupts him while he talks |
 | "Remind me at three to call the dentist." | Timers ring without internet, and survive a restart |
 | "Set your humor to 60." | So do honesty and volume, from 0 to 100. A nod to TARS |
+| "I live in Portland, Oregon." | From then on the weather is on his screen, next to the time |
+| "Will it rain tomorrow?" | He knows today and tomorrow where you live, and today anywhere else |
 | "Switch to Claude." | Or to Grok or ChatGPT. He stays himself, with the same voice and memories |
 | "Ask ChatGPT if tea is better than coffee." | He passes on its answer |
 | "Put me through to Claude." | You talk to that AI itself, until you say "goodbye" |
@@ -24,7 +26,7 @@ Your Grok Bots work the same way: [connect one](grok-bots.md).
 ## When nobody is talking
 
 He looks around now and then. When you sit down he turns to you, and if you were gone for half an hour he has something
-to say about it. Left alone for a while, he gets sleepy. A greeting never switches the microphone on.
+to say about it. The first time each morning he says good morning, by name if he knows your face, with the weather. Left alone for a while, he gets sleepy. A greeting never switches the microphone on.
 
 ## With your hands
 

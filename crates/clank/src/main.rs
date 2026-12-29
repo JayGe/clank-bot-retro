@@ -12,6 +12,7 @@ use clank::face::window;
 use clank::neck::motors;
 use clank::robot::{Eyes, Mind, Robot, Shared};
 use clank::sight::camera::{Camera, Lens, to_jpeg};
+use clank::weather::Weather;
 use clank::{checkup, rivals, store};
 use std::path::PathBuf;
 use std::process::Command;
@@ -61,6 +62,8 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
         listed(&bots)
     );
     let shared = Arc::new(Shared::new(bots, events.clone()));
+    let _ = shared.weather.set(brain.weather.clone());
+    Weather::follow(brain.weather.clone());
     let key = store::secret(&config.data("link-key.txt"))?;
     let doors = link::serve(vec![
         (config.port, link::for_this_computer(shared.clone())),

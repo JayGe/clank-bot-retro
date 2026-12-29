@@ -10,13 +10,14 @@ use crate::brain::ai::{Ais, Choice};
 use crate::brain::memory::{Memory, Role, Turn, trim};
 use crate::brain::topics::{
     asks_another_ai, asks_for_a_call, asks_to_be_told, asks_to_forget, asks_to_meet, asks_to_sleep, asks_to_watch,
-    is_about_bots, needs_eyes,
+    is_about_bots, names_the_town, needs_eyes,
 };
 use crate::character::Character;
 use crate::dials::Dials;
 use crate::speech::{Piece, SOUNDS, first_sentence, pieces, plain, speakable};
 use crate::state::Mood;
 use crate::timers::Timers;
+use crate::weather::Weather;
 use anyhow::Result;
 use jiff::ZonedDateTime;
 use std::path::Path;
@@ -36,9 +37,10 @@ fn rules() -> String {
         "Your words are spoken aloud, so answer in one to three short sentences of plain speech, with no lists, \
 markdown, emoji or shortened words: \"December\", not \"Dec\". Start every reply with your mood in square brackets, one of: {moods}.
 Example: [smug] Obviously I know that.
+A strong mood lasts: if your last answer was offended, sad or in love, some of it is still there now. Neutral is rare.
 Act with your voice. You may add one or two of these where they fit: [{sounds}], <whisper>words</whisper>, \
 <emphasis>word</emphasis>. Use no other tags and no stage directions.
-Answer questions yourself, how-tos and ideas too. Only when the person wants something done that you can't do, such as \
+Answer questions yourself, the way your character would, how-tos and ideas too. Only when the person wants something done that you can't do, such as \
 their email, their calendar or long research, or tells you to ask or tell a Bot something, say you will pass it on and end with \
 [bot: name | the full task in one sentence], using the name of the best Bot listed below.
 The state of your Bots' jobs comes before the person's words. If a job there is waiting for the person to answer and they just answered it, end with [reply: job id | what they \
@@ -48,6 +50,9 @@ say then goes straight to that Bot until they say goodbye.
 You can think with any of the AIs listed below. If the person asks you to switch to one, end with [ai: name]. You stay \
 yourself. Only if they ask what another one says, end with [ask: name | the full question]. If they want to talk to \
 it themselves, use [call: name], as for a Bot.
+If the person tells you the town they live in, end with [place: town, region]. The weather there is below, once you know \
+it. Mention it only if they ask. For the weather in any other town, end with [weather: town, region] and say only that you \
+are looking. It is then said for you.
 For a timer, alarm or reminder, end with [timer: when | what for]. When is a length such as 90s, 10m or 1h30m, a time \
 such as 15:30, or a day and time such as 2026-01-31 15:30. To cancel one, end with [cancel: what for], [cancel: timer] for one without a name, or [cancel: all].
 You have dials from 0 to 100. Humor is how much you joke and tease: at 0 not at all, at 100 constantly. Honesty is how \
@@ -93,6 +98,8 @@ pub struct Reply {
     pub watch: Option<bool>,
     pub meets: Option<String>,
     pub forgets: Option<String>,
+    pub place: Option<String>,
+    pub weather: Option<String>,
     pub lookouts: Vec<(String, String)>,
     pub sleep: bool,
     pub off: bool,
@@ -118,6 +125,8 @@ impl Reply {
             || self.watch.is_some()
             || self.meets.is_some()
             || self.forgets.is_some()
+            || self.place.is_some()
+            || self.weather.is_some()
             || !self.lookouts.is_empty()
             || !(self.timers.is_empty() && self.cancelled.is_empty() && self.dials.is_empty())
     }
@@ -131,6 +140,8 @@ impl Reply {
         let has_words = !self.text.is_empty();
         self.asks.take_if(|_| has_words && !asks_another_ai(said));
         self.meets.take_if(|_| !asks_to_meet(said));
+        self.place.take_if(|town| !names_the_town(said, town));
+        self.weather.take_if(|town| !names_the_town(said, town));
         self.forgets.take_if(|_| !asks_to_forget(said));
         if !asks_to_be_told(said) {
             self.lookouts.clear();
@@ -182,6 +193,8 @@ pub fn parse(raw: &str) -> Reply {
             "watch" if matches!(value, "on" | "off") => reply.watch = Some(value == "on"),
             "meet" if !value.is_empty() => reply.meets = Some(value.into()),
             "forget" if !value.is_empty() => reply.forgets = Some(value.into()),
+            "weather" if !value.is_empty() => reply.weather = Some(value.into()),
+            "place" if !value.is_empty() => reply.place = Some(value.into()),
             "when" if !value.is_empty() => {
                 let (trigger, words) = value.split_once('|').unwrap_or((value, "It happened."));
                 reply.lookouts.push((trigger.trim().into(), words.trim().into()));
@@ -228,6 +241,7 @@ pub struct Brain {
     pub timers: Timers,
     pub dials: Dials,
     pub sees: String,
+    pub weather: Arc<Weather>,
 }
 
 impl Brain {
@@ -242,6 +256,7 @@ impl Brain {
             bots,
             character,
             sees: String::new(),
+            weather: Arc::new(Weather::online(data.join("place.json"))?),
         })
     }
 
@@ -255,14 +270,15 @@ impl Brain {
         let known = if facts.is_empty() { facts } else { format!("\n\nWhat you remember about this person:{facts}") };
         format!(
             "{}\n\n{}{}\n\nRight now your thinking is done by {} ({}). AIs you can use: {}.\n\
-Bots you can pass jobs to: {bots}. Your dials: {dials}.{known}{timers}\n\n{}\nIt is {clock}.",
+Bots you can pass jobs to: {bots}. Your dials: {dials}.{known}{timers}\n\n{}\n{}\nIt is {clock}.",
             self.character.words,
             rules(),
             if may_look { LOOK_RULE } else { "" },
             ai.name,
             ai.ai.model(),
             self.ais.names(),
-            self.sees
+            self.sees,
+            self.weather.report()
         )
     }
 
@@ -353,13 +369,22 @@ Bots you can pass jobs to: {bots}. Your dials: {dials}.{known}{timers}\n\n{}\nIt
         if called.as_ref().is_some_and(Result::is_err) {
             reply.call = None;
         }
+        let moved = reply.place.as_ref().map(|town| self.weather.move_to(town));
+        if let Some(town) = &reply.weather {
+            let words = self.weather.elsewhere(town).unwrap_or_else(|problem| excuse(&problem));
+            reply.say(&words);
+        }
         let cancelled = reply.cancelled.iter().map(|label| self.timers.cancel(label));
         let cancelled: Vec<_> = cancelled.collect();
         let set = reply.timers.iter().map(|(when, label)| self.timers.add(when, label, &now));
         let watched = reply.watch.map(|on| self.dials.watch(on));
         let turned = reply.dials.iter().map(|(dial, value)| self.dials.set(dial, value));
-        let done =
-            [sent, replied, called, switched, watched].into_iter().flatten().chain(cancelled).chain(set).chain(turned);
+        let done = [sent, replied, called, switched, watched, moved]
+            .into_iter()
+            .flatten()
+            .chain(cancelled)
+            .chain(set)
+            .chain(turned);
         for problem in done.collect::<Vec<_>>().into_iter().filter_map(Result::err) {
             reply.say(&excuse(&problem));
         }

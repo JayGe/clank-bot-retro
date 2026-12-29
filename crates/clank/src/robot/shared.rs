@@ -2,11 +2,12 @@ use crate::audio::sound::Meter;
 use crate::bots::{Bots, Job, Status};
 use crate::lock;
 use crate::state::{Card, Phase, Rest, Sender, View};
+use crate::weather::Weather;
 use anyhow::Result;
 use jiff::ZonedDateTime;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 const MOST_WAITING: usize = 20;
 
@@ -14,6 +15,7 @@ pub enum Event {
     Talk,
     Called,
     Back(Option<String>),
+    Morning(Option<String>),
     Noticed(String),
     Ring(String),
     Rival(&'static str),
@@ -30,6 +32,7 @@ impl From<&'static str> for Event {
 pub struct Shared {
     pub bots: Arc<Bots>,
     pub meter: Arc<Meter>,
+    pub weather: OnceLock<Arc<Weather>>,
     events: mpsc::Sender<Event>,
     pub(super) view: Mutex<View>,
     pub(super) stop: AtomicBool,
@@ -54,6 +57,7 @@ impl Shared {
         let shared = Self {
             bots,
             meter: Arc::default(),
+            weather: OnceLock::new(),
             events,
             view: Mutex::default(),
             stop: AtomicBool::new(false),
@@ -77,6 +81,7 @@ impl Shared {
         let mut view = lock(&self.view).clone();
         view.loudness = self.meter.get();
         view.clock = ZonedDateTime::now().strftime("%H:%M").to_string();
+        view.weather = self.weather.get().map(|weather| weather.label()).unwrap_or_default();
         let staff = self.bots.open_jobs();
         view.staff = match &view.line {
             Some(bot) if staff.is_empty() => format!("You're talking to {}", title(bot)),

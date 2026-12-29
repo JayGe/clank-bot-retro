@@ -137,6 +137,9 @@ impl Robot {
             let view = lock(&self.shared.view);
             (view.rest, view.card.is_some() || view.photo.is_some())
         };
+        if self.mind.mood_passed() {
+            self.shared.change(|view| view.mood = Mood::Neutral);
+        }
         match rest {
             Rest::Awake if night && self.mind.should_sleep(rest, showing) => {
                 self.shared.change(|view| view.rest = Rest::Night)
@@ -180,7 +183,7 @@ impl Robot {
                 self.shared.change(|view| view.rest = rest);
                 Ok(())
             }
-            Event::Rival(_) | Event::Back(_) if resting => Ok(()),
+            Event::Rival(_) | Event::Back(_) | Event::Morning(_) if resting => Ok(()),
             event => {
                 self.wake_up();
                 self.act(event)
@@ -213,6 +216,10 @@ impl Robot {
             }
             Event::Back(name) => {
                 self.greet(name.as_deref());
+                Ok(())
+            }
+            Event::Morning(name) => {
+                self.good_morning(name.as_deref());
                 Ok(())
             }
             Event::Card { card, aloud, job } => self.show_card(card, aloud, job.as_deref()),
@@ -249,6 +256,7 @@ impl Robot {
                     muted: view.muted,
                     line: view.line.take(),
                     wake: view.wake.take(),
+                    mood: view.mood,
                     watching: view.watching,
                     company: view.company,
                     ..View::default()
@@ -376,5 +384,7 @@ impl Robot {
 mod answering_tests;
 #[cfg(test)]
 mod attack_tests;
+#[cfg(test)]
+mod greeting_tests;
 #[cfg(test)]
 pub mod tests;

@@ -35,6 +35,22 @@ fn no_photo() -> Result<Vec<u8>> {
 }
 
 #[test]
+fn he_learns_the_town_only_from_the_person_and_then_knows_the_weather() {
+    let folder = tempfile::tempdir().unwrap();
+    let home = "[happy] Portland it is. [place: Portland, Dorset]";
+    let (mut clank, calls) = brain(&folder, &[home, home, "[bored] Looking. [weather: Portland, Oregon]"]);
+    let place = folder.path().join("pretend-place.json");
+    clank.weather = Arc::new(Weather::open(place, Box::new(crate::weather::tests::pretend)).unwrap());
+    clank.answer("nice day", no_photo).unwrap();
+    assert!(clank.weather.label().is_empty(), "he moved without being told");
+    assert_eq!(clank.answer("I live in Portland, Dorset", no_photo).unwrap().text, "Portland it is.");
+    let elsewhere = clank.answer("what's the weather in Portland, Oregon?", no_photo).unwrap();
+    assert!(elsewhere.text.contains("It's 54 degrees") && clank.weather.label() == "12°  rain");
+    let calls = lock(&calls);
+    assert!(calls[0].0.contains("ask which town") && calls[2].0.contains("Tomorrow 5 to 9, clear"));
+}
+
+#[test]
 fn faces_and_lookouts_need_a_person_who_asked() {
     let sight = "[happy] Sure. [meet: Sam] [forget: Alex] [when: stops | Your print is done.]";
     let read = |said: &str| {

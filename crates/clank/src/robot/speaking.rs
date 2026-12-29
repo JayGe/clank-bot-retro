@@ -42,6 +42,16 @@ impl Robot {
         self.speak(&words, &words);
     }
 
+    pub(super) fn good_morning(&mut self, name: Option<&str>) {
+        let morning = &self.brain.character.morning;
+        let line = morning.get(self.mind.greeted % morning.len().max(1)).cloned().unwrap_or_default();
+        let name = name.map(|name| format!("{name}. ")).unwrap_or_default();
+        let words = format!("{name}{line} {}", self.brain.weather.sentence());
+        self.mind.greeted += 1;
+        self.shared.change(|view| view.mood = Mood::Happy);
+        self.speak(words.trim(), words.trim());
+    }
+
     pub(super) fn point_out(&mut self, words: &str) {
         let card = Card { title: words.into(), text: String::new(), from: Sender::Clank };
         self.shared.change(|view| {

@@ -144,6 +144,7 @@ impl Robot {
         });
         self.mind.interrupted |= called;
         let reply = reply?;
+        self.mind.felt = Some(Instant::now());
         self.could_not_speak(spoken, &reply.text);
         Ok(reply)
     }

@@ -21,7 +21,16 @@ fn views() -> [(&'static str, View); 9] {
             },
         ),
         ("clank", View { mood: Mood::Happy, phase: Phase::Speaking, loudness: 0.3, ..View::default() }),
-        ("clank", View::default()),
+        (
+            "clank",
+            View {
+                clock: "08:15".into(),
+                weather: "12°  rain".into(),
+                wake: Some("Clank".into()),
+                watching: true,
+                ..View::default()
+            },
+        ),
         ("clank", View { phase: Phase::Thinking, ..View::default() }),
         ("clank", View { mood: Mood::Smug, caption: "Obviously I know that.".into(), ..View::default() }),
         (

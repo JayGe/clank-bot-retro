@@ -15,6 +15,7 @@ pub mod speech;
 pub mod state;
 pub mod store;
 pub mod timers;
+pub mod weather;
 pub mod web;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};

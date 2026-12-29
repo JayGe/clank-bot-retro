@@ -27,6 +27,13 @@ pub fn get_ready(site: &'static str) {
     std::thread::spawn(move || AGENT.get(site).call().and_then(|mut answer| answer.body_mut().read_to_vec()));
 }
 
+pub fn read(url: &str, asked: &[(&str, String)]) -> Result<Value> {
+    let request = asked.iter().fold(AGENT.get(url), |request, (name, value)| request.query(*name, value));
+    let mut answer = request.call()?;
+    anyhow::ensure!(answer.status().is_success(), "{url} answered with status {}", answer.status());
+    Ok(answer.body_mut().read_json()?)
+}
+
 pub fn ask(url: &str, headers: &[(&str, &str)], body: &Value) -> Result<Answer> {
     let answer = post(url, headers, body).map_err(|problem| {
         eprintln!("AI: {problem}");
