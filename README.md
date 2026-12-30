@@ -2,63 +2,121 @@
 
 **The AI desk robot you build yourself.** He talks, he sees, he remembers you, and he puts your Grok Bots to work.
 
-![Clank wakes up on a desk, comes apart into his 3D-printed parts and electronics, turns around with each part named, and goes back together](hardware/pictures/clank.gif)
+<p align="center"><img src="hardware/pictures/demo-hello.gif" width="800" alt="Clank is asleep on a desk. Someone asks: Hey Clank, did you miss me? He opens his eyes and answers: Oh. You’re back. I barely noticed."></p>
 
-<details>
-<summary><b>See what he can do</b></summary>
+**About $340 in electronics · a 3D printer and a soldering iron · 22 steps, each with a clip · free and open source**
 
-![Clank talks, greets Sam by name, says good morning with the weather, turns the lamp off, shows a message from a Grok Bot, says a print has turned to spaghetti, hushes, helps with homework as Milo, and switches to Claude](hardware/pictures/what-he-does.gif)
+[Meet him on your Mac](#meet-him-on-your-mac) · [Build him](#build-your-own) · [Website](https://heyclank.dev) · [Get help](docs/help.md)
 
-</details>
+Say "Hey Clank" and he wakes up, turns to you and answers. He has opinions, and he shares them. Mention another
+assistant and he takes it personally. The first time you meet, he introduces himself and shows you around.
 
-This is the real design with his real screens, animated. [Download it as a
-video](https://github.com/jon-lange/clank-bot/raw/main/hardware/pictures/clank.mp4).
+The clips show the real design with his real screens, animated. The first real one is being built now.
 
-[Website](https://heyclank.dev) · [Build him](hardware/README.md) · [Meet him on your Mac](#meet-him-on-your-mac) · [Talk to him](docs/using.md) ·
-[Connect a Grok Bot](docs/grok-bots.md) · [Get help](docs/help.md)
+## Meet him on your Mac
 
-Say "Hey Clank" and he wakes up, turns to you and answers. Ask what's on your desk and he takes a look. Say "put me
-through to my chief of staff" and you are talking to your own Grok Bot, through a robot with opinions.
+You can talk to him today, before you buy a single part. His face opens in a window, and he hears you through your Mac's
+microphone.
 
-Mention another assistant and he takes it personally.
+You need [Rust](https://rustup.rs).
 
-## What he does
+```bash
+git clone https://github.com/jon-lange/clank-bot && cd clank-bot
+cp .env.example .env
+open -e .env
+```
 
-- **Talks.** Say his name, then just carry on. Say it again to interrupt him.
-- **Introduces himself.** The first time he sees you, he says hello, asks your name and your town, offers to learn your
-  face, asks how funny he should be, and shows you how to use him. Say "show me around" to do it again.
-- **Knows your face, and keeps your secrets.** Say "remember my face, I'm Sam" and he greets you by name. From then on,
-  [strangers](docs/privacy.md) learn nothing about you. He keeps numbers that describe your face, never a picture.
-- **Runs your Grok Bots.** "Have my chief of staff find a dentist." He passes it on and tells you when the answer comes.
-  Each person at home can have [their own](docs/grok-bots.md#a-bot-for-one-person).
-- **Switches the lights.** "Turn the desk lamp off." He runs the lamps, plugs and scenes you [put on his list](docs/smart-home.md).
-- **Uses your gadgets.** "What's the thermostat at?" He can use [any device or service with an MCP server](docs/gadgets.md)
-  that you put on his list.
-- **Learns new skills.** Say "I'm stuck" and he asks the right questions until you see it. A skill is [one text file](docs/skills.md)
-  that anyone can write and share. It changes what he says, never what he does.
-- **Chats with other Clanks.** "Talk to Pip about coffee." [Two of them](docs/gadgets.md#another-clank) hold the conversation aloud.
-- **Starts your day.** A good morning by name, with the weather. Between talks he shows the time.
-- **Uses the AI you like.** Grok, ChatGPT, Claude or one on your own computer. Say "switch to Claude" and he keeps his
-  voice, his memories and his attitude.
-- **Keeps an eye out.** "Watch my print." He says when it is done, or when it turns to spaghetti. "Where did I leave my phone?" He remembers.
-- **Reads your hands.** Wave and he listens. Hold up a palm and he hushes. Thumbs up means yes.
-- **Has a life of his own.** He looks around, nods off when left alone, plays Pong with his own eyes, and has a
-  comment when you come back.
-- **Remembers.** What you tell him stays, whichever AI he uses.
-- **Shows what matters.** Messages from your Bots, your iPhone and your own programs appear on his face.
-- **Has a personality.** It's one text file. Turn his humor up to 100, or write someone new. Milo, for one, is a
-  tutor who never just gives the answer.
+Put in a key for Grok, ChatGPT or Claude and save. Without one he runs as a demo: he hears you, but can't really answer. Then
+start him:
 
-![Sixteen faces: Clank offended, asking, talking, waiting, thinking and smug, Juno with a message, Pip surprised and in love, and Clank listening, busy with a Bot, asleep with his microphone off, doubtful, winking, laughing and relieved](hardware/pictures/faces.png)
+```bash
+cargo run --release
+```
 
-## What you need
+Press the space bar to talk, or say "Hey Clank". [An old phone can be his face](docs/using.md#a-phone-as-his-face) too.
 
-| | |
-|---|---|
-| **Parts** | About $340 for the electronics: a Raspberry Pi 5, a square touchscreen, a camera, two motors and the sound board. [Full list](hardware/README.md#main-parts) |
-| **Tools** | A 3D printer, a soldering iron and a multimeter |
-| **Size** | 124 mm wide and 185 mm tall |
-| **AI** | A key for Grok, ChatGPT or Claude. Their makers charge you for what you use |
+## Talk to him like a person
+
+Say his name once, then just carry on. Say it again to interrupt him, or hold up your palm and he hushes. Wave and he listens,
+thumbs up means yes. Ask what's on your desk and he takes a look, or ask for a timer: those ring without internet too. He even flips a coin.
+[Everything you can say](docs/using.md)
+
+<p align="center"><img src="hardware/pictures/demo-talk.gif" width="480" alt="Clank is telling a story about a stapler. A palm goes up, and he stops in the middle of a sentence"></p>
+
+## He knows who you are
+
+Say "remember my face, I'm Sam" and from then on he greets you by name. In the morning you get the weather with it. What you
+tell him stays, and strangers learn nothing about you. He keeps numbers that describe your face, never a picture.
+[How that works](docs/privacy.md)
+
+<p align="center"><img src="hardware/pictures/demo-knows-you.gif" width="480" alt="Sam sits down. Clank turns, smiles and says: Sam. You’re up. I’ve been ready for hours. It’s 12 degrees with rain. Take an umbrella."></p>
+
+## He puts your Grok Bots to work
+
+"Have my chief of staff book a dentist." He passes the job on, squints and reads along while they work, and tells you when
+the answer comes. Or say "put me through to my chief of staff" and talk to your Bot yourself. Everyone at home can have
+their own. [Connect a Bot](docs/grok-bots.md)
+
+<p align="center"><img src="hardware/pictures/demo-grok-bots.gif" width="480" alt="Someone asks for a dentist. Passing it on, says Clank. He squints and reads while his chief of staff works, then shows the answer: Dentist booked. Tuesday at 10."></p>
+
+## He helps when you're stuck
+
+Say "I'm stuck" and he asks you one good question at a time, until you see the answer yourself. That is a skill: one text
+file, which changes what he says, never what he does. Anyone can write one and share it. [Teach him a skill](docs/skills.md)
+
+<p align="center"><img src="hardware/pictures/demo-stuck.gif" width="480" alt="Someone is stuck: it worked yesterday. Clank asks what changed since then. They moved the cable. Quack, he says. It’s the cable."></p>
+
+## He keeps an eye on things
+
+"Watch my print." He tells you when it's done, or when it turns to spaghetti. "Where did I leave my phone?" He says where he
+last saw it, and when. [Messages from your iPhone](docs/using.md#notifications) show up on his face.
+[What he recognizes](docs/using.md#what-he-can-and-cant-recognize)
+
+<p align="center"><img src="hardware/pictures/demo-print.gif" width="480" alt="A 3D print in front of Clank turns into a tangle a few minutes later, and he says: Your print looks like spaghetti. Go look."></p>
+
+## He runs the lights, and your gadgets
+
+"Turn the desk lamp off." He works through [Home Assistant](docs/smart-home.md), and with
+[any gadget that has an MCP server](docs/gadgets.md). He touches only what you put on his list. Have two Clanks? Say "talk to
+Pip about coffee" and they chat aloud.
+
+<p align="center"><img src="hardware/pictures/demo-lights.gif" width="480" alt="Someone asks for the desk lamp to go off. The room goes dark and Clank says: Darkness. My best side."></p>
+
+## Use the AI you like
+
+Grok, ChatGPT, Claude, or one on your own computer. Say "switch to Claude" and he keeps his voice, his memories and his
+attitude. [Settings](docs/using.md#settings)
+
+<p align="center"><img src="hardware/pictures/demo-any-ai.gif" width="480" alt="Someone says: Switch to Claude. Clank smiles and answers: Switching. Still me."></p>
+
+## Make him someone else
+
+His personality is [one text file](docs/personality.md). Turn his humor up to 100, or write someone new. Milo, for one, is a
+tutor who never just gives the answer. Leave any of them alone and they look around, nod off or play Pong with their own
+eyes, and have something to say when you come back.
+
+<p align="center"><img src="hardware/pictures/demo-milo.gif" width="480" alt="Someone asks Milo what seven times eight is, and he asks a smaller question back: What is seven times seven? Then add one more seven."></p>
+
+## Build your own
+
+He is 124 mm wide and 185 mm tall. Printing him takes about 15 hours. The rest is wires, screws and a multimeter, and the
+[build guide](hardware/build-guide/README.md) shows every step.
+
+<p align="center"><img src="hardware/pictures/demo-parts.gif" width="480" alt="Clank comes apart into his 3D-printed parts and electronics, turns around with the main parts named, and goes back together"></p>
+
+> **Wait with the head:** don't print the head parts or the Pi feet until the corrected ones are here.
+
+1. [Meet him on your Mac](#meet-him-on-your-mac).
+2. [Buy the parts](hardware/README.md#main-parts), and [try them on the table](hardware/README.md#try-it-on-the-table-first).
+3. [Print](hardware/README.md#print) the small parts first, then the robot.
+4. [Put him together](hardware/build-guide/README.md).
+
+Press **Use this template** on GitHub if you want a copy of your own to change.
+
+Building with a coding agent? Give it this:
+
+> Read README.md, hardware/README.md and docs/setup.md. Then help me build Clank one step at a time. Stop at every
+> measurement and wait for my answer. Never ask me to paste a key in the chat.
 
 ### Specs
 
@@ -87,32 +145,12 @@ Measured on a 4 GB Pi 5 with the camera, microphone and screen on, before the mo
 The 2 GB minimum is an estimate from these numbers. Nobody has tried 1 or 2 GB yet, and 1 GB would be tight. A Pi 4
 doesn't fit the head.
 
-## Build your own
+## What stays on your desk
 
-1. Press **Use this template** on GitHub to get your own copy.
-2. [Meet him on your Mac](#meet-him-on-your-mac), before you buy anything.
-3. [Buy the parts and print the body](hardware/README.md), then follow the [build guide](hardware/build-guide/README.md): 22 steps, each with a clip.
-   Step 2 [puts the software on the robot](docs/setup.md).
-4. [Give him a personality](docs/personality.md), and [teach him a skill](docs/skills.md).
-
-Building with a coding agent? Give it this:
-
-> Read README.md, hardware/README.md and docs/setup.md. Then help me build Clank one step at a time. Stop at every
-> measurement and wait for my answer. Never ask me to paste a key in the chat.
-
-## Meet him on your Mac
-
-You need [Rust](https://rustup.rs).
-
-```bash
-git clone https://github.com/jon-lange/clank-bot && cd clank-bot
-cp .env.example .env
-cargo run --release
-```
-
-Put your key in `.env`. Without one he runs as a demo. [An old phone can be his face](docs/using.md#a-phone-as-his-face). Press the space bar to talk, or say "Hey Clank".
-
-## How it fits together
+He hears his name and turns your speech into text on his own computer, so sound from your room never goes to an AI. Faces,
+hands and things are recognized there too. Your words, with his memories, go to the AI you chose, and so does a photo when a
+question needs one. His replies go to xAI or OpenAI to be spoken, unless you pick the computer's own voice. Hold his button and
+the microphone and the watching go off. [What goes where](docs/privacy.md)
 
 ```mermaid
 flowchart LR
@@ -128,14 +166,26 @@ flowchart LR
     Phone[Your iPhone] -->|notifications, over Bluetooth| Clank
 ```
 
-It's all one Rust program, plus a small one that keeps the motors within safe limits. He hears his name and turns your
-speech into text on his own computer, so sound from your room never goes to an AI. Faces, hands and things are recognized
-there too. [What goes where](docs/privacy.md).
+He is one Rust program, plus a small one that keeps the motors within safe limits.
+
+## Questions
+
+**Can I use him without the body?** Yes. He runs on a Mac, or on a bare Raspberry Pi with a screen, a microphone and a speaker.
+
+**Do I need Grok?** No. One key for Grok, ChatGPT or Claude is enough, or your own AI server, such as Ollama. The Grok Bots
+are extra.
+
+**What does it cost to run?** The software is free. The maker of the AI you choose charges you for what you use.
+
+**Is he always listening?** Only for his name, on his own computer, and he forgets the sound after about a second.
+
+**Can he drive around?** No. He turns and nods his head. [Wheels](https://github.com/jon-lange/clank-bot/issues/11) and
+[arms](https://github.com/jon-lange/clank-bot/issues/12) are on the wish list.
 
 ## Join in
 
-Built one? [Show us](https://github.com/jon-lange/clank-bot/issues), with a picture. New characters, skills, bodies and fixes are
-welcome: [start here](CONTRIBUTING.md).
+You don't need to have built one. Write a character or a skill, design a body, or fix something that bothers you:
+[start here](CONTRIBUTING.md). Building one? [Show us](https://github.com/jon-lange/clank-bot/issues), with a picture.
 
 ## Thanks
 

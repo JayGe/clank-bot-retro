@@ -12,7 +12,7 @@ fn views() -> [(&'static str, View); 16] {
     let speaks = |mood: Mood| View { phase: Phase::Speaking, mood, loudness: 0.3, ..View::default() };
     let card = |title: &str, text: &str, from| Some(Card { title: title.into(), text: text.into(), from });
     [
-        ("clank", View { mood: Mood::Offended, caption: "A HomePod. On MY desk.".into(), ..View::default() }),
+        ("clank", View { mood: Mood::Offended, caption: "A smart speaker. On MY desk.".into(), ..View::default() }),
         (
             "clank",
             View {
@@ -83,6 +83,9 @@ fn main() -> anyhow::Result<()> {
         let chosen = Settings::parse(&format!("CLANK_CHARACTER={character}"));
         let character = Character::load(&Config::from_settings(HOME.as_ref(), &chosen))?;
         let mut face = Face::new(character.color, false);
+        if frames_until_it_shows(view.mood) > 0 {
+            face.draw(&mut screen, &View::default(), 9.0 - 1.0 / 30.0);
+        }
         (0..=frames_until_it_shows(view.mood)).for_each(|frame| {
             face.draw(&mut screen, view, 9.0 + f64::from(frame) / 30.0);
         });

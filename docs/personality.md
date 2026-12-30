@@ -28,4 +28,6 @@ homework by asking the next question, and doesn't give the answer.
 
 A personality is who he is. To teach him to do one thing well, whoever he is, [add a skill](skills.md).
 
+![Sixteen faces: Clank offended, asking, talking, waiting, thinking and smug, Juno with a message, Pip surprised and in love, and Clank listening, busy with a Bot, asleep with his microphone off, doubtful, winking, laughing and relieved](../hardware/pictures/faces.png)
+
 Made a good one? [Share it](../CONTRIBUTING.md).
