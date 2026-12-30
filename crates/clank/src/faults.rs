@@ -3,6 +3,9 @@ use anyhow::Result;
 use std::collections::VecDeque;
 use std::fmt::{Display, Formatter};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+pub const STEADY: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
@@ -55,7 +58,7 @@ impl Display for Step {
 
 #[derive(Default)]
 struct Board {
-    broken: Vec<Step>,
+    broken: Vec<(Step, Instant)>,
     untold: VecDeque<Step>,
 }
 
@@ -66,16 +69,38 @@ impl Faults {
     pub fn failed(&self, step: Step, problem: &dyn Display) {
         eprintln!("{step} failed: {problem:#}");
         let mut board = lock(&self.0);
-        if !board.broken.contains(&step) {
-            board.broken.push(step);
+        if board.broken.iter().all(|(broken, _)| *broken != step) {
             board.untold.push_back(step);
         }
+        board.broken.retain(|(broken, _)| *broken != step);
+        board.broken.push((step, Instant::now()));
     }
 
     pub fn worked(&self, step: Step) {
         let mut board = lock(&self.0);
-        board.broken.retain(|broken| *broken != step);
+        board.broken.retain(|(broken, _)| *broken != step);
         board.untold.retain(|untold| *untold != step);
+    }
+
+    pub fn works_again(&self, step: Step) {
+        let steady = lock(&self.0).broken.iter().all(|(broken, at)| *broken != step || at.elapsed() >= STEADY);
+        if steady {
+            self.worked(step);
+        }
+    }
+
+    #[cfg(test)]
+    pub fn a_while_later(&self) {
+        lock(&self.0).broken.iter_mut().for_each(|(_, at)| *at = at.checked_sub(STEADY).unwrap());
+    }
+
+    pub fn check_all<T>(&self, step: Step, all: impl Iterator<Item = Result<T>>) -> Vec<Result<T>> {
+        let all: Vec<_> = all.map(|done| self.blame(step, done)).collect();
+        let broke = all.iter().filter_map(|done| done.as_ref().err()).any(|problem| !Plain::is_refusal(problem));
+        if !broke && all.iter().any(Result::is_ok) {
+            self.worked(step);
+        }
+        all
     }
 
     pub fn blame<T>(&self, step: Step, done: Result<T>) -> Result<T> {
@@ -122,6 +147,39 @@ mod tests {
         faults.blame(Step::Motors, Ok(())).unwrap();
         faults.check(Step::Weather, Ok(())).unwrap();
         assert_eq!((faults.next(), faults.next()), (Some(Step::Motors), None));
+    }
+
+    #[test]
+    fn a_step_that_works_between_two_faults_a_moment_apart_does_not_work_again_yet() {
+        let faults = Faults::default();
+        for told in [Some(Step::Memory), None, None] {
+            faults.failed(Step::Memory, &"full");
+            assert_eq!(faults.next(), told);
+            faults.works_again(Step::Memory);
+        }
+        faults.a_while_later();
+        faults.works_again(Step::Memory);
+        faults.failed(Step::Memory, &"full");
+        assert_eq!(faults.next(), Some(Step::Memory));
+    }
+
+    #[test]
+    fn several_at_once_worked_only_if_none_of_them_broke() {
+        let (works, breaks) = (|| Ok(()), || Err(anyhow!("offline")));
+        let refuses = || Err(Plain::refusal("No."));
+        for all in [vec![works(), breaks()], vec![breaks(), works()], vec![breaks(), refuses()]] {
+            let faults = Faults::default();
+            faults.check_all(Step::SmartHome, all.into_iter());
+            assert_eq!(faults.next(), Some(Step::SmartHome));
+        }
+        let faults = Faults::default();
+        faults.failed(Step::SmartHome, &"offline");
+        faults.check_all(Step::SmartHome, std::iter::once(refuses()));
+        faults.check_all(Step::SmartHome, std::iter::empty::<Result<()>>());
+        assert_eq!(faults.next(), Some(Step::SmartHome));
+        faults.check_all(Step::SmartHome, [works(), refuses()].into_iter());
+        faults.failed(Step::SmartHome, &"offline");
+        assert_eq!(faults.next(), Some(Step::SmartHome));
     }
 
     #[test]

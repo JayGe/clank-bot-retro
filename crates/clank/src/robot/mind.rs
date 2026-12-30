@@ -36,6 +36,7 @@ pub struct Mind {
     pub(super) greeted: usize,
     pub(super) felt: Option<Instant>,
     pub(super) guilty: Option<Instant>,
+    pub(super) hearing: Option<Instant>,
     pub(super) hushed: bool,
     pub(super) interrupted: bool,
     pub(super) asked_to_turn_off: bool,

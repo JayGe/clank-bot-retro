@@ -82,7 +82,7 @@ it judges the mouths even in silence.
 |---|---|
 | Press the button | Talk. Press again to finish early, or to interrupt |
 | Hold the button | Microphone and watching off or on |
-| Touch the screen | Put a card away. Otherwise the same as the button |
+| Touch the screen | Put a card or a guilty look away. Otherwise the same as the button |
 
 | On a Mac | What it does |
 |---|---|

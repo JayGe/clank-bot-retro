@@ -1,4 +1,4 @@
-use crate::faults::Step;
+use crate::faults::{STEADY, Step};
 use crate::robot::senses::Senses;
 use crate::robot::shared::Shared;
 use crate::sight::camera::Camera;
@@ -10,7 +10,6 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 const TRY_AGAIN: Duration = Duration::from_secs(60);
-const STEADY: Duration = Duration::from_secs(60);
 
 pub struct Eyes {
     camera: Box<dyn Camera>,

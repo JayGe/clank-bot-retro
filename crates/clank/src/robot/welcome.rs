@@ -48,13 +48,13 @@ impl Robot {
             let fact = vec![format!("is called {name}")];
             let turns =
                 [Turn::new(Role::User, format!("My name is {name}.")), Turn::new(Role::Assistant, "[happy] Noted.")];
-            self.brain.memory.keep(turns, fact)?;
+            self.brain.save(turns, fact)?;
         }
         let done = self.learn_face(name.as_deref())? && self.learn_town()? && self.learn_humor()?;
         if done {
             self.explain();
             let turns = [Turn::new(Role::User, "Show me around."), Turn::new(Role::Assistant, "[happy] That's all.")];
-            self.brain.memory.keep(turns, Vec::new())?;
+            self.brain.save(turns, Vec::new())?;
         }
         Ok(done)
     }

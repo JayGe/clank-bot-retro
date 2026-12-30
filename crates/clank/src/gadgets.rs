@@ -183,13 +183,8 @@ impl Gadgets {
     }
 
     pub fn look(&self, faults: &Faults) {
-        let away = |gadget: &&Gadget| {
-            let looked = gadget.look().with_context(|| format!("{} can't be reached", gadget.name));
-            faults.blame(Step::Gadget, looked).is_err()
-        };
-        if self.0.iter().filter(away).count() == 0 {
-            faults.worked(Step::Gadget);
-        }
+        let look = |gadget: &Gadget| gadget.look().with_context(|| format!("{} can't be reached", gadget.name));
+        faults.check_all(Step::Gadget, self.0.iter().map(look));
     }
 
     pub fn follow(gadgets: Arc<Self>, faults: Faults) {

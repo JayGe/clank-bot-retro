@@ -1,5 +1,5 @@
 use crate::Plain;
-use crate::faults::{Faults, Step};
+use crate::faults::{Faults, STEADY, Step};
 use anyhow::Result;
 use clank_motion::{Fit, Lines, NAME, Order, Press, USB_ID};
 use serialport::SerialPortType;
@@ -8,7 +8,6 @@ use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::time::{Duration, Instant};
 
 const LOOK_AGAIN: Duration = Duration::from_secs(2);
-const STEADY: Duration = Duration::from_secs(60);
 const ANSWER_WAIT: Duration = Duration::from_millis(10);
 const SHOW_EACH: Duration = Duration::from_secs(2);
 const SEND_EVERY: Duration = Duration::from_millis(50);

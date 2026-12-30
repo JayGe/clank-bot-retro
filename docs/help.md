@@ -6,7 +6,7 @@ says what to do. On the robot, `journalctl -u clank -n 50`
 shows what went wrong.
 
 When something in him breaks, he looks guilty for a few seconds and his screen names the step, such as "Thinking failed".
-Look for the same words in the window or in `journalctl`: the reason is on that line.
+Look for the same words in the window or in `journalctl`: the reason is on that line or just above it.
 
 | What you see | Try this |
 |---|---|

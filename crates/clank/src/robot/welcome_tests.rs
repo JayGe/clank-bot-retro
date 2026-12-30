@@ -147,3 +147,14 @@ fn numbers_towns_and_answers_are_understood_as_people_say_them() {
     assert!(agrees("Yes, that's right.") && agrees("That's right.") && !agrees("That's not right.") && !agrees("Why?"));
     assert!(skips("Skip.") && skips("No, thanks.") && !skips("No, it's Sean."));
 }
+
+#[test]
+fn a_name_he_could_not_keep_is_a_fault_of_his_memory() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _events, _, _) = robot(&folder, "");
+    std::fs::create_dir(folder.path().join("memory.json")).unwrap();
+    says(&mut clank, &["Sam.", "Yes."]);
+    clank.mind.welcome = Welcome::Due;
+    clank.handle(Event::Welcome);
+    assert_eq!(clank.shared.faults.next(), Some(crate::faults::Step::Memory));
+}

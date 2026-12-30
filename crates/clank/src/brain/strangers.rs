@@ -2,6 +2,7 @@ use super::{Brain, Reply, TURNS_SENT};
 use crate::brain::company::without;
 use crate::brain::memory::{Role, Turn, trim, without_refrains};
 use crate::brain::topics::asks_to_remember;
+use crate::faults::Step;
 use crate::speech::quoted;
 use anyhow::Result;
 use jiff::ZonedDateTime;
@@ -88,6 +89,17 @@ impl Brain {
             trim(&mut self.stranger_talk, TURNS_SENT);
             return Ok(());
         }
-        self.memory.keep(turns, reply.facts.clone())
+        self.save(turns, reply.facts.clone())
+    }
+
+    pub fn save(
+        &mut self,
+        turns: impl IntoIterator<Item = Turn>,
+        facts: impl IntoIterator<Item = String>,
+    ) -> Result<()> {
+        let saved = self.memory.keep(turns, facts);
+        self.faults.blame(Step::Memory, saved)?;
+        self.faults.works_again(Step::Memory);
+        Ok(())
     }
 }

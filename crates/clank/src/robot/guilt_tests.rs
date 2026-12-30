@@ -3,9 +3,10 @@ use super::*;
 use crate::audio::sound::Meter;
 use crate::brain::ai::{Ai, Ais, Choice};
 use crate::brain::memory::Turn;
+use crate::config::{HouseLink, Key};
 use crate::faults::Step;
 use crate::gadgets::tests::thermostat;
-use crate::house::tests::house;
+use crate::house::{House, tests::house};
 use crate::sight::camera::{Camera, Frames};
 use crate::{Plain, bots::tests::Fake, robot::tests::Heard};
 use anyhow::anyhow;
@@ -59,6 +60,29 @@ impl Ears for Garbled {
     fn rest(&mut self) {}
     fn record(&mut self, _: f32, _: &AtomicBool, _: &Meter) -> Result<Vec<f32>> {
         Ok(vec![0.1; 16000])
+    }
+    fn transcribe(&mut self, _: &[f32]) -> Result<String> {
+        Err(anyhow!(SECRET))
+    }
+}
+
+struct Flickering(Arc<Shared>, bool);
+
+impl Ears for Flickering {
+    fn load(&mut self) -> Result<()> {
+        Ok(())
+    }
+    fn hears_name(&mut self) -> Result<bool> {
+        self.1 = !self.1;
+        if self.1 {
+            return Ok(false);
+        }
+        self.0.press_talk();
+        Err(anyhow!(SECRET))
+    }
+    fn rest(&mut self) {}
+    fn record(&mut self, _: f32, _: &AtomicBool, _: &Meter) -> Result<Vec<f32>> {
+        Err(anyhow!(SECRET))
     }
     fn transcribe(&mut self, _: &[f32]) -> Result<String> {
         Err(anyhow!(SECRET))
@@ -143,6 +167,56 @@ fn a_camera_that_stays_away_is_admitted_once() {
         clank.eyes = Eyes::new(Box::new(Broken), clank.shared.clone(), folder.path(), false).unwrap();
         clank.watch(false);
         assert_eq!(guilt(&mut clank), None);
+    }
+}
+
+#[test]
+fn a_microphone_that_works_for_a_moment_at_a_time_is_admitted_once() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, events, _, _) = robot(&folder, "");
+    (clank.ears, clank.wake) = (Box::new(Flickering(clank.shared.clone(), false)), true);
+    let mut hear = |hearing: Option<Instant>| {
+        clank.mind.hearing = hearing.or(clank.mind.hearing);
+        assert!(matches!(clank.next(&events), Some(Event::Talk)));
+        let step = guilt(&mut clank);
+        clank.shared.clear();
+        step
+    };
+    assert_eq!([hear(None), hear(None), hear(None)], [Some(Step::Hearing), None, None]);
+    assert_eq!(hear(Instant::now().checked_sub(STEADY)), Some(Step::Hearing), "it had worked for a minute");
+}
+
+#[test]
+fn a_second_fault_of_his_memory_is_admitted_after_it_worked() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _events, _, _) = robot(&folder, "hello");
+    let file = folder.path().join("memory.json");
+    for _ in 0..2 {
+        std::fs::create_dir(&file).unwrap();
+        clank.handle(Event::Talk);
+        assert_eq!(guilt(&mut clank), Some(Step::Memory));
+        clank.shared.clear();
+        std::fs::remove_dir(&file).unwrap();
+        clank.shared.faults.a_while_later();
+        clank.handle(Event::Talk);
+        assert_eq!(guilt(&mut clank), None);
+        std::fs::remove_file(&file).unwrap();
+    }
+}
+
+#[test]
+fn one_of_two_things_at_home_that_fails_is_admitted_in_any_order() {
+    for broken in ["light.desk_lamp", "switch.coffee_machine"] {
+        let folder = tempfile::tempdir().unwrap();
+        let both = || Ok("[happy] Off. [house: desk lamp | off] [house: coffee machine | off]".into());
+        let (mut clank, _events, _, _) = answering(&folder, "switch the desk lamp and the coffee machine off", both);
+        let devices = ["light.desk_lamp", "switch.coffee_machine"].map(str::to_owned).to_vec();
+        let link = HouseLink { url: "http://homeassistant.local:8123".into(), key: Key::new("k"), devices };
+        let send =
+            move |_: &str, _: &str, body: &serde_json::Value| Ok(if body["entity_id"] == broken { 500 } else { 200 });
+        clank.brain.house = House::through(Some(link), Box::new(send));
+        clank.handle(Event::Talk);
+        assert_eq!(guilt(&mut clank), Some(Step::SmartHome), "{broken}");
     }
 }
 

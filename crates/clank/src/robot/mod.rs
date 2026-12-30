@@ -13,7 +13,7 @@ use crate::audio::name::without_name;
 use crate::audio::voice::Voice;
 use crate::brain::Brain;
 use crate::brain::topics::{asks_for_a_tour, is_yes};
-use crate::faults::Step;
+use crate::faults::{STEADY, Step};
 use crate::lock;
 pub use crate::robot::eyes::Eyes;
 pub use crate::robot::mind::Mind;
@@ -115,6 +115,7 @@ impl Robot {
             let listening = self.wake && !lock(&self.shared.view).muted;
             if !listening {
                 self.ears.rest();
+                self.mind.hearing = None;
             }
             let listening = listening && deaf.is_none_or(|since| since.elapsed() > TRY_MICROPHONE_AGAIN);
             let pause = if listening { Duration::ZERO } else { LOOK_AROUND };
@@ -130,10 +131,13 @@ impl Robot {
             match self.ears.hears_name() {
                 Ok(true) => return Some(Event::Called),
                 Ok(false) => {
-                    self.shared.faults.worked(Step::Hearing);
                     deaf = None;
+                    if self.mind.hearing.get_or_insert_with(Instant::now).elapsed() >= STEADY {
+                        self.shared.faults.worked(Step::Hearing);
+                    }
                 }
                 Err(problem) => {
+                    self.mind.hearing = None;
                     if deaf.replace(Instant::now()).is_none() {
                         self.shared.faults.failed(Step::Hearing, &problem);
                     }
