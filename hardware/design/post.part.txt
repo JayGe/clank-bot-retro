@@ -48,7 +48,7 @@ part "Neck post" {
   pivot = cut(pivot_plan, depth: 10 mm)
   sketch tip_plan on yz(-4.2 mm) { tip = circle(d: 2.7 mm, center: [0, axis_z]) }
   tip_room = cut(tip_plan, depth: 10 mm)
-  sketch seat_plan on xy(14 mm) { seat = rect(6 mm, 8 mm, center: [0, 13.6 mm]) }
+  sketch seat_plan on xy(14 mm) { seat = rect(6 mm, 8.4 mm, center: [0, 13.4 mm]) }
   stop_seat = cut(seat_plan, depth: 4.2 mm)
   sketch stop_plan on xy(high) { stop = circle(d: 2.1 mm, center: [0, 12 mm]) }
   stop_hole = cut(stop_plan)

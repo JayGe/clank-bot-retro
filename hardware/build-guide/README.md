@@ -129,25 +129,25 @@ Still need the parts? See [parts, tools and printing](../README.md).
 
 ## 8. Weigh down the base
 
-**You need:** Foot, deck, 56 steel wheel weights, 1 mm foam, four M2.5 x 8 screws, eight rubber feet.
+**You need:** Foot, deck, 56 steel wheel weights, four M2.5 x 6 screws, eight rubber feet.
 
 ![Weigh down the base](08-weigh-down-the-base.gif)
 
 1. Stick in 56 steel weights: two layers of 28.
-2. Lay thin foam on top, then the deck.
-3. Screw it down: four M2.5 x 8 screws.
+2. Lay the deck on top. If the steel can rattle, put strips of card on it first.
+3. Screw it down: four M2.5 x 6 screws.
 4. Turn it over and stick on eight rubber feet.
 
 > Pack the steel tight, right up to the deck. It keeps him from tipping over.
 
 ## 9. Fit the speaker
 
-**You need:** Speaker, its hood and clamp, 1 mm foam, four M2.5 x 5 screws.
+**You need:** Speaker, its hood and clamp, foam tape, four M2.5 x 5 screws.
 
 ![Fit the speaker](09-fit-the-speaker.gif)
 
 1. Screw the speaker hood down: two M2.5 x 5 screws.
-2. Stick thin foam on it, with a hole for the speaker cone.
+2. Stick foam tape round its opening. Keep the speaker cone free.
 3. Set the speaker against the foam, cone facing the slots.
 4. Slide the clamp against its back and tighten its two screws.
 
@@ -165,6 +165,8 @@ Still need the parts? See [parts, tools and printing](../README.md).
 4. Stick the fuse on top with foam tape.
 5. Push the speaker plug into its socket. It fits one way only.
 
+> Before you give it power, check that no metal screw head touches a part or a solder point on the sound board. Use your smallest M2 heads here.
+>
 > Using a USB microphone and speaker for now? Skip the sound board and fit only the fuse tray.
 
 ## 11. Fit the neck and turning motor
@@ -184,7 +186,7 @@ Still need the parts? See [parts, tools and printing](../README.md).
 
 ## 12. Put the body together
 
-**You need:** Body, button and its plate, power socket and its plate, crown, four M2.5 x 6 and four M3 x 8 screws.
+**You need:** Body, button and its plate, power socket and its plate, crown, four crown sleeves, four M2.5 x 6 and four M3 x 12 screws.
 
 ![Put the body together](12-put-the-body-together.gif)
 
@@ -192,13 +194,16 @@ Still need the parts? See [parts, tools and printing](../README.md).
 2. Fit it from inside, pushing outward. Two M2.5 x 6 screws.
 3. The power socket goes in from outside, wires first.
 4. Set the crown on top. The neck faces the button side.
-5. Four M3 x 8 screws hold it, from below.
+5. Slide a printed sleeve onto each of four M3 x 12 screws.
+6. Push them in from below, sleeve and all, and tighten.
 
+> **Never leave out the crown sleeves.** Without them the screws are 3 mm too long and push into the top of the crown.
+>
 > The upper button screw is hard to reach. You need a screwdriver shorter than 80 mm.
 
 ## 13. Bring the cables up the neck
 
-**You need:** Neck cover, Pi power cable, sound cable, four thin wires, four M3 x 8 screws.
+**You need:** Neck cover, Pi power cable, sound cable, four thin wires, four M3 x 12 screws.
 
 ![Bring the cables up the neck](13-bring-the-cables-up-the-neck.gif)
 
@@ -208,7 +213,7 @@ Still need the parts? See [parts, tools and printing](../README.md).
 4. Slip the cables into the gap in the cover, then press it down.
 5. Leave about 5 cm of loose cable, then turn the neck both ways.
 6. Join the plugs in the base: sound USB, turning motor, button, power.
-7. Close the base: four M3 x 8 screws from below.
+7. Close the base: four M3 x 12 screws from below.
 
 > Everything unplugged. Mark both ends of each thin wire with tape before it goes in. Cover every 6 volt joint with heat-shrink.
 
@@ -227,22 +232,25 @@ Still need the parts? See [parts, tools and printing](../README.md).
 
 ## 15. Build up the head frame
 
-**You need:** Head frame, motor board tray and its two bars, cable spool, eight M2.5 x 8 screws and one x 12, 1 mm foam.
+**You need:** Head frame, motor board tray and its two bars, cable spool, eight M2.5 x 8, one M2.5 x 6 and one M2 x 12 screw, foam tape.
 
 ![Build up the head frame](15-build-up-the-head-frame.gif)
 
 1. Bring the frame in from the front.
 2. One M2.5 x 8 screw on the free side: he nods on this.
 3. Two M2.5 x 8 screws fix it to the motor holder.
-4. Add the cable spool in front and the motor board tray behind.
-5. Motor board on 1 mm foam, pins forward. Two bars hold it down.
-6. Push the wires onto the pins now: G, 11, 10 and 9 (see step 5).
+4. Cable spool in front: one M2.5 x 8 in its lower hole.
+5. Motor board tray behind: one M2 x 12 through its long arm into the spool, one M2.5 x 6 in its lower hole.
+6. Motor board on foam tape, pins forward. Two bars and four M2.5 x 8 hold it down.
+7. Push the wires onto the pins now: G, 11, 10 and 9 (see step 5).
 
 > The holes for the bars and the spool are drawn, not yet tried on real parts.
+>
+> Printed the tray before 30 December? The lower screw's head may sit on its lip. Cut a 6 mm wide gap in the lip above that hole.
 
 ## 16. Build the head front
 
-**You need:** Head front, the Pi and screen from step 1, camera, 300 mm camera cable, four M2 x 6 screws.
+**You need:** Head front, the Pi and screen from step 1, camera, 300 mm camera cable, four [Pi feet](../README.md#pi-feet) of the right height, four M2 x 6 and four M2.5 x 8 screws.
 
 ![Build the head front](16-build-the-head-front.gif)
 
@@ -251,24 +259,37 @@ Still need the parts? See [parts, tools and printing](../README.md).
 3. Plug the camera cable into the Pi now. You cannot reach it later.
 4. Press the Pi onto the screen, all 40 pins at once.
 5. Other end into the camera: slide it in, then close the clip.
+6. All 40 pins in? Then all four posts of the screen must touch the Pi's board. If you see daylight, stop and measure.
+7. Set a foot on each corner hole of the Pi, small round pad down. Fix each one with an M2.5 x 8, down into the screen's post.
+8. Before you tighten them, turn the arms, seen from the back with his top up: top left points down, bottom left up, bottom right outward to the right, top right down and slightly left.
 
-> Power off, and hold the screen by its edges. The camera cable pulls out only after you lift its clip.
+> Feel for at least 6 turns in each post. Do not force it further. If a screw gets stiff sooner, stop: put M3 washers under its head, as in [the measuring table](../README.md#before-the-big-plates).
+>
+> The clip does not show the feet yet. Power off, and hold the screen by its edges. The camera cable pulls out only after you lift its clip.
 
 ## 17. Join the head front to the frame
 
-**You need:** Three M2.5 x 18 screws and one x 22, printed spacers, two M3 x 8 and two M3 x 12 screws.
+**You need:** Four M3 x 12 and four M2.5 x 6 screws.
 
 ![Join the head front to the frame](17-join-the-head-front-to-the-frame.gif)
 
-1. Put the four long M2.5 screws and their spacers in the frame.
-2. Hold the front close and coil the spare cable on the spool.
-3. Push the front straight on. No cable may get pinched.
-4. Tighten the four long screws into the screen, a little each.
-5. Four M3 screws hold the front: two x 8 and two x 12.
+1. Hold the front close and coil the spare cable on the spool.
+2. Push the front straight on by hand. No cable may get pinched.
+3. No screws yet: the frame must touch all four columns of the front. If it rocks or stands off, the feet are too tall. Take the next number up.
+4. Upper right screw hole: the motor board bar beside it is in the way. Take out the bar's screws and lift it off.
+5. Four M3 x 12 screws hold the front. One goes through the motor board tray, one through the motor holder. Then put the bar back.
+6. A foot does not reach the frame? Put an M3 washer in the gap.
+7. Four M2.5 x 6 screws go through the sunk holes into the Pi's feet. Tighten them a little each. Feet with 4 or 5 grooves: M2.5 x 5.
 
-> If a screw gets stiff, back it out and start again. Do not force it into the screen.
+> **Never pull a gap closed with the screws.** That would press on the glass or bend the Pi.
 >
-> Tray printed before 30 December? The head of the x 22 screw may sit on its lower lip. Cut a 6 mm wide gap in the lip above that hole.
+> The foot screw just under the motor board tray may catch on its edge. Loosen the tray's lower screw a little, then try again.
+>
+> **To open his head again:** take off the head back and the same motor board bar, then these eight screws. The front comes off with the screen, Pi and camera in it.
+>
+> The clip still shows the older long screws and loose spacers. Follow the text.
+>
+> Head of the upper right M3 screw wider than 6 mm? It touches a post of the motor board tray. Shave a little off that post.
 
 ## 18. Plug in the head
 

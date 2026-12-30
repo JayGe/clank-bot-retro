@@ -11,7 +11,7 @@ part "Deck" {
   bosses = extrude(bs, 3.1 mm)
   sketch h on xy(20 mm) { h = repeat(circle(d: 2.9 mm), at: [[24.5 mm, 37 mm], [-24.5 mm, 37 mm], [-24.5 mm, -33 mm], [30.5 mm, -33 mm]]) + repeat(circle(d: 2.1 mm), at: [[-43 mm, 24 mm], [-43 mm, -24 mm], [-4 mm, 8 mm], [-4 mm, -8 mm], [32 mm, -22 mm], [32 mm, 2 mm]]) }
   holes = cut(h)
-  sketch sk on xy(20 mm) { h = repeat(circle(d: 5.2 mm), at: [[24.5 mm, 37 mm], [-24.5 mm, 37 mm], [-24.5 mm, -33 mm]]) }
+  sketch sk on xy(20 mm) { h = repeat(circle(d: 5.9 mm), at: [[24.5 mm, 37 mm], [-24.5 mm, 37 mm], [-24.5 mm, -33 mm]]) }
   sinks = cut(sk, depth: 5.9 mm)
   frame origin = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
   frame print_bed = place(origin: [0, 0, 12.9 mm], z: [0, 0, -1], x: [1, 0, 0])

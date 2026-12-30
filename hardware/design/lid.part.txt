@@ -24,7 +24,8 @@ part "Crown" {
   carrier_inserts = cut(cari_plan, depth: 8 mm)
   sketch nose_plan on xy { nose = circle(d: 13.4 mm) + rect(8 mm, 17.4 mm, center: [0, -8.7 mm]) }
   nose = cut(nose_plan, depth: 20 mm, both: true)
-  sketch stop_plan on xy(ledge) { arc_slot = stroke([-10.6 mm, 5.63 mm], arc([10.6 mm, 5.63 mm], through: [0, 12 mm]), width: 3.2 mm) }
+  // Ends at 68 degrees each way: the stop screw is 2.5 thick, so he can turn a little past 60 before it touches
+  sketch stop_plan on xy(ledge) { arc_slot = stroke([-11.126 mm, 4.495 mm], arc([11.126 mm, 4.495 mm], through: [0, 12 mm]), width: 3.2 mm) }
   stop_slot = cut(stop_plan, depth: 3 mm)
   sketch cable_plan on xy(6 mm) { cables = stroke([-15.8 mm, 13.2 mm], arc([15.8 mm, 13.2 mm], through: [0, 20.6 mm]), width: 5.4 mm) + rect(16 mm, 8.6 mm, center: [0, 21.6 mm], corner: 2 mm) }
   cables = cut(cable_plan)

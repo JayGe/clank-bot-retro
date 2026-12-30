@@ -32,8 +32,11 @@ part "Head back" {
   bosses = extrude(boss_plan, 12.8 mm, down: true)
   sketch h_plan on xz(-13.5 mm) { h = repeat(circle(d: 3.2 mm), at: [[-22 mm, 95 mm], [22 mm, 95 mm], [39.5 mm, 26 mm], [-39.5 mm, 13 mm]]) }
   holes = cut(h_plan, depth: 40 mm, both: true)
-  sketch s_plan on xz(-24.5 mm) { h = repeat(circle(d: 6 mm), at: [[-22 mm, 95 mm], [22 mm, 95 mm], [39.5 mm, 26 mm], [-39.5 mm, 13 mm]]) }
+  sketch s_plan on xz(-24.5 mm) { h = repeat(circle(d: 6.9 mm), at: [[-22 mm, 95 mm], [22 mm, 95 mm], [39.5 mm, 26 mm], [-39.5 mm, 13 mm]]) }
   sinks = cut(s_plan, depth: 20 mm)
+  // The heads of the motor board screws nearly touched here
+  sketch bar_plan on xz(-24 mm) { h = repeat(circle(d: 6.6 mm), at: [[-27.2 mm, 63.2 mm], [-27.2 mm, 88 mm], [-8 mm, 63.2 mm], [-8 mm, 88 mm]]) }
+  bar_room = cut(bar_plan, depth: 5 mm)
   sketch lead_plan on yz(-47 mm) { s = rect(6 mm, 9 mm, center: [13.7 mm, 40.4 mm], corner: 1 mm) }
   lead_way = cut(lead_plan, depth: 14 mm, both: true)
   sketch vent_plan on xz(-13.5 mm) { q = repeat(rect(46 mm, 2.2 mm, corner: 1 mm), at: row(from: [0, 45 mm], to: [0, 65 mm], count: 6)) }
