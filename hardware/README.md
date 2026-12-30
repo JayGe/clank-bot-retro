@@ -28,7 +28,7 @@ About 124 mm wide and 185 mm tall. Black, with thin white trim.
 | Panel power socket, 5.5 x 2.1 mm, MCM 52T9559 | 1 | 11.1 mm hole |
 | Small 4 ohm 3 W speaker with a PH2.0 plug | 1 | |
 | [reSpeaker Lite](https://www.seeedstudio.com/ReSpeaker-Lite-p-5928.html), 107990273 | 1 | **The USB version, without the XIAO ESP32S3.** Not the "2-Mics Pi HAT" |
-| USB-A to right-angle USB-C **data** cable | 1 | For the reSpeaker |
+| USB-A to USB-C **data** cable | 1 | For the reSpeaker. An ordinary straight plug fits with the [USB ear](#usb-ear) |
 | [Inline fuse holder with a 3 A fuse](https://www.amazon.com/MGI-SpeedWare-Inline-Holder-Harness/dp/B0F3MF4JH1) | 1 | **Fit it before the motors ever run** |
 | [Momentary push button](https://www.newark.com/mcm/26-720/product-range/dp/38C8810), Multicomp 26-720 | 1 | 12.5 mm hole. The body and button plate are drawn for this one |
 
@@ -60,7 +60,7 @@ the shelf, so go and look.
 | 22 gauge stranded wire | $5.99, 798009 | |
 | reSpeaker Lite, USB version | | [$24.90](https://www.digikey.com/en/products/detail/seeed-technology-co-ltd/107990273/24814468) |
 
-Not counted: the fuse holder, button, right-angle USB cable, small parts, tools and filament.
+Not counted: the fuse holder, button, USB-C cable, small parts, tools and filament.
 
 ## Small parts
 
@@ -73,15 +73,15 @@ Screw lengths come from the computer model. Buy a small assortment, because the 
 | M2.5 x 5 / x 6 / x 8 / x 12 screws | 4 / 6 / 17 / 1 | Most inside parts. The x 12 holds the cable spool. The motors' own screws come in their bags |
 | M2.5 x 18 and x 22 screws | 3 and 1 | Pi and screen |
 | M2 x 6 screws for plastic | 6 | Camera 4, reSpeaker 2 |
-| M3 heat-set inserts, up to 4 mm long | 16 | Follow the seller's hole size. The model has 4 mm holes |
-| M2.5 heat-set inserts, up to 4 mm long | 7 | Same. Two of the small holes in the crown stay empty |
+| M3 heat-set inserts, up to 4 mm long | 16 | The model has 4.2 mm holes. Four each in body, crown, head frame and head front |
+| M2.5 heat-set inserts, up to 4 mm long | 9 | The model has 4 mm holes. Four in the crown, four in the body, one in the neck. Two small holes in the crown stay empty. **Try one in a spare print first** |
 | Stick-on **steel** wheel weights, 7 g, up to 19 x 12 x 3.9 mm | 56 | Base, two layers, **packed tight up to the deck**. They stop Clank tipping and hold the deck up |
 | Rubber feet, 10 x 2.5 mm | 8 | Under the base |
 | Foam, 1 mm | 1 sheet | Speaker, motor board, over the steel |
 | Foam tape | 1 strip | Holds the fuse to its tray |
 | Jumper wires, socket ends | 4 | From the motor board to G, 9, 10 and 11 |
 | Small 2-pin and 3-pin wire connectors | 1 set | The motors and base wiring, so the base can come off again |
-| USB data cables with a bent USB-A plug | 2 | One to Micro USB for the motor board, one to USB-C for the sound board. Hold the plug with the USB symbol facing you and the tip up: the cable must leave to the left. There is only 13 mm of room under the side cap, so a separate adapter does not fit |
+| USB data cables with a bent USB-A plug | 2, only for the closed left cap | Not needed with the [USB ear](#usb-ear). One to Micro USB for the motor board, one to USB-C for the sound board. Hold the plug with the USB symbol facing you and the tip up: the cable must leave to the left. There is only 13 mm of room under the side cap, so a separate adapter does not fit |
 | 22 gauge **stranded** wire, about 25 ft | 1 roll | Motor power, neck and button. Solid wire can break where the head moves |
 | Heat-shrink tubing, 1/8 and 3/16 inch | 1 pack each | Every joint. With one color of wire, mark minus with black |
 
@@ -90,7 +90,7 @@ Screw lengths come from the computer model. Buy a small assortment, because the 
 | What | For |
 |---|---|
 | 3D printer with a 256 x 256 mm bed | Made for a Bambu P1S |
-| Black PETG, one 1 kg roll | The robot needs about 350 g, the test pieces about 95 g more |
+| Black PETG, one 1 kg roll | The robot needs about 345 g, the test pieces about 95 g more, two USB ears 10 g |
 | White PETG, a few grams | The thin lines |
 | Soldering iron and solder | Motor board pins, power wires, and melting in the inserts |
 | Multimeter | **Not optional.** You check the motor power before you plug anything in |
@@ -134,22 +134,53 @@ Servo wire colors differ between makers. Check yours before connecting them.
 For a Bambu P1S with a 0.4 mm nozzle, in PETG. PLA is fine for trying the fit, but it can soften near the warm Pi and
 motors, so don't build the robot from it. Any printer with a bed that large can use the same files.
 
-1. **First:** the plate in `print/0-start-here/`, in black. Under two hours and 32 g. These nine small parts belong in the
+1. **First:** the plate in `print/0-start-here/`, in black. About 1 h 40 and 32 g. These nine small parts belong in the
    robot, so nothing is wasted if they fit. Printed before 29 December? Print the neck cover again: it now has a gap at the
-   back, so the cables slip in from the side. Try the servos, the motor board, the sound board, the speaker, the button and the
+   back, so the cables slip in from the side. The motor board tray also changed: see step 17 of the
+   build guide before you print it again. Try the servos, the motor board, the sound board, the speaker, the button and the
    power socket in them.
-2. **After you have measured the parts:** the five plates in `print/2-robot/`. About 14 hours and 350 g together. Delete
+2. **After you have measured the parts:** the five plates in `print/2-robot/`. About 13 hours and 345 g together. Delete
    the small parts you already have from plates 2, 3 and 4.
+3. **For ordinary straight USB plugs:** the [USB ear](#usb-ear) in `print/3-usb-ear/`, in black. Measure your plugs first.
 
 Rather not risk a big part? `print/1-fit-test/` has cheap test pieces of the screen window, the neck and the openings.
 Its second plate repeats the nine small parts from step 1, so delete those if you have them.
+
+| Plate | Time | PETG | Has holes for M2.5 inserts |
+|---|---|---|---|
+| `0-start-here/plate-1` | 1 h 36 | 32 g | No |
+| `1-fit-test/plate-1` | 2 h 01 | 42 g | Yes: the power opening test |
+| `1-fit-test/plate-2` | 2 h 26 | 54 g | Yes: the neck test |
+| `2-robot/plate-1` | 4 h 21 | 121 g | Yes: the body |
+| `2-robot/plate-2` | 4 h 09 | 104 g | Yes: the crown |
+| `2-robot/plate-3` | 3 h 36 | 96 g | Yes: the neck post |
+| `2-robot/plate-4` | 51 min | 16 g | No |
+| `2-robot/plate-5`, white | 16 min | 5 g | No |
+| `3-usb-ear/plate-1`, two ears | 33 min | 10 g | No |
+
+Print the parts with M2.5 holes only after one of your M2.5 inserts has held in a 4 mm test hole.
+
+### USB ear
+
+The closed left cap has room only for bent USB plugs. The USB ear takes its place and lets ordinary straight plugs out at his
+left side. It uses the same opening, so you can swap the caps later.
+
+![The USB ear, drawn in blue, with two straight plugs](pictures/usb_ear.png)
+
+- It reaches two of the Pi's four USB sockets: the pair beside the network socket.
+- Two plugs of up to 16 x 8 mm should fit together. With an 18 x 9 mm plug, expect only one.
+- Need more? Use a small USB hub outside.
+- Cables that start inside his head also come out here, beside the plugs. There is about 5 mm for them. Two thin ones should
+  fit one above the other, but nobody has tried it.
+- The plate holds two ears. The second is a spare, and it gives the thin hooks time to cool.
 
 **Before every plate**
 1. Dry the filament as its maker says. Wash the textured plate with dish soap and touch only its edges.
 2. Open the file as a project, on an empty plate. **Never choose "import geometry only"**: that removes the support, and
    parts of the head would be printed in the air.
 3. Choose the P1S with a 0.4 mm nozzle, the Textured PEI plate and your PETG. Then slice.
-4. Look at the preview. Both fit-test plates and robot plates 1 to 4 must show support. If one doesn't, stop.
+4. Look at the preview. Both fit-test plates and robot plates 1, 2 and 4 must show support. If one doesn't, stop. The start
+   plate, robot plates 3 and 5 and the USB ear need none.
 5. Switch on bed leveling and watch the first three layers. Stop if a line curls or drags.
 6. Look again now and then. Loose threads or a part that moved: press Stop.
 7. Let the plate cool before you take the parts off.
@@ -161,12 +192,12 @@ Measure these before the big plates:
 | Measure | Because |
 |---|---|
 | Servo and its horn | The holders were drawn around an MG90S. An LFD-01 fits them. The arm that comes with it has not been checked in the neck |
-| Gap between the Pi and the screen, cooler fitted | At 15 mm or less, parts touch |
+| Gap between the back of the screen and the Pi's board, cooler fitted | The model has 17 mm. Under 16.2 mm, the USB plugs touch the left cap or the ear |
 | Screen weight | At 165 g, fast nods are too much for the servo. The software moves gently because of this |
 | ItsyBitsy with its pins and plugs | Its tray is a close fit |
 | Power socket nut and depth, fuse holder | Taken from listings |
 | Button | Taken from [the maker's drawing](https://www.farnell.com/datasheets/2329695.pdf), except the nut |
-| The three USB plugs on the Pi and reSpeaker | Drawn right-angled, with guessed sizes |
+| Your USB plugs: width and thickness. Then push two into the pair beside the network socket | The USB ear was drawn for 16 x 8 mm. The distance between the sockets is a guess |
 
 ## Put it together
 

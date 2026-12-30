@@ -1,0 +1,13 @@
+partdown 3
+part "Straight USB plugs" {
+  bought
+  designation "Placeholder: two straight USB-A plugs, 16 x 8 x 35 mm"
+  color "#8a8f98"
+  mass 20 g
+  // rough: plug size, and the 8.1 mm from one socket to the next
+  sketch p on yz(-45.8 mm) { b = rect(8 mm, 16 mm, center: [-1.25 mm, 36.4 mm], corner: 1.5 mm) + rect(8 mm, 16 mm, center: [-9.35 mm, 36.4 mm], corner: 1.5 mm) }
+  b = extrude(p, 35 mm, down: true)
+  sketch cable_plan on yz(-80 mm) { q = circle(d: 4.5 mm, center: [-1.25 mm, 36.4 mm]) + circle(d: 4.5 mm, center: [-9.35 mm, 36.4 mm]) }
+  cables = extrude(cable_plan, 18 mm, down: true)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

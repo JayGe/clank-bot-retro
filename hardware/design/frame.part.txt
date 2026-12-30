@@ -11,11 +11,14 @@ part "Head frame" {
   pi_posts = extrude(pi_plan, 2.95 mm)
   sketch mb_plan on xz(-14.5 mm) { p = repeat(circle(d: 6 mm), at: [[13.5 mm, 14.5 mm], [30 mm, 14.5 mm]]) }
   mount_posts = extrude(mb_plan, 2.8 mm)
-  sketch oth_plan on yz(-13.6 mm) { e = polygon([[-7 mm, -7 mm], [16.7 mm, -7 mm], [16.7 mm, 13 mm], [13.5 mm, 13 mm], [13.5 mm, 9 mm], [-7 mm, 9 mm]]) }
+  // The ear is his weakest place, so its root spreads out. Not on the inside: the neck passes there when the frame goes on
+  sketch oth_plan on yz(-13.6 mm) { e = polygon([[-7 mm, -7 mm], [9.5 mm, -7 mm], [13.5 mm, -10 mm], [16.7 mm, -10 mm], [16.7 mm, 13 mm], [13.5 mm, 13 mm], [8.5 mm, 9 mm], [-7 mm, 9 mm]]) }
   pivot_ear = extrude(oth_plan, 3.4 mm)
-  sketch cp_plan on xz(-18.2 mm) { p = repeat(circle(d: 8.4 mm), at: [[-22 mm, 95 mm], [22 mm, 95 mm], [39.5 mm, 26 mm], [-39.5 mm, 13 mm]]) }
-  cover_posts = extrude(cp_plan, 6 mm)
-  sketch ci_plan on xz(-8.5 mm) { p = repeat(circle(d: 4 mm), at: [[-22 mm, 95 mm], [22 mm, 95 mm], [39.5 mm, 26 mm], [-39.5 mm, 13 mm]]) }
+  sketch root_plan on xy(-1 mm) { r = polygon([[-13.7 mm, 5.5 mm], [-13.7 mm, 13.6 mm], [-17.8 mm, 13.6 mm]]) }
+  ear_root = extrude(root_plan, 10 mm)
+  sketch cp_plan on xz(-16.7 mm) { p = repeat(circle(d: 8.4 mm), at: [[-22 mm, 95 mm], [22 mm, 95 mm], [39.5 mm, 26 mm], [-39.5 mm, 13 mm]]) }
+  cover_posts = extrude(cp_plan, 4.5 mm)
+  sketch ci_plan on xz(-8.5 mm) { p = repeat(circle(d: 4.2 mm), at: [[-22 mm, 95 mm], [22 mm, 95 mm], [39.5 mm, 26 mm], [-39.5 mm, 13 mm]]) }
   cover_inserts = cut(ci_plan, depth: 20 mm)
   sketch fh_plan on xz(-11.5 mm) { p = repeat(circle(d: 3.4 mm), at: [[-33 mm, 88 mm], [41.3 mm, 76 mm], [-21.5 mm, -5.5 mm], [39.6 mm, 2 mm]]) }
   frame_holes = cut(fh_plan, depth: 20 mm)

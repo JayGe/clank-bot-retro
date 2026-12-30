@@ -115,7 +115,7 @@ Still need the parts? See [parts, tools and printing](../README.md).
 
 ## 7. Melt in the brass inserts
 
-**You need:** 16 M3 and 7 M2.5 brass inserts up to 4 mm long, soldering iron.
+**You need:** 16 M3 and 9 M2.5 brass inserts up to 4 mm long, soldering iron.
 
 ![Melt in the brass inserts](07-melt-in-the-brass-inserts.gif)
 
@@ -123,9 +123,9 @@ Still need the parts? See [parts, tools and printing](../README.md).
 2. Iron at about 230 °C. Rest it on the brass. Do not push.
 3. Stop when it is level. Let it cool before you touch it.
 4. 16 big ones (M3): four each in body, crown, frame and head front.
-5. 7 small ones (M2.5): four in the crown, two in the body, one in the neck.
+5. 9 small ones (M2.5): four in the crown, four in the body, one in the neck.
 
-> Try one in a spare print first. The model has 4 mm holes, and inserts differ between sellers. Two small holes in the crown stay empty.
+> Try one in a spare print first. The model has 4.2 mm holes for M3 and 4 mm holes for M2.5, and inserts differ between sellers. In the body, two small ones hold the button plate and two hold the power socket plate. Two small holes in the crown stay empty.
 
 ## 8. Weigh down the base
 
@@ -267,21 +267,28 @@ Still need the parts? See [parts, tools and printing](../README.md).
 5. Four M3 screws hold the front: two x 8 and two x 12.
 
 > If a screw gets stiff, back it out and start again. Do not force it into the screen.
+>
+> Tray printed before 30 December? The head of the x 22 screw may sit on its lower lip. Cut a 6 mm wide gap in the lip above that hole.
 
 ## 18. Plug in the head
 
-**You need:** Micro USB cable, the cables from the neck.
+**You need:** Micro USB cable, the cables from the neck, the USB ear if your USB plugs are straight.
 
 ![Plug in the head](18-plug-in-the-head.gif)
 
 1. Pi power goes in at the top edge, from above.
 2. Micro USB into the motor board. Its other end goes to the Pi.
-3. Both USB plugs go in at his left side: motor board and sound.
-4. Nodding motor: orange to 10, red to 6 volts, brown to minus.
-5. 6 volts must not touch the Pi or the motor board. Look once more.
-6. Now switch him on and try everything before you close him up.
+3. Straight plugs? First bring the motor board's and the sound board's cable out through the USB ear. Then click the ear on.
+4. Both USB plugs go in at his left side: motor board and sound.
+5. Nodding motor: orange to 10, red to 6 volts, brown to minus.
+6. 6 volts must not touch the Pi or the motor board. Look once more.
+7. Now switch him on and try everything before you close him up.
 
 > He is still open here on purpose. Try the screen, camera, sound, button and both motors before step 19.
+>
+> The clip shows bent plugs. With the ear, always fit the ear first and pull the plugs before you take it off. Leave the cables loose: the plugs swing about 8 cm to each side when he turns.
+>
+> USB microphone and speaker for now? They take both sockets. Plug the motor board and one of them into a small USB hub outside.
 
 ## 19. Close him up
 
@@ -291,8 +298,8 @@ Still need the parts? See [parts, tools and printing](../README.md).
 
 1. Put the back on. No cable may stick out.
 2. Four M3 x 12 screws.
-3. Click on the side caps. They pull off again for the card and USB.
-4. Press the thin white lines into place with a little glue.
+3. Click on the side caps. They pull off again for the card and USB. The USB ear stays on in place of the left cap.
+4. Press the thin white lines into place with a little glue. Use no glue on the USB ear, so its line can move to the closed cap.
 5. Plug him in and say: Hey Clank.
 
 > If the back does not close by itself, a cable is in the way. Do not press.

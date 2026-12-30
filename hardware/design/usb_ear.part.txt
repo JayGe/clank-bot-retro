@@ -1,0 +1,34 @@
+partdown 3
+part "USB ear" {
+  material "PETG"
+  color "#2c2d30"
+  made by print(walls: 4, infill: 20)
+  // Takes the left cap's place while straight USB plugs are in use. Fit it first, then push the plugs in through it.
+  // The window takes two plugs up to 18 x 9 one at a time, or 16 x 8 together, and a thin cable beside them.
+  sketch p on place(origin: [0, -3 mm, 40.4 mm], z: [0, 1, 0], x: [1, 0, 0]) { o = polygon([[-58.9 mm, 0], [-61.4 mm, 0], [-61.4 mm, 17.9 mm], [-60.8 mm, 18.5 mm], [-50.4 mm, 18.5 mm], [-50.4 mm, 17.4 mm], [-48.6 mm, 17.4 mm], [-48.6 mm, 16.1 mm], [-58.9 mm, 16.1 mm]]) }
+  o = revolve(p, axis: x)
+  sketch w on yz(-62 mm) { r = rect(22.3 mm, 19.4 mm, center: [-3.05 mm, 36.2 mm], corner: 2 mm) }
+  window = cut(w, depth: 40 mm, both: true)
+  sketch e1 on yz(-61.4 mm) { r = rect(23.5 mm, 20.6 mm, center: [-3.05 mm, 36.2 mm], corner: 2.6 mm) }
+  sketch e2 on yz(-60.8 mm) { r = rect(22.3 mm, 19.4 mm, center: [-3.05 mm, 36.2 mm], corner: 2 mm) }
+  window_edge = cut(loft: [e1, e2])
+  // Same openings and lips as the closed cap, but no hook at the bottom: a wide plug needs that room
+  sketch hf on xy(47.1 mm) { t = polygon([[-59.5 mm, -15.65 mm], [-59.5 mm, -14.25 mm], [-43.3 mm, -14.25 mm], [-43.3 mm, -15.6 mm], [-44.1 mm, -16.4 mm], [-45.35 mm, -16.4 mm], [-46.1 mm, -15.65 mm]]) }
+  hook_front_top = extrude(hf, 2.6 mm)
+  sketch hf2 on xy(31.1 mm) { t = polygon([[-59.5 mm, -15.65 mm], [-59.5 mm, -14.25 mm], [-43.3 mm, -14.25 mm], [-43.3 mm, -15.6 mm], [-44.1 mm, -16.4 mm], [-45.35 mm, -16.4 mm], [-46.1 mm, -15.65 mm]]) }
+  hook_front_low = extrude(hf2, 2.6 mm)
+  sketch hb on xy(45.9 mm) { t = polygon([[-59.5 mm, 9.75 mm], [-59.5 mm, 8.15 mm], [-43.3 mm, 8.15 mm], [-43.3 mm, 9.7 mm], [-44.1 mm, 10.5 mm], [-45.35 mm, 10.5 mm], [-46.1 mm, 9.75 mm]]) }
+  hook_back_top = extrude(hb, 4 mm)
+  sketch hb2 on xy(31.5 mm) { t = polygon([[-59.5 mm, 9.75 mm], [-59.5 mm, 8.15 mm], [-43.3 mm, 8.15 mm], [-43.3 mm, 9.7 mm], [-44.1 mm, 10.5 mm], [-45.35 mm, 10.5 mm], [-46.1 mm, 9.75 mm]]) }
+  hook_back_low = extrude(hb2, 4 mm)
+  // These two keep it from sliding up or down
+  sketch st on yz(-59.5 mm) { t = rect(2.4 mm, 2 mm, center: [5 mm, 49.75 mm]) + rect(1.2 mm, 1.25 mm, center: [12.7 mm, 36.675 mm]) }
+  stops = extrude(st, 12.9 mm)
+  // Room for a lead coming out past the back edge
+  sketch pk on yz(-48 mm) { p = circle(d: 34.6 mm, center: [-3 mm, 40.4 mm]) & rect(20 mm, 7.8 mm, center: [8 mm, 41.2 mm]) }
+  lead_room = cut(pk, depth: 5 mm)
+  sketch pj on yz(-48 mm) { p = rect(20 mm, 7.8 mm, center: [8 mm, 41.2 mm]) }
+  lead_step = cut(pj, depth: 2.9 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [-61.4 mm, 0, 45 mm], z: [-1, 0, 0], x: [0, 1, 0])
+}

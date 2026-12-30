@@ -9,7 +9,7 @@ part "Crown" {
   crown = revolve(plan, axis: y)
   sketch boss_plan on xy(1.8 mm) { b = repeat(circle(d: 8 mm), at: [[31.52 mm, 24.626 mm], [-20 mm, 34.641 mm], [-20 mm, -34.641 mm], [31.52 mm, -24.626 mm]]) }
   bosses = extrude(boss_plan, 7 mm)
-  sketch bi_plan on xy(7.8 mm) { b = repeat(circle(d: 4 mm), at: [[31.52 mm, 24.626 mm], [-20 mm, 34.641 mm], [-20 mm, -34.641 mm], [31.52 mm, -24.626 mm]]) }
+  sketch bi_plan on xy(7.8 mm) { b = repeat(circle(d: 4.2 mm), at: [[31.52 mm, 24.626 mm], [-20 mm, 34.641 mm], [-20 mm, -34.641 mm], [31.52 mm, -24.626 mm]]) }
   crown_inserts = cut(bi_plan, depth: 20 mm)
   sketch claw_plan on xz { claw = polygon([[17.7 mm, 4 mm], [21.4 mm, 4 mm], [21.4 mm, 9.9 mm], [15.2 mm, 9.9 mm], [15.2 mm, 8.1 mm], [17.7 mm, 5.6 mm]]) }
   claws = revolve(claw_plan, axis: y)
