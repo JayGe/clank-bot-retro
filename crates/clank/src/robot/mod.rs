@@ -373,6 +373,7 @@ impl Robot {
             (view.card, view.photo) = (None, None);
         });
         if std::mem::take(&mut self.mind.asked_to_turn_off) && is_yes(said) {
+            self.shared.change(|view| view.mood = Mood::Neutral);
             self.speak(TURNING_OFF, TURNING_OFF);
             self.shared.faults.check(Step::TurningOff, (self.power_off)())?;
             return Ok(None);

@@ -30,6 +30,10 @@ impl Brain {
         self.offer.as_ref().is_some_and(|offer| offer.job.is_some())
     }
 
+    pub fn drop_offer(&mut self) {
+        self.offer = None;
+    }
+
     pub(super) fn needs_no_ai(&self, said: &str) -> bool {
         (self.offer.is_some() && is_yes(said)) || self.introduction(said).is_some() || self.cannot_switch(said)
     }

@@ -87,47 +87,41 @@ pub fn asks_for_a_tour(said: &str) -> bool {
 
 pub fn trick_in(said: &str) -> Option<Trick> {
     let leads = [
-        "lets",
-        "do",
-        "have",
-        "show",
-        "me",
-        "a",
-        "some",
-        "your",
-        "want",
-        "to",
-        "wanna",
-        "i",
-        "how",
-        "about",
-        "challenge",
-        "another",
+        "lets ",
+        "do you want to ",
+        "do ",
+        "have ",
+        "show me ",
+        "a ",
+        "another ",
+        "how about ",
+        "i want to ",
+        "i wanna ",
+        "i challenge you to ",
     ];
-    let coins = [
-        "flip a coin",
-        "flip the coin",
-        "flip it again",
-        "toss a coin",
-        "toss the coin",
-        "throw a coin",
-        "coin flip",
-        "coin toss",
-        "heads or tails",
-    ];
-    let faces = ["kaomoji", "kaomojis", "faces", "text faces", "emoticons", "make faces", "make a face"];
-    let kept = simple(said);
-    let leads_in = |word: &&str| POLITE.contains(word) || leads.contains(word);
-    let asked = kept.split_whitespace().skip_while(leads_in).collect::<Vec<_>>().join(" ");
-    let whole = [" please", " for me", " with me", " clank"]
-        .iter()
-        .fold(asked.as_str(), |left, end| left.strip_suffix(end).unwrap_or(left));
-    match whole {
-        _ if coins.iter().any(|coin| asked.starts_with(coin)) => Some(Trick::Toss),
-        "staring contest" => Some(Trick::Staring),
-        "what do you do when youre bored" | "what you do when youre bored" => Some(Trick::Game),
-        _ => faces.contains(&whole).then_some(Trick::Faces),
+    let ends = [" clank", " please", " for me", " with me"];
+    let sentences = said.split(['.', '!', '?']).map(simple);
+    let mut sentences = sentences.filter(|one| one.split_whitespace().any(|word| !POLITE.contains(&word)));
+    let first = sentences.next()?.replace("you are", "youre");
+    if !sentences.all(|one| ["should", "shall"].contains(&one.split_whitespace().next().unwrap_or_default())) {
+        return None;
     }
+    let asked = first.split_whitespace().skip_while(|word| POLITE.contains(word)).collect::<Vec<_>>().join(" ");
+    let mut asked = ends.iter().fold(asked.as_str(), |left, end| left.strip_suffix(end).unwrap_or(left));
+    while let Some(rest) = leads.iter().find_map(|lead| asked.strip_prefix(lead)) {
+        asked = rest;
+    }
+    Some(match asked {
+        "flip a coin" | "flip the coin" | "flip another coin" | "flip it again" | "flip the coin again" => Trick::Toss,
+        "toss a coin" | "toss the coin" | "throw a coin" | "coin flip" | "coin toss" | "heads or tails" => Trick::Toss,
+        "kaomoji" | "kaomojis" | "emoticons" | "text faces" | "your faces" | "some faces" => Trick::Faces,
+        "make faces" | "make some faces" | "make a face" => Trick::Faces,
+        "staring contest" => Trick::Staring,
+        "what do you do when youre bored" | "what you do when youre bored" => Trick::Game,
+        "play pong" | "play a game of pong" | "game of pong" => Trick::Pong,
+        "hit the corner" | "play the corner game" | "corner game" => Trick::Corner,
+        _ => return None,
+    })
 }
 
 pub fn agrees(said: &str) -> bool {
@@ -423,11 +417,20 @@ mod tests {
             ("Make a face.", Trick::Faces),
             ("What do you do when you're bored?", Trick::Game),
             ("Show me what you do when you’re bored.", Trick::Game),
+            ("What do you do when you are bored?", Trick::Game),
+            ("Hey, Clank! Flip a coin. Please.", Trick::Toss),
+            ("Flip another coin.", Trick::Toss),
+            ("How about a coin flip?", Trick::Toss),
+            ("I want to have a staring contest.", Trick::Staring),
+            ("Do your faces.", Trick::Faces),
+            ("Play Pong.", Trick::Pong),
+            ("Can you play Pong for me?", Trick::Pong),
+            ("Let's play a game of Pong.", Trick::Pong),
+            ("Hit the corner!", Trick::Corner),
+            ("Play the corner game, please.", Trick::Corner),
         ];
-        for (said, trick) in asked {
-            assert_eq!(trick_in(said), Some(trick), "{said}");
-        }
-        for said in [
+        let missed: Vec<_> = asked.iter().filter(|(said, trick)| trick_in(said) != Some(*trick)).collect();
+        let others = [
             "Don't flip a coin.",
             "Why do people flip a coin before a match?",
             "I lost a staring contest yesterday.",
@@ -437,9 +440,33 @@ mod tests {
             "Forget all faces.",
             "What do you do?",
             "",
-        ] {
-            assert_eq!(trick_in(said), None, "{said}");
-        }
+            "Flip a coin and set a timer for ten minutes.",
+            "Flip a coin. Can you set a timer for ten minutes?",
+            "Flip a coin. Then tell me a joke.",
+            "Can you flip a coin and tell me a joke?",
+            "How do you flip a coin?",
+            "How do you flip a coin in Python?",
+            "How do I toss a coin fairly?",
+            "I flip a coin when I can't decide.",
+            "I toss a coin.",
+            "Do you flip a coin to decide things?",
+            "Do you flip a coin?",
+            "I want to throw a coin in the fountain today.",
+            "Heads or tails, why is it called that?",
+            "Flip the coin over, what is on the back?",
+            "Coin toss odds, are they really fifty fifty?",
+            "Flip a coin three times.",
+            "Faces.",
+            "I make faces.",
+            "Do you have faces?",
+            "I have a staring contest.",
+            "How do you play Pong?",
+            "Who made Pong?",
+            "I play Pong.",
+            "What is in the corner?",
+        ];
+        let taken: Vec<_> = others.iter().filter(|said| trick_in(said).is_some()).collect();
+        assert!(missed.is_empty() && taken.is_empty(), "missed: {missed:#?}, taken: {taken:#?}");
     }
 
     #[test]

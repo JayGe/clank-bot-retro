@@ -22,8 +22,10 @@ const LAST: f32 = 10.4;
 const DEEP: f32 = FLOOR - TOP - 2.0 * PAIR.1;
 const BETWEEN: f32 = 3.0 * DEEP / SPEED;
 
+const HITS: f32 = 1.0 / 3.0;
+
 fn misses_by(pick: f32) -> f32 {
-    if pick < 0.125 { 0.0 } else { 12.0 + 16.0 * (pick - 0.125) }
+    if pick < HITS { 0.0 } else { 12.0 + 21.0 * (pick - HITS) }
 }
 
 fn corner_side(pick: f32) -> f32 {
@@ -229,7 +231,7 @@ mod tests {
     }
 
     #[test]
-    fn one_run_in_eight_hits_the_corner_and_every_other_run_just_misses() {
+    fn one_run_in_three_hits_the_corner_and_every_other_run_just_misses() {
         let mut hits = 0;
         for pick in picks() {
             let steps = (STARTS * 100.0) as usize..=(LAST * 100.0) as usize + 100;
@@ -241,7 +243,7 @@ mod tests {
             assert!(nearest < 0.1 || (5.0..15.0).contains(&nearest), "{nearest} with {pick}");
             hits += usize::from(nearest < 0.1);
         }
-        assert_eq!(hits, 100);
+        assert!((260..=275).contains(&hits), "{hits} of 800");
     }
 
     #[test]

@@ -27,8 +27,9 @@ After that, say "Hey Clank" and carry on. He listens a few seconds more after ea
 | "Tell me when Sam comes in." | Or when anyone comes or goes, or when a cup or a cat appears or disappears |
 | "Stop watching me." | He stops noticing people, until you ask him to watch again |
 | "I'm stuck." | He asks you one question at a time until you find the answer. That is [a skill](skills.md), and you can add more |
-| "Flip a coin." | Heads or tails, by a real random number and not by the AI. His eyes land the way he says |
+| "Flip a coin." | Heads or tails, by a real random number and not by the AI. His eyes land the way he says. Say his name again to flip once more |
 | "What do you do when you're bored?" | He shows you |
+| "Play Pong.", "Hit the corner." | He plays with his own eyes, and you watch. One try in three goes right into the corner |
 | "Good night." | He sleeps, shows the time and keeps your messages until you talk to him |
 | "Turn yourself off", then "yes" | He shuts down |
 

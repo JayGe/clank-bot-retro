@@ -3,7 +3,7 @@ use super::*;
 use crate::audio::sound::Meter;
 use crate::brain::ai::{Ai, Ais, Choice};
 use crate::brain::memory::Turn;
-use crate::face::{Canvas, Face, SCREEN};
+use crate::face::{ACTS, Canvas, Face, Kind, SCREEN};
 use crate::state::Trick;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Mutex, mpsc::Sender as Tell, mpsc::channel};
@@ -49,6 +49,8 @@ fn his_other_tricks_start_after_one_word_and_the_next_event_ends_them() {
         ("Do your faces.", Trick::Faces, "Watch."),
         ("Staring contest!", Trick::Staring, "Go."),
         ("What do you do when you're bored?", Trick::Game, "This."),
+        ("Play Pong.", Trick::Pong, "Watch."),
+        ("Hit the corner.", Trick::Corner, "Watch."),
     ] {
         let (mut clank, told) = asked(said);
         assert_eq!(told, [(word.to_owned(), None, String::new())]);
@@ -126,5 +128,51 @@ impl Ears for Hasty {
     }
     fn transcribe(&mut self, _: &[f32]) -> Result<String> {
         Ok(self.0.into())
+    }
+}
+
+struct Offers;
+
+impl Ai for Offers {
+    fn model(&self) -> &str {
+        "offers"
+    }
+    fn ask(&self, _: &str, _: &[Turn], _: Option<&[u8]>) -> Result<String> {
+        Ok("[neutral] It is due. [bot: inbox | pay the rent]".into())
+    }
+}
+
+#[test]
+fn a_yes_after_a_trick_accepts_no_older_offer() {
+    for (between, jobs) in [(None, 1), (Some("Flip a coin."), 0), (Some("Do your faces."), 0)] {
+        let folder = tempfile::tempdir().unwrap();
+        let (mut clank, _, heard, web) = robot(&folder, "");
+        let ai = Choice { name: "Offers".into(), ai: Arc::new(Offers) };
+        clank.brain.ais = Ais::open(vec![ai], folder.path().join("ai.json")).unwrap();
+        for said in [Some("The rent is annoying."), between, Some("Yes.")].into_iter().flatten() {
+            clank.ears = Box::new(Said(said));
+            clank.handle(Event::Talk);
+        }
+        assert_eq!(lock(&web.1).len(), jobs, "{between:?}: {:?}", lock(&heard));
+    }
+}
+
+#[test]
+fn he_turns_himself_off_with_a_plain_face() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _, _, _) = robot(&folder, "Yes.");
+    clank.shared.change(|view| view.mood = Mood::Amused);
+    clank.mind.asked_to_turn_off = true;
+    clank.exchange(Start::Pressed).unwrap();
+    let view = clank.shared.view();
+    assert_eq!((view.caption.as_str(), view.mood), (TURNING_OFF, Mood::Neutral));
+}
+
+#[test]
+fn every_act_is_over_before_a_trick_is_forgotten() {
+    for act in ACTS.iter().filter(|act| act.kind != Kind::Expression) {
+        for pick in [0.0, 0.3, 0.6, 0.99] {
+            assert!(!act.runs(super::mind::A_TRICK_LASTS.as_secs_f32(), pick), "{} is cut off", act.name);
+        }
     }
 }

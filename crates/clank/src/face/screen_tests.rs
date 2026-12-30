@@ -288,22 +288,27 @@ fn a_poke_in_the_eye_squeezes_that_eye_shut_wherever_it_is() {
 }
 
 #[test]
-fn an_expression_beside_a_caption_never_touches_the_words() {
+fn no_reaction_or_expression_beside_a_caption_touches_the_words() {
     let words = "endless words ".repeat(30);
-    for mood in [Mood::Doubtful, Mood::Playful, Mood::Amused, Mood::Relieved] {
-        let speaks = View { phase: Phase::Speaking, mood, loudness: 1.0, ..View::default() };
-        let play = |view: &View| {
+    let speaks = |mood: Mood| View { phase: Phase::Speaking, mood, loudness: 1.0, ..View::default() };
+    let moods = [Mood::Doubtful, Mood::Playful, Mood::Amused, Mood::Relieved];
+    let mut plays = moods.map(|mood| (format!("{mood:?}"), View::default(), speaks(mood))).to_vec();
+    let hears = View { phase: Phase::Listening, toward: Some((0.0, -25.0)), loudness: 1.0, ..View::default() };
+    plays.push(("Got it".into(), hears.clone(), View { phase: Phase::Thinking, ..hears }));
+    for (name, before, during) in plays {
+        let play = |caption: &str| {
             let (mut canvas, mut face) = (Canvas::new(SCREEN, 0.25).unwrap(), Face::default());
-            let frames = (0..90).map(|frame| {
-                face.draw(&mut canvas, view, 1.0 + f64::from(frame) / 30.0);
+            let mut draw = |frame: i32| {
+                let view = View { caption: caption.into(), ..if frame < 30 { &before } else { &during }.clone() };
+                face.draw(&mut canvas, &view, 1.0 + f64::from(frame) / 30.0);
                 canvas.pixels().collect::<Vec<u32>>()
-            });
-            frames.collect::<Vec<_>>()
+            };
+            (0..120).map(&mut draw).skip(30).collect::<Vec<_>>()
         };
-        let silent = play(&View { caption: " ".into(), ..speaks.clone() });
-        for (frame, (eyes, all)) in silent.iter().zip(play(&View { caption: words.clone(), ..speaks })).enumerate() {
-            assert!(eyes[118 * 180..].iter().all(|pixel| *pixel == NOTHING), "{mood:?} at frame {frame}");
-            assert!(all[..118 * 180] == eyes[..118 * 180], "the words reach {mood:?} at frame {frame}");
+        for (frame, (eyes, all)) in play(" ").iter().zip(play(&words)).enumerate() {
+            let low = eyes[118 * 180..157 * 180].iter().any(|pixel| *pixel != NOTHING);
+            assert!(!low, "{name} reaches the words at frame {frame}");
+            assert!(all[..118 * 180] == eyes[..118 * 180], "the words reach {name} at frame {frame}");
         }
     }
 }

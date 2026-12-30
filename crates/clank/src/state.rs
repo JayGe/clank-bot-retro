@@ -90,6 +90,8 @@ pub enum Trick {
     Faces,
     Staring,
     Game,
+    Pong,
+    Corner,
     Toss,
     Landed { heads: bool },
 }

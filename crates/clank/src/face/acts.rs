@@ -39,8 +39,8 @@ pub(super) static CAUGHT_PLAYING: Act = act("Caught playing", Kind::Reaction, |t
 pub(super) static MORNING_STRETCH: Act = act("Morning stretch", Kind::Reaction, |t, _| morning_stretch(t));
 pub(super) static NODDING_OFF: Act = act("Nodding off", Kind::Bored, |t, _| nodding_off(t));
 pub(super) static KEEP_UP: Act = act("Keep-up", Kind::Bored, keep_up);
-static PONG: Act = act("Pong", Kind::Bored, pong);
-static CORNER: Act = act("Corner", Kind::Bored, corner);
+pub(super) static PONG: Act = act("Pong", Kind::Bored, pong);
+pub(super) static CORNER: Act = act("Corner", Kind::Bored, corner);
 static THE_FLY: Act = act("The fly", Kind::Bored, the_fly);
 static PUSHING_THE_WALL: Act = act("Pushing the wall", Kind::Bored, |t, _| pushing_the_wall(t));
 static PEBBLES: Act = act("Pebbles", Kind::Bored, |t, _| pebbles(t));
@@ -120,7 +120,7 @@ fn phew(t: f32) -> Look {
 
 fn got_it(t: f32) -> Option<Look> {
     let nod = match t {
-        t if t < 0.2 => Mark { y: 76.0, down: -84.0, thick: 104.0, ..LISTENING },
+        t if t < 0.2 => Mark { y: 40.0, down: -84.0, thick: 104.0, ..LISTENING },
         t if t < 0.5 => Mark { y: -36.0, thick: 92.0, ..LISTENING },
         _ => return None,
     };
