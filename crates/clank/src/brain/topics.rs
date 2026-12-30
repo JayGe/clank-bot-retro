@@ -1,3 +1,6 @@
+const POLITE: [&str; 14] =
+    ["please", "hey", "ok", "okay", "clank", "can", "could", "would", "will", "you", "and", "then", "now", "just"];
+
 pub fn simple(said: &str) -> String {
     said.chars().filter(|letter| letter.is_alphabetic() || *letter == ' ').collect::<String>().to_lowercase()
 }
@@ -185,8 +188,6 @@ pub fn is_about_money(words: &str) -> bool {
 }
 
 pub fn asks_for_a_job(said: &str, bots: &[String]) -> bool {
-    let polite =
-        ["please", "hey", "ok", "okay", "clank", "can", "could", "would", "will", "you", "and", "then", "now", "just"];
     let deeds = [
         "ask",
         "tell",
@@ -207,7 +208,7 @@ pub fn asks_for_a_job(said: &str, bots: &[String]) -> bool {
     ];
     let said = said.to_lowercase();
     let mut words = said.split(|letter: char| !letter.is_alphanumeric()).filter(|word| !word.is_empty());
-    let first = words.find(|word| !polite.contains(word));
+    let first = words.find(|word| !POLITE.contains(word));
     let told = ["need you to", "want you to"].iter().any(|phrase| said.contains(phrase));
     told || first.is_some_and(|word| deeds.contains(&word)) || (names_a_bot(&said, bots) && !is_question(&said))
 }
@@ -272,6 +273,29 @@ pub fn told_us(said: &str, fact: &str) -> bool {
     fact.split_whitespace().all(|word| ["is", "a", "an", "the", "and", "has", "called"].contains(&word) || heard(word))
 }
 
+fn is_a_short_order(said: &str) -> bool {
+    let orders = [
+        "be quiet",
+        "speak up",
+        "talk softer",
+        "talk a bit softer",
+        "speak softer",
+        "speak a bit softer",
+        "go to bed",
+        "power down",
+        "fewer jokes",
+        "less jokes",
+        "more jokes",
+    ];
+    let said = said.to_lowercase();
+    let words = said.split(|letter: char| !letter.is_alphanumeric()).filter(|word| !word.is_empty());
+    let order = words.skip_while(|word| POLITE.contains(word)).collect::<Vec<_>>().join(" ");
+    let is_a_timer = [" minute for ", " minutes for ", " hour for ", " hours for "].iter().any(|length| {
+        order.split_once(length).is_some_and(|(number, _)| number.split(' ').all(|word| number_in(word).is_some()))
+    });
+    is_a_timer || orders.iter().any(|one| order.starts_with(one))
+}
+
 pub fn asks_to_act(said: &str) -> bool {
     let deeds = [
         "timer",
@@ -311,6 +335,7 @@ pub fn asks_to_act(said: &str) -> bool {
         || asks_to_watch(said)
         || asks_to_remember(said)
         || asks_what_this_is(said)
+        || is_a_short_order(said)
         || ["good night", "tell me when", "let me know when", "an eye on", "i live in", "shut yourself"]
             .iter()
             .any(|words| kept.contains(words))

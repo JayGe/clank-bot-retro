@@ -329,8 +329,11 @@ Bots you can pass jobs to: {bots} Your dials: {dials}. {}{private}\n\n{}\n{}\nIt
             turns = turns.chunks(2).filter(|pair| !pair.iter().any(private)).flatten().cloned().collect();
         }
         if !about_bots {
-            let kept = turns.chunks(2).filter(|pair| !pair.iter().any(|turn| is_about_bots(&turn.content, &bots)));
-            turns = kept.flatten().cloned().collect();
+            let is_kept = |pair: &&[Turn]| {
+                pair.last().is_some_and(Turn::is_in_a_skill)
+                    || !pair.iter().any(|turn| is_about_bots(&turn.content, &bots))
+            };
+            turns = turns.chunks(2).filter(is_kept).flatten().cloned().collect();
         }
         trim(&mut turns, TURNS_SENT);
         let jobs = if about_bots { self.bots.report() } else { self.bots.just_asked() };
@@ -439,6 +442,8 @@ pub fn excuse(problem: &anyhow::Error) -> String {
 
 #[cfg(test)]
 mod offer_tests;
+#[cfg(test)]
+mod skill_talk_tests;
 #[cfg(test)]
 mod skill_tests;
 #[cfg(test)]

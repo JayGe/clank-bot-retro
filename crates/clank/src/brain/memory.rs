@@ -6,6 +6,7 @@ use std::path::PathBuf;
 const MOST_TURNS: usize = 40;
 const MOST_FACTS: usize = 100;
 const STUCK: usize = 3;
+pub const IN_A_SKILL: &str = " [skill: ";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -23,6 +24,10 @@ pub struct Turn {
 impl Turn {
     pub fn new(role: Role, content: impl Into<String>) -> Self {
         Self { role, content: content.into() }
+    }
+
+    pub fn is_in_a_skill(&self) -> bool {
+        self.content.contains(IN_A_SKILL)
     }
 }
 

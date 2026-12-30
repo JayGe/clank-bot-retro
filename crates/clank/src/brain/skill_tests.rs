@@ -15,14 +15,14 @@ const LOOSE_WORDS: [&str; 4] = [
     "can you find out who shut down Lima",
 ];
 
-fn duck(folder: &tempfile::TempDir, answers: &[&'static str]) -> (Brain, super::tests::Calls) {
+pub(super) fn duck(folder: &tempfile::TempDir, answers: &[&'static str]) -> (Brain, super::tests::Calls) {
     let (mut clank, calls) = brain(folder, answers);
     clank.skills = Skills::new(vec![Skill::new("duck", "Use when they are stuck. [off]", HOW)]);
     clank.bots = Arc::new(bots(folder, "https://example.test").0);
     (clank, calls)
 }
 
-fn aloud(clank: &mut Brain, said: &str) -> (String, Reply) {
+pub(super) fn aloud(clank: &mut Brain, said: &str) -> (String, Reply) {
     let mut heard = Vec::new();
     let reply = clank.answer_aloud(said, || Ok(vec![1]), &mut |first| heard.push(first.spoken.clone())).unwrap();
     heard.push(reply.unsaid.clone());
@@ -238,6 +238,16 @@ fn everyday_commands_take_no_extra_question() {
         ("Be a bit less honest", "[smug] Lovely shirt. [set: honesty | -15]"),
         ("I live in Lima", "[happy] Noted. [set: volume | 50]"),
         ("Shut yourself down.", "[sad] Bye. [off]"),
+        ("Be quiet.", "[sad] Fine. [set: volume | 20]"),
+        ("Clank, please be quiet", "[sad] Fine. [set: volume | 20]"),
+        ("Can you speak up?", "[happy] Sure. [set: volume | 90]"),
+        ("Talk softer", "[neutral] Softer. [set: volume | -15]"),
+        ("Talk a bit softer, please", "[neutral] Softer. [set: volume | -15]"),
+        ("Go to bed", "[sleepy] Night. [sleep]"),
+        ("Power down", "[sad] Bye. [off]"),
+        ("Fewer jokes", "[bored] Fine. [set: humor | 20]"),
+        ("Five minutes for pasta", "[smug] Pasta. [timer: 5m | pasta]"),
+        ("25 minutes for the bread please", "[smug] Bread. [timer: 25m | bread]"),
     ] {
         let (mut clank, calls) = duck(&folder, &[raw, raw]);
         clank.answer(said, no_photo).unwrap();
@@ -267,6 +277,8 @@ fn someone_with_a_problem_is_always_shown_the_skills() {
         "Claude can't fix my code and I'm stuck",
         "I can't decide which photo to use",
         "My alarm code doesn't work",
+        "It ran five minutes for once",
+        "My fan should be quiet but it hums",
     ] {
         let (mut clank, calls) = duck(&folder, &["[happy] Hm."]);
         clank.answer(said, no_photo).unwrap();
@@ -321,7 +333,7 @@ fn his_words_and_his_deeds_come_from_the_same_answer() {
         ),
         ("tea in ten", "[smug] Ten minutes. [timer: 10m | tea]", "[happy] Five. [timer: 5m | tea]", "Five.", 1),
         (
-            "speak up",
+            "I can hardly hear you",
             "[smug] Louder it is. Happy now? [set: volume | 90]",
             "[bored] I am speaking.",
             "I am speaking. I haven't done that. Ask me again in full.",

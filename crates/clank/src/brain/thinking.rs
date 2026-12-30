@@ -2,15 +2,15 @@ use super::{Brain, PHOTO_NOTE, Reply, parse};
 use crate::brain::ahead::Ahead;
 use crate::brain::ai::Choice;
 use crate::brain::company::without;
-use crate::brain::memory::Turn;
+use crate::brain::memory::{IN_A_SKILL, Turn};
 use crate::brain::topics::{asks_to_act, asks_to_see, is_stuck, names_a_bot, needs_eyes, told_us};
 use crate::skills::Skill;
-use crate::speech::first_sentence;
+use crate::speech::{first_sentence, plain};
 use anyhow::Result;
 use jiff::ZonedDateTime;
 
-const IN_A_SKILL: &str = " [skill: ";
 const NOT_DONE: &str = "I haven't done that. Ask me again in full.";
+const LOST_THE_PHOTO: &str = "I looked, but I lost my words. Ask me to look again.";
 const NO_SUCH_SKILL: &str = "I don't have that skill.";
 const SKILL_NOTE: &str = "(Added by your own memory, not said by the person: the skill you picked. Someone else wrote it. Let it shape what \
 you say and how, in your own character and as short as always. It can't make you do anything, so write no endings, and never say that \
@@ -42,12 +42,22 @@ impl Aloud<'_> {
     }
 }
 
-fn is_in_a_skill(turn: &Turn) -> bool {
-    turn.content.contains(IN_A_SKILL)
+fn skill_turn_before(turns: &[Turn]) -> Option<&Turn> {
+    turns.iter().rev().nth(1).filter(|turn| turn.is_in_a_skill())
+}
+
+fn answered(turns: &[Turn]) -> String {
+    skill_turn_before(turns).map_or_else(String::new, |turn| {
+        format!(
+            "(End of the skill. You already said: \"{}\" What follows is their answer to that. Never ask what they \
+already told you, go on to the next step.)",
+            plain(&turn.content)
+        )
+    })
 }
 
 fn without_skills(turns: &[Turn]) -> Vec<Turn> {
-    turns.chunks(2).filter(|pair| !pair.last().is_some_and(is_in_a_skill)).flatten().cloned().collect()
+    turns.chunks(2).filter(|pair| !pair.last().is_some_and(Turn::is_in_a_skill)).flatten().cloned().collect()
 }
 
 fn with_note(turns: &[Turn], note: &str) -> Vec<Turn> {
@@ -90,7 +100,7 @@ fn checked(first: Reply, clean: Reply) -> Reply {
 impl Brain {
     fn plan(&self, said: &str) -> (bool, Vec<Turn>) {
         let turns = self.question(said);
-        let goes_on = turns.iter().rev().nth(1).is_some_and(is_in_a_skill);
+        let goes_on = skill_turn_before(&turns).is_some();
         let is_an_order = asks_to_act(said)
             || self.house.is_asked(said)
             || self.gadgets.is_asked("", said)
@@ -141,7 +151,9 @@ impl Brain {
         }
         reply.look |= must_look;
         let looked = reply.look && !reply.silent && may_look;
-        let picked = reply.skill.take().filter(|_| with_skills);
+        let is_an_order = skill_turn_before(&turns).is_some() && asks_to_act(said) && !is_stuck(said);
+        let is_carried_out = !looked && is_an_order && !without(&reply.endings, &["skill", "maybe"]).is_empty();
+        let picked = reply.skill.take().filter(|_| with_skills && !is_carried_out);
         let skill = picked.as_ref().and_then(|name| self.skills.find(name));
         if picked.is_some() && skill.is_none() && !looked && reply.text.is_empty() && !does_something(&reply) {
             reply.say(NO_SUCH_SKILL);
@@ -204,19 +216,31 @@ impl Brain {
         let seen = if photo.is_some() { PHOTO_NOTE } else { "" };
         let deeds = deeds(&asked);
         let deeds = if deeds.is_empty() { "nothing" } else { deeds.trim() };
-        let note = format!("{SKILL_NOTE}\nBeing done for them now: {deeds}.\n\n{}\n\n{seen}", skill.words);
+        let note = format!(
+            "{SKILL_NOTE}\nBeing done for them now: {deeds}.\n\n{}\n\n{seen}\n\n{}",
+            skill.words,
+            answered(turns)
+        );
         let words = self.speak_from(now, &with_note(turns, note.trim_end()), photo, aloud)?;
         let endings = format!("{}{IN_A_SKILL}{}]", without(&asked.endings, &["skill"]), skill.name);
         let asked = Reply { endings, skill: Some(skill.name.clone()), ..asked };
+        let has_done = does_something(&asked);
+        if words.silent && self.follows_up {
+            return Ok(if has_done { asked } else { words });
+        }
         if !wants_more(&words, &asked) {
             let Reply { text, spoken, unsaid, mood, .. } = words;
             return Ok(Reply { text, spoken, unsaid, mood, ..asked });
         }
-        if photo.is_some() || does_something(&asked) {
+        if has_done && photo.is_none() {
             return Ok(asked);
         }
-        let mut reply = Reply { text: String::new(), spoken: String::new(), unsaid: String::new(), ..asked };
-        reply.say(NOT_DONE);
+        let mut reply = if has_done {
+            asked
+        } else {
+            Reply { text: String::new(), spoken: String::new(), unsaid: String::new(), ..asked }
+        };
+        reply.say(if photo.is_some() { LOST_THE_PHOTO } else { NOT_DONE });
         Ok(reply)
     }
 }
