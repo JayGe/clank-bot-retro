@@ -57,6 +57,9 @@ tell him stays, and strangers learn nothing about you. He keeps numbers that des
 the answer comes. Or say "put me through to my chief of staff" and talk to your Bot yourself. Everyone at home can have
 their own. [Connect a Bot](docs/grok-bots.md)
 
+Do you write code? Say "I have a feature request." He reads it back, hands it to
+[your coding agent](docs/coding-agent.md) and tells you when it's done.
+
 <p align="center"><img src="hardware/pictures/demo-grok-bots.gif" width="480" alt="Someone asks for a dentist. Passing it on, says Clank. He squints and reads while his chief of staff works, then shows the answer: Dentist booked. Tuesday at 10."></p>
 
 ## He helps when you're stuck

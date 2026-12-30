@@ -1,64 +1,22 @@
 #![cfg(test)]
 
 use anyhow::Result;
-use clank::audio::ears::Ears;
-use clank::audio::sound::Meter;
-use clank::audio::voice::Voice;
 use clank::bots::link;
 use clank::bots::{Bots, NewLink, Web};
-use clank::brain::Brain;
-use clank::brain::ai::{Ai, Ais, Choice};
+use clank::brain::ai::Ai;
 use clank::brain::memory::Turn;
-use clank::character::Character;
 use clank::config::{Config, Settings};
-use clank::robot::{Event, Eyes, Mind, Robot, Shared};
-use clank::sight::camera::{Camera, Frames};
+use clank::robot::{Event, Shared};
 use pretend::PretendBot;
-use std::sync::atomic::AtomicBool;
-use std::sync::mpsc::{Receiver, Sender, channel};
+use stage::{free_port, robot};
+use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 mod pretend;
+mod stage;
 
 const SOON: Duration = Duration::from_secs(10);
-
-struct Script(Arc<Mutex<Vec<&'static str>>>);
-
-impl Ears for Script {
-    fn load(&mut self) -> Result<()> {
-        Ok(())
-    }
-    fn hears_name(&mut self) -> Result<bool> {
-        Ok(false)
-    }
-    fn rest(&mut self) {}
-    fn record(&mut self, _: f32, _: &AtomicBool, _: &Meter) -> Result<Vec<f32>> {
-        Ok(Vec::new())
-    }
-    fn transcribe(&mut self, _: &[f32]) -> Result<String> {
-        Ok(self.0.lock().unwrap().remove(0).into())
-    }
-}
-
-struct Loud(Sender<String>);
-
-impl Voice for Loud {
-    fn say(&mut self, spoken: &str, _: f32, _: &AtomicBool, _: &Arc<Meter>) -> Result<()> {
-        Ok(self.0.send(spoken.into())?)
-    }
-}
-
-struct Blind;
-
-impl Camera for Blind {
-    fn photo(&mut self) -> Result<image::RgbImage> {
-        anyhow::bail!("no camera")
-    }
-    fn watch(&mut self) -> Result<Frames> {
-        anyhow::bail!("no camera")
-    }
-}
 
 struct Obedient;
 
@@ -78,10 +36,6 @@ impl Ai for Obedient {
         };
         Ok(format!("[happy] Telling them. [reply: {job} | {said}]"))
     }
-}
-
-fn free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
 }
 
 #[test]
@@ -116,24 +70,7 @@ fn a_spoken_job_reaches_a_bot_and_its_question_and_answer_are_spoken_back() {
         "Goodbye.",
         "Book lunch.",
     ]));
-    let character = Character::read("name: Clank\nvoice: x\ncolor: #000000\n\nx").unwrap();
-    let ais = vec![Choice { name: "Test".into(), ai: Arc::new(Obedient) }];
-    let ais = Ais::open(ais, folder.path().join("ai.json")).unwrap();
-    let mut clank = Robot {
-        brain: Brain::new(ais, bots.clone(), character, folder.path()).unwrap(),
-        ears: Box::new(Script(script)),
-        voice: Box::new(Loud(said)),
-        eyes: Eyes::new(Box::new(Blind), shared.clone(), folder.path(), false).unwrap(),
-        shared: shared.clone(),
-        chimes: false,
-        follow: false,
-        notice: false,
-        wake: false,
-        chat: false,
-        quiet: None,
-        power_off: Box::new(|| Ok(())),
-        mind: Mind::default(),
-    };
+    let mut clank = robot(folder.path(), Arc::new(Obedient), &shared, script, said);
     let spoken = || heard.recv_timeout(SOON).unwrap();
     let mut next = |event: Option<Event>, waiting: &Receiver<Event>| {
         clank.handle(event.unwrap_or_else(|| waiting.recv_timeout(SOON).expect("the Bot never came back")));

@@ -14,6 +14,7 @@
 | Your 3D print | Only when you ask him to watch it. He judges it on his own computer. No picture is saved or sent | "Stop watching my print" |
 | Your town | Only if you tell him. The town goes to [Open-Meteo](https://open-meteo.com), a free weather service, three times an hour. It is kept in `data/` | Delete `data/place.json` while he is closed |
 | Lamps and plugs | Only what you listed, and only when you ask. The order goes straight to your own Home Assistant. The AI is told the names on the list | Leave `CLANK_HOUSE_DEVICES` empty |
+| Feature requests | Only after he read one back and you said yes. The helper on your computer fetches it, and your [coding agent](coding-agent.md) works on it in a copy of your project. What it reads goes to its AI company. Its answer comes back to be spoken | Leave `CLANK_CODER_OWNER` empty, or close the helper |
 | Gadgets | Only those you listed, and only when you bring them up. The gadget gets what is needed for what you asked, and the AI gets its answer. The AI is told the names of the gadgets and their tools | Remove its lines from `.env` |
 | Skills | The AI is told the name and description of each one, and gets the whole text of one while he uses it. [A skill](skills.md) does nothing by itself, and never sees your keys | Delete its folder in `skills/`, on the robot too |
 | Chats with another Clank | What the two say goes to the other robot, over your network and not encrypted, and to the AI each of them uses. Nothing he remembers is added | `CLANK_VISITORS=off`, and remove the friend from `.env` |

@@ -86,6 +86,13 @@ pub struct FriendLink {
     pub key: Key,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CoderPlace {
+    pub folder: PathBuf,
+    pub with: String,
+    pub robot: Option<String>,
+}
+
 #[derive(Default)]
 pub struct Settings(Vec<(String, String)>);
 
@@ -143,6 +150,14 @@ impl Settings {
         found.collect()
     }
 
+    fn coder(&self) -> Option<CoderPlace> {
+        Some(CoderPlace {
+            folder: self.get("CLANK_CODER_FOLDER")?.into(),
+            with: self.get("CLANK_CODER_WITH").unwrap_or("claude").into(),
+            robot: self.get("CLANK_CODER_ROBOT").map(str::to_owned),
+        })
+    }
+
     fn bots(&self) -> Vec<BotLink> {
         let named = self.0.iter().filter_map(|(name, url)| {
             let middle = name.strip_prefix("GROK_BOT_")?.strip_suffix("_URL")?;
@@ -170,6 +185,7 @@ pub struct Config {
     pub claude_key: Option<Key>,
     pub own: Option<OwnAi>,
     pub bots: Vec<BotLink>,
+    pub coder: Option<CoderPlace>,
     pub house: Option<HouseLink>,
     pub gadgets: Vec<GadgetLink>,
     pub friends: Vec<FriendLink>,
@@ -240,6 +256,7 @@ impl Config {
             claude_key,
             own,
             bots: settings.bots(),
+            coder: settings.coder(),
             house: settings.house(),
             gadgets: settings.gadgets(),
             friends: settings.friends(),
@@ -367,5 +384,16 @@ CLANK_FRIEND_PIP_URL=v\nCLANK_FRIEND_PIP_KEY=hidden-one\nCLANK_FRIEND_LOST_URL=w
         assert_eq!(coders(grok), [false], "a Grok Bot of that name goes on as before");
         let both = config(&format!("{grok}CLANK_CODER_OWNER=Sam\n")).bots;
         assert_eq!(both, [BotLink::coder("Sam")]);
+    }
+
+    #[test]
+    fn the_helper_needs_a_folder_and_uses_claude_on_the_same_computer_unless_told_otherwise() {
+        assert_eq!(config("CLANK_CODER_WITH=claude\n").coder, None);
+        let place = |with: &str, robot: Option<&str>| {
+            Some(CoderPlace { folder: "/work".into(), with: with.into(), robot: robot.map(str::to_owned) })
+        };
+        assert_eq!(config("CLANK_CODER_FOLDER=/work\n").coder, place("claude", None));
+        let all = "CLANK_CODER_FOLDER=/work\nCLANK_CODER_WITH=/bin/agent {task}\nCLANK_CODER_ROBOT=clank-coder\n";
+        assert_eq!(config(all).coder, place("/bin/agent {task}", Some("clank-coder")));
     }
 }

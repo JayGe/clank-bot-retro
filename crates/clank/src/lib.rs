@@ -4,6 +4,7 @@ pub mod bots;
 pub mod brain;
 pub mod character;
 pub mod checkup;
+pub mod coder;
 pub mod config;
 pub mod dials;
 pub mod face;

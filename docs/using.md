@@ -30,6 +30,7 @@ After that, say "Hey Clank" and carry on. He listens a few seconds more after ea
 | "Flip a coin." | Heads or tails, by a real random number and not by the AI. His eyes land the way he says. Say his name again to flip once more |
 | "What do you do when you're bored?" | He shows you |
 | "Play Pong.", "Hit the corner." | He plays with his own eyes, and you watch. One try in three goes right into the corner |
+| "I have a feature request." | He asks what it should do, reads it back and, after your yes, gives it to [your coding agent](coding-agent.md) |
 | "Good night." | He sleeps, shows the time and keeps your messages until you talk to him |
 | "Turn yourself off", then "yes" | He shuts down |
 
