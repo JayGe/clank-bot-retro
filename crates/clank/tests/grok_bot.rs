@@ -123,7 +123,7 @@ fn a_spoken_job_reaches_a_bot_and_its_question_and_answer_are_spoken_back() {
         brain: Brain::new(ais, bots.clone(), character, folder.path()).unwrap(),
         ears: Box::new(Script(script)),
         voice: Box::new(Loud(said)),
-        eyes: Eyes::new(Box::new(Blind), shared.clone(), folder.path()).unwrap(),
+        eyes: Eyes::new(Box::new(Blind), shared.clone(), folder.path(), false).unwrap(),
         shared: shared.clone(),
         chimes: false,
         follow: false,

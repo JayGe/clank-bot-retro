@@ -13,16 +13,16 @@ const TRY_AGAIN: Duration = Duration::from_secs(60);
 pub struct Eyes {
     camera: Box<dyn Camera>,
     pub senses: Arc<Senses>,
-    pub finds_talker: bool,
+    finds_talker: bool,
     knowledge: Arc<OnceLock<Knowledge>>,
     watching: Option<Watching>,
     blind: Option<Instant>,
 }
 
 impl Eyes {
-    pub fn new(camera: Box<dyn Camera>, shared: Arc<Shared>, data: &Path) -> Result<Self> {
+    pub fn new(camera: Box<dyn Camera>, shared: Arc<Shared>, data: &Path, finds_talker: bool) -> Result<Self> {
         let senses = Arc::new(Senses::new(shared, data)?);
-        Ok(Self { camera, senses, finds_talker: false, knowledge: Arc::default(), watching: None, blind: None })
+        Ok(Self { camera, senses, finds_talker, knowledge: Arc::default(), watching: None, blind: None })
     }
 
     pub fn learn(&self, folder: PathBuf) {
@@ -80,5 +80,50 @@ impl Eyes {
 impl Drop for Eyes {
     fn drop(&mut self) {
         self.close();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::robot::tests::robot;
+    use crate::sight::camera::Frames;
+    use crate::sight::talker::tests::pair;
+    use crate::state::Phase;
+    use std::sync::mpsc::{Sender, channel};
+
+    const LOOK: Duration = Duration::from_millis(200);
+
+    struct Two(Arc<Shared>, Sender<Option<(f32, f32)>>);
+
+    impl Camera for Two {
+        fn photo(&mut self) -> Result<RgbImage> {
+            Ok(pair(0, [false; 2]))
+        }
+        fn watch(&mut self) -> Result<Frames> {
+            let (shared, looked, (open, pause)) = (self.0.clone(), self.1.clone(), channel::<()>());
+            Ok(Box::new((0..).map_while(move |look| {
+                let _still_open = &open;
+                let _ = pause.recv_timeout(LOOK);
+                looked.send(shared.view().toward).ok()?;
+                Some(pair(look, [false, true]))
+            })))
+        }
+    }
+
+    #[test]
+    fn a_voice_and_a_moving_mouth_turn_him_only_when_switched_on() {
+        for on in [true, false] {
+            let folder = tempfile::tempdir().unwrap();
+            let shared = robot(&folder, "").0.shared;
+            shared.change(|view| view.phase = Phase::Listening);
+            shared.meter.set(0.5, true);
+            let (looked, toward) = channel();
+            let camera = Box::new(Two(shared.clone(), looked));
+            let mut eyes = Eyes::new(camera, shared, folder.path(), on).unwrap();
+            eyes.open();
+            let found = toward.iter().take(10).flatten().next();
+            assert_eq!(found.is_some_and(|(left, _)| left < 0.0), on, "{found:?}");
+        }
     }
 }

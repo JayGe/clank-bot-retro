@@ -238,7 +238,7 @@ impl Voice for Speaker {
             }
             playback.finish(stop)
         });
-        meter.set(0.0);
+        meter.set(0.0, false);
         said
     }
 

@@ -122,7 +122,7 @@ x",
             brain,
             ears: Box::new(Said(said)),
             voice,
-            eyes: Eyes::new(Box::<Mug>::default(), shared.clone(), folder.path()).unwrap(),
+            eyes: Eyes::new(Box::<Mug>::default(), shared.clone(), folder.path(), false).unwrap(),
             shared,
             chimes: false,
             follow: false,
@@ -418,7 +418,7 @@ fn he_puts_you_through_to_another_ai_that_can_only_talk() {
 }
 
 fn eyes(clank: &Robot, folder: &tempfile::TempDir, in_use: &Arc<AtomicBool>) -> Eyes {
-    Eyes::new(Box::new(Mug(in_use.clone())), clank.shared.clone(), folder.path()).unwrap()
+    Eyes::new(Box::new(Mug(in_use.clone())), clank.shared.clone(), folder.path(), false).unwrap()
 }
 
 pub(super) fn noticing(

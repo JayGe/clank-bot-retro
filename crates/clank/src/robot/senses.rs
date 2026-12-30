@@ -349,11 +349,11 @@ mod tests {
     fn he_hears_a_voice_only_while_he_listens_and_forgets_the_talker_when_he_stops_watching() {
         let folder = tempfile::tempdir().unwrap();
         let (senses, _events) = senses(&folder);
-        senses.shared.meter.hear(0.5, true);
+        senses.shared.meter.set(0.5, true);
         assert!(!senses.hears_a_voice());
         senses.shared.change(|view| view.phase = Phase::Listening);
         assert!(senses.hears_a_voice());
-        senses.shared.meter.set(0.5);
+        senses.shared.meter.set(0.5, false);
         assert!(!senses.hears_a_voice(), "he took his own voice for a person");
         senses.saw(Sight::Talker(Some((20.0, 5.0))));
         assert_eq!(senses.shared.view().toward, Some((20.0, 5.0)));

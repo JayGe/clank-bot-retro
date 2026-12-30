@@ -132,7 +132,7 @@ fn with_no_face_to_know_he_talks_to_everyone() {
 fn a_broken_camera_ends_his_trust() {
     let folder = tempfile::tempdir().unwrap();
     let (mut clank, _events, _, _) = robot(&folder, "");
-    clank.eyes = Eyes::new(Box::new(Broken), clank.shared.clone(), folder.path()).unwrap();
+    clank.eyes = Eyes::new(Box::new(Broken), clank.shared.clone(), folder.path(), false).unwrap();
     clank.shared.bots.owners.guard(true);
     clank.shared.meet(Some("Sam"));
     clank.eyes.open();

@@ -95,8 +95,7 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
     }
     let doors = link::serve(doors)?;
     show_phone(&doors, &shared, &character.name);
-    let mut eyes = Eyes::new(Box::new(lens(config)), shared.clone(), &config.data(""))?;
-    eyes.finds_talker = config.finds_talker;
+    let eyes = Eyes::new(Box::new(lens(config)), shared.clone(), &config.data(""), config.finds_talker)?;
     if config.notice {
         eyes.learn(config.data("models/vision"));
     }

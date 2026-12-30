@@ -19,11 +19,7 @@ pub struct Meter {
 }
 
 impl Meter {
-    pub fn set(&self, level: f32) {
-        self.hear(level, false);
-    }
-
-    pub fn hear(&self, level: f32, voice: bool) {
+    pub fn set(&self, level: f32, voice: bool) {
         self.level.store(level.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
         self.voice.store(voice, Ordering::Relaxed);
     }
@@ -162,13 +158,13 @@ impl Mouth {
         }
         match self.queue.try_recv() {
             Ok(block) => {
-                self.meter.set(loudness(&block) * 6.0);
+                self.meter.set(loudness(&block) * 6.0, false);
                 self.playing = block.into_iter();
                 self.playing.next().unwrap_or(0.0)
             }
             Err(TryRecvError::Empty) => 0.0,
             Err(TryRecvError::Disconnected) => {
-                self.meter.set(0.0);
+                self.meter.set(0.0, false);
                 self.quiet_left = self.quiet_left.saturating_sub(1);
                 if self.quiet_left == 0 {
                     let _ = self.done.try_send(());

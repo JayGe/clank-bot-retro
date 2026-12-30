@@ -230,7 +230,7 @@ impl Ears for Listener {
                 while sound.len() - judged >= tick {
                     let now = &sound[judged..judged + tick];
                     let (level, voice) = (loudness(now), detector.hears_voice(&shrink(now, rate, RATE)));
-                    meter.hear(level * 12.0, voice);
+                    meter.set(level * 12.0, voice);
                     let said = guess.said.as_deref().map(|said| without_name(said, name));
                     finished |= end.finished(level, voice, said);
                     judged += tick;
@@ -251,7 +251,7 @@ impl Ears for Listener {
                     guess.work(scope.spawn(move || model.words(&so_far)));
                 }
             }
-            meter.set(0.0);
+            meter.set(0.0, false);
             drop(microphone);
             Ok(guess.last())
         })?;

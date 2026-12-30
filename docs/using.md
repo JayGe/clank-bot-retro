@@ -56,16 +56,6 @@ him as a lock.
 
 To see what he sees, run `target/release/clank see`.
 
-## When several people talk to him
-
-He looks at the nearest face. With `CLANK_FIND_TALKER=on` in `.env` he looks at the one who is talking: while he hears a
-voice, he compares how much each mouth moves. It takes him one to three seconds to choose. If nobody clearly moves their
-mouth more than the others, he looks at the nearest face.
-
-This is off because it was tried only on drawn faces, not on people. Try it with a friend first: run
-`target/release/clank see talker`, sit side by side within two meters, and take turns talking. It uses only the camera, so it judges
-the mouths even in silence.
-
 To try the noticing on a Mac, start him with its camera:
 
 ```bash
@@ -73,6 +63,17 @@ CLANK_NOTICE=on cargo run --release
 ```
 
 `CLANK_LIVELY=off` keeps his head still between talks.
+
+## When several people talk to him
+
+He looks at the nearest face. With `CLANK_FIND_TALKER=on` in `.env` he looks at the one who is talking: while he hears a
+voice, he compares how much each mouth moves. It takes him one to three seconds to choose, and until then he looks at the
+nearest face. Then he stays with that person until someone else clearly talks, someone comes or goes, or the talk ends. He
+compares only people within about a meter. On a Mac, set `CLANK_FOLLOW=on` too.
+
+This is off because it was tried only on drawn faces, not on people. Try it with a friend first: run
+`target/release/clank see talker`, sit side by side about a meter away, and take turns talking. It uses only the camera, so
+it judges the mouths even in silence.
 
 ## Buttons and keys
 
