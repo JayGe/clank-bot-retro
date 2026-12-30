@@ -121,16 +121,21 @@ Still need the parts? See [parts, tools and printing](../README.md).
 
 ## 7. Solder the pins on
 
-**You need:** Motor board (ItsyBitsy), its two pin rows, breadboard, soldering iron, solder.
+**You need:** Motor board (ItsyBitsy), its two pin rows, breadboard, pliers, soldering iron, flux core solder for electronics.
 
 ![Solder the pins on](07-solder-the-pins-on.gif)
 
-1. Push both pin rows into a breadboard, long side down.
-2. Lay the board on the short pins, parts facing up.
-3. Hold the tip on the pin and its ring for two seconds.
-4. Feed in a little solder until it makes a small shiny cone.
-5. Do the corners first, then all 28. Let each one cool.
-6. No solder may touch two pins. If it does, melt it and wipe it away.
+1. Each row needs 14 pins. Longer? Snap the extra ones off with pliers. Wear eye protection.
+2. Push both rows into a breadboard, long side down.
+3. Lay the board on the short pins. The USB socket, chips and two small buttons face up. The side with the big logo faces down.
+4. Hold the tip on the pin and its gold ring together for two seconds.
+5. Keep it there and feed in a little solder from the other side, until it makes a small shiny cone.
+6. Do the corners first, then all 28. Let each one cool.
+7. No solder may touch two pins. If it does, melt it and wipe it away.
+
+![One pin up close, right and wrong](one-pin.png)
+
+> Solder balls up on the pin? The ring is too cold, or the solder has no flux inside. Never use plumbing or acid core solder.
 
 > The tip is about 350 °C. Put the iron back in its stand every time, and open a window.
 

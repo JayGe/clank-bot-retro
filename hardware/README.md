@@ -100,7 +100,7 @@ about 1.5 mm high there.
 | 3D printer with a 256 x 256 mm bed | Made for a Bambu P1S |
 | Black PETG, one 1 kg roll | The robot needs about 345 g, the test pieces about 95 g more, two USB ears 10 g |
 | White PETG, a few grams | The thin lines |
-| Soldering iron and solder | Motor board pins, power wires, and melting in the inserts |
+| Soldering iron and solder | Motor board pins, power wires, and melting in the inserts. The solder must say rosin core or flux core, for electronics, about 0.8 mm (.031 inch). The coil that comes with an iron may have no flux inside |
 | Multimeter | **Not optional.** You check the motor power before you plug anything in |
 | Breadboard | Holds the motor board's pins straight while you solder |
 | Screwdrivers, side cutters, wire stripper | One thin enough for a 4 mm hole, and one shorter than 80 mm |
