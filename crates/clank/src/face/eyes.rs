@@ -4,6 +4,7 @@ use std::f32::consts::PI;
 
 const WIDE: f32 = 100.0;
 const EASE: f32 = 0.22;
+const BARELY: f32 = 0.05;
 const PER_DEGREE: f32 = 2.4;
 const FARTHEST: (f32, f32) = (84.0, 32.0);
 const GLANCE_SECONDS: f32 = 2.7;
@@ -54,11 +55,28 @@ fn mood(mood: Mood, side: f32) -> Mark {
     }
 }
 
+fn guilty(side: f32) -> Mark {
+    Mark { x: side * 68.0, y: 24.0, across: 0.0, down: -26.0, bend: 0.0, thick: 74.0 }
+}
+
+fn brow(eye: Mark, raised: f32) -> Mark {
+    let side = eye.x.signum();
+    let y = eye.y - 72.0 - 28.0 * raised;
+    Mark { x: eye.x + side * 8.0, y, across: 62.0, down: side * 38.0, bend: -6.0, thick: 24.0 * raised }
+}
+
+pub(super) fn is_guilty(view: &View) -> bool {
+    view.phase == Phase::Idle && !view.muted && view.card.is_none() && view.guilt.is_some()
+}
+
 fn is_busy(view: &View) -> bool {
     view.phase == Phase::Thinking || view.phase == Phase::Idle && view.busy
 }
 
 fn pose(view: &View) -> Marks {
+    if is_guilty(view) {
+        return [guilty(-1.0), guilty(1.0)];
+    }
     if is_busy(view) {
         return [-1.0, 1.0].map(|side| Mark {
             x: side * 62.0,
@@ -95,6 +113,10 @@ fn page(view: &View, place: &Place) -> f32 {
 }
 
 fn glance(view: &View, now: f32) -> (f32, f32) {
+    if is_guilty(view) {
+        let peeks = (now / GLANCE_SECONDS) as usize % 3 == 2;
+        return if peeks { (0.0, 8.0) } else { (-74.0, 36.0) };
+    }
     let turn = (now / GLANCE_SECONDS).floor();
     match view.phase {
         Phase::Idle => ((turn * 2.4).sin() * 62.0, (turn * 1.7).cos() * 26.0),
@@ -121,13 +143,14 @@ pub(super) struct Eyes {
     pub accent: Rgb,
     marks: Option<Marks>,
     gaze: (f32, f32),
+    guilt: f32,
     next_blink: f32,
     blink_from: f32,
 }
 
 impl Eyes {
     pub fn new(accent: Rgb) -> Self {
-        Self { accent, marks: None, gaze: (0.0, 0.0), next_blink: 0.0, blink_from: f32::MIN }
+        Self { accent, marks: None, gaze: (0.0, 0.0), guilt: 0.0, next_blink: 0.0, blink_from: f32::MIN }
     }
 
     fn open(&mut self, now: f32) -> f32 {
@@ -162,20 +185,27 @@ impl Eyes {
             Phase::Listening => view.loudness.clamp(0.0, 1.0) / 3.0,
             _ => 0.0,
         };
-        let color = if view.mood == Mood::Love && !is_busy(view) { self.accent } else { WHITE };
+        self.guilt += (if is_guilty(view) { 1.0 } else { 0.0 } - self.guilt) * EASE;
+        let color = if view.mood == Mood::Love && !is_busy(view) && !is_guilty(view) { self.accent } else { WHITE };
         for mark in marks {
-            let nearer = 1.0 - 0.002 * self.gaze.0 * mark.x.signum();
-            let stretch = open * (1.0 + 0.3 * loud);
-            let shape = Bent {
-                x: place.x + (mark.x + self.gaze.0) * place.scale,
-                y: place.y + (mark.y + self.gaze.1 - 26.0 * loud) * place.scale,
-                across: mark.across * nearer * place.scale,
-                down: mark.down * place.scale,
-                bend: mark.bend * place.scale,
-                thick: mark.thick * nearer * place.scale,
-                open: stretch,
-            };
-            canvas.bent(&shape, color);
+            let shape = self.shape(mark, place, loud);
+            canvas.bent(&Bent { open: open * (1.0 + 0.3 * loud), ..shape }, color);
+            if self.guilt > BARELY {
+                canvas.bent(&self.shape(brow(mark, self.guilt), place, loud), color);
+            }
+        }
+    }
+
+    fn shape(&self, mark: Mark, place: &Place, loud: f32) -> Bent {
+        let nearer = 1.0 - 0.002 * self.gaze.0 * mark.x.signum();
+        Bent {
+            x: place.x + (mark.x + self.gaze.0) * place.scale,
+            y: place.y + (mark.y + self.gaze.1 - 26.0 * loud) * place.scale,
+            across: mark.across * nearer * place.scale,
+            down: mark.down * place.scale,
+            bend: mark.bend * place.scale,
+            thick: mark.thick * nearer * place.scale,
+            open: 1.0,
         }
     }
 }

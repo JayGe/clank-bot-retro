@@ -19,6 +19,7 @@ use crate::brain::topics::{
 };
 use crate::character::Character;
 use crate::dials::Dials;
+use crate::faults::{Faults, Step};
 use crate::friends::{Banter, Friends};
 use crate::gadgets::Gadgets;
 use crate::house::House;
@@ -275,6 +276,7 @@ pub struct Brain {
     pub skills: Skills,
     pub friends: Friends,
     pub banter: Banter,
+    pub faults: Faults,
 }
 
 impl Brain {
@@ -300,6 +302,7 @@ impl Brain {
             skills: Skills::default(),
             friends: Friends::default(),
             banter: Banter::default(),
+            faults: Faults::default(),
             weather: Arc::new(Weather::online(data.join("place.json"))?),
         })
     }
@@ -385,7 +388,8 @@ Bots you can pass jobs to: {bots} Your dials: {dials}. {}{private}\n\n{}\n{}\nIt
         }
         reply.never_silent(looked);
         self.ask_another(&mut reply);
-        self.keep(said, &reply)?;
+        let kept = self.keep(said, &reply);
+        self.faults.blame(Step::Memory, kept)?;
         let sent = reply.job.as_ref().map(|(bot, task)| self.bots.send(bot, task).map(drop));
         let replied = reply.answers.as_ref().map(|(job, words)| self.bots.reply(job, words));
         let called = reply.call.as_ref().filter(|name| self.ais.find(name).is_none());
@@ -403,7 +407,11 @@ Bots you can pass jobs to: {bots} Your dials: {dials}. {}{private}\n\n{}\n{}\nIt
         let cancelled: Vec<_> = cancelled.collect();
         let set = reply.timers.iter().map(|(when, label)| self.timers.add(when, label, &now));
         let watched = reply.watch.map(|on| self.dials.watch(on));
-        let at_home: Vec<_> = reply.house.iter().map(|(name, value)| self.house.set(name, value)).collect();
+        let at_home: Vec<_> = reply
+            .house
+            .iter()
+            .map(|(name, value)| self.faults.check(Step::SmartHome, self.house.set(name, value)))
+            .collect();
         let turned = reply.dials.iter().map(|(dial, value)| self.dials.set(dial, value));
         let done = [sent, replied, called, switched, watched, moved]
             .into_iter()

@@ -1,4 +1,5 @@
 use crate::Plain;
+use crate::faults::{Faults, Step};
 use anyhow::Result;
 use clank_motion::{Fit, Lines, NAME, Order, Press, USB_ID};
 use serialport::SerialPortType;
@@ -7,6 +8,7 @@ use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::time::{Duration, Instant};
 
 const LOOK_AGAIN: Duration = Duration::from_secs(2);
+const STEADY: Duration = Duration::from_secs(60);
 const ANSWER_WAIT: Duration = Duration::from_millis(10);
 const SHOW_EACH: Duration = Duration::from_secs(2);
 const SEND_EVERY: Duration = Duration::from_millis(50);
@@ -15,14 +17,14 @@ const NOT_FOUND: &str = "I can't find my motor board. Check its USB cable, and t
 pub trait Wire: Read + Write + Send {}
 impl<T: Read + Write + Send> Wire for T {}
 
-fn open(port: &str) -> Option<Box<dyn Wire>> {
+fn open(port: &str, faults: &Faults) -> Option<Box<dyn Wire>> {
     let open = serialport::new(port, 115_200).timeout(ANSWER_WAIT).open();
-    open.inspect_err(|problem| eprintln!("motor board: {problem}")).ok().map(|port| Box::new(port) as Box<dyn Wire>)
+    faults.blame(Step::Motors, open.map_err(Into::into)).ok().map(|port| Box::new(port) as Box<dyn Wire>)
 }
 
-pub fn find(chosen: Option<&str>) -> Option<Box<dyn Wire>> {
+pub fn find(chosen: Option<&str>, faults: &Faults) -> Option<Box<dyn Wire>> {
     if let Some(port) = chosen {
-        return open(port);
+        return open(port, faults);
     }
     let ours = |port: &serialport::SerialPortInfo| match &port.port_type {
         SerialPortType::UsbPort(usb) => {
@@ -32,7 +34,7 @@ pub fn find(chosen: Option<&str>) -> Option<Box<dyn Wire>> {
         }
         _ => false,
     };
-    open(&serialport::available_ports().ok()?.into_iter().find(ours)?.port_name)
+    open(&serialport::available_ports().ok()?.into_iter().find(ours)?.port_name, faults)
 }
 
 struct Link {
@@ -68,10 +70,11 @@ impl Motors {
     pub fn start(
         find: impl FnMut() -> Option<Box<dyn Wire>> + Send + 'static,
         fit: Fit,
+        faults: Faults,
         pressed: impl FnMut(Press) + Send + 'static,
     ) -> Self {
         let (orders, waiting) = sync_channel(4);
-        std::thread::spawn(move || drive(&waiting, find, fit, pressed));
+        std::thread::spawn(move || drive(&waiting, find, fit, &faults, pressed));
         Self { orders }
     }
 
@@ -84,6 +87,7 @@ fn drive(
     orders: &Receiver<(f32, f32)>,
     mut find: impl FnMut() -> Option<Box<dyn Wire>>,
     fit: Fit,
+    faults: &Faults,
     mut pressed: impl FnMut(Press),
 ) {
     let (mut link, mut looked): (Option<Link>, Option<Instant>) = (None, None);
@@ -95,14 +99,16 @@ fn drive(
         }
         let Some(open) = &mut link else { continue };
         if let Err(problem) = open.exchange(Order::Aim { pan, tilt, fit }, &mut pressed) {
-            eprintln!("motor board: {problem:#}");
+            faults.failed(Step::Motors, &problem);
             link = None;
+        } else if looked.is_some_and(|at| at.elapsed() >= STEADY) {
+            faults.worked(Step::Motors);
         }
     }
 }
 
 pub fn exercise(chosen: Option<&str>, fit: Fit) -> Result<()> {
-    let mut link = Link::new(find(chosen).ok_or_else(|| Plain::error(NOT_FOUND))?);
+    let mut link = Link::new(find(chosen, &Faults::default()).ok_or_else(|| Plain::error(NOT_FOUND))?);
     let tour = [
         ("middle", 0.0, 0.0),
         ("to Clank's own left", 25.0, 0.0),
@@ -126,7 +132,7 @@ pub fn exercise(chosen: Option<&str>, fit: Fit) -> Result<()> {
 }
 
 pub fn prepare_update(chosen: Option<&str>) -> Result<()> {
-    let mut link = Link::new(find(chosen).ok_or_else(|| Plain::error(NOT_FOUND))?);
+    let mut link = Link::new(find(chosen, &Faults::default()).ok_or_else(|| Plain::error(NOT_FOUND))?);
     link.wire.write_all(Order::Update.to_string().as_bytes())?;
     link.wire.flush()?;
     println!("The motor board now shows up as a drive called RPI-RP2. Copy clank-motors.uf2 onto it.");
@@ -194,6 +200,7 @@ mod tests {
         let (to_find, (press, pressed)) = (cable.clone(), channel());
         let found = Arc::new(AtomicUsize::new(0));
         let count = found.clone();
+        let faults = Faults::default();
         let fit = Fit { pan_zero: 2.0, ..Fit::default() };
         let motors = Motors::start(
             move || {
@@ -201,6 +208,7 @@ mod tests {
                 Some(Box::new(to_find.clone()))
             },
             fit,
+            faults.clone(),
             move |what| {
                 press.send(what).unwrap();
             },
@@ -221,5 +229,6 @@ mod tests {
         assert_eq!(found.load(Ordering::Relaxed), 1);
         aim_until(&motors, (0.0, 0.0), arrived((0.0, 0.0)));
         assert_eq!(found.load(Ordering::Relaxed), 2, "it never looked for the board again");
+        assert_eq!(faults.next(), Some(Step::Motors));
     }
 }

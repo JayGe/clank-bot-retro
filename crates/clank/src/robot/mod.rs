@@ -13,6 +13,7 @@ use crate::audio::name::without_name;
 use crate::audio::voice::Voice;
 use crate::brain::Brain;
 use crate::brain::topics::{asks_for_a_tour, is_yes};
+use crate::faults::Step;
 use crate::lock;
 pub use crate::robot::eyes::Eyes;
 pub use crate::robot::mind::Mind;
@@ -76,7 +77,7 @@ fn is_night(quiet: Option<(Time, Time)>, now: Time) -> bool {
 impl Robot {
     pub fn run(mut self, events: &Receiver<Event>) {
         self.shared.change(|view| view.caption = "Waking up. The first time takes a few minutes.".into());
-        let awake = self.ears.load();
+        let awake = self.shared.faults.check(Step::Hearing, self.ears.load());
         self.shared.change(|view| (view.caption.clear(), view.mood = Mood::Happy).1);
         self.excuse(awake);
         if self.is_new() {
@@ -110,6 +111,7 @@ impl Robot {
             if let Some(event) = self.mind.next(showing) {
                 return Some(event);
             }
+            self.own_up();
             let listening = self.wake && !lock(&self.shared.view).muted;
             if !listening {
                 self.ears.rest();
@@ -127,10 +129,13 @@ impl Robot {
             }
             match self.ears.hears_name() {
                 Ok(true) => return Some(Event::Called),
-                Ok(false) => deaf = None,
+                Ok(false) => {
+                    self.shared.faults.worked(Step::Hearing);
+                    deaf = None;
+                }
                 Err(problem) => {
                     if deaf.replace(Instant::now()).is_none() {
-                        eprintln!("Clank can't listen for his name: {problem:#}");
+                        self.shared.faults.failed(Step::Hearing, &problem);
                     }
                 }
             }
@@ -179,7 +184,7 @@ impl Robot {
 
     fn due(&mut self) -> Option<String> {
         let due = self.brain.timers.due(&ZonedDateTime::now());
-        due.inspect_err(|problem| eprintln!("timers: {problem:#}")).ok().flatten()
+        self.shared.faults.blame(Step::Memory, due).ok().flatten()
     }
 
     fn wake_up(&mut self) {
@@ -191,6 +196,7 @@ impl Robot {
 
     pub fn handle(&mut self, event: Event) {
         self.shared.stop.store(self.shared.leaving(), Ordering::Relaxed);
+        self.shared.change(|view| view.guilt = None);
         let stranger = self.put_private_things_away();
         let rest = lock(&self.shared.view).rest;
         let resting = rest != Rest::Awake;
@@ -338,7 +344,7 @@ impl Robot {
         self.shared.stop.store(false, Ordering::Relaxed);
         self.shared.change(|view| view.phase = Phase::Thinking);
         let began = Instant::now();
-        let heard = if nodded { "Yes.".into() } else { self.ears.transcribe(&sound)? };
+        let heard = if nodded { "Yes.".into() } else { self.transcribe(&sound)? };
         println!("heard in {:.2}s", began.elapsed().as_secs_f32());
         let name = &self.brain.character.name;
         let said = if matches!(start, Start::Called) { without_name(&heard, name) } else { heard.as_str() };
@@ -360,7 +366,7 @@ impl Robot {
         });
         if std::mem::take(&mut self.mind.asked_to_turn_off) && is_yes(said) {
             self.speak(TURNING_OFF, TURNING_OFF);
-            (self.power_off)()?;
+            self.shared.faults.check(Step::TurningOff, (self.power_off)())?;
             return Ok(None);
         }
         let waiting = self.route(said, matches!(start, Start::Called))?;
@@ -381,7 +387,7 @@ impl Robot {
                     self.mind.expect(Some(job));
                     return Ok(true);
                 }
-                let words = self.brain.talk_to(&line, said)?;
+                let words = self.shared.faults.check(Step::Thinking, self.brain.talk_to(&line, said))?;
                 self.shared.change(|view| view.mood = Mood::Neutral);
                 self.speak(&words, &words);
             }
@@ -443,6 +449,8 @@ mod answering_tests;
 mod attack_tests;
 #[cfg(test)]
 mod greeting_tests;
+#[cfg(test)]
+mod guilt_tests;
 #[cfg(test)]
 mod stranger_tests;
 #[cfg(test)]

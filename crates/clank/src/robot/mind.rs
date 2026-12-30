@@ -10,6 +10,7 @@ const A_TALK_KEEPS_HIM_UP: Duration = Duration::from_secs(120);
 const A_QUIET_CARD_STAYS: Duration = Duration::from_secs(4);
 const WORDS_STAY: Duration = Duration::from_secs(5);
 const TO_READ_A_LETTER: Duration = Duration::from_millis(80);
+const GUILT_LASTS: Duration = Duration::from_secs(8);
 const A_MOOD_LASTS: Duration = Duration::from_secs(900);
 const A_WELCOME_LASTS: Duration = Duration::from_secs(120);
 const A_CARD_KEEPS_HIM_UP: Duration = Duration::from_secs(120);
@@ -34,6 +35,7 @@ pub struct Mind {
     pub(super) rested: Option<Instant>,
     pub(super) greeted: usize,
     pub(super) felt: Option<Instant>,
+    pub(super) guilty: Option<Instant>,
     pub(super) hushed: bool,
     pub(super) interrupted: bool,
     pub(super) asked_to_turn_off: bool,
@@ -98,6 +100,10 @@ impl Mind {
 
     pub(super) fn mood_passed(&mut self) -> bool {
         self.felt.take_if(|felt| felt.elapsed() >= A_MOOD_LASTS).is_some()
+    }
+
+    pub(super) fn guilt_passed(&self) -> bool {
+        !within(self.guilty, GUILT_LASTS)
     }
 
     pub(super) fn just_met(&self) -> bool {

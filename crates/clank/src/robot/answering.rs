@@ -3,6 +3,7 @@ use crate::audio::name::without_name;
 use crate::audio::voice::Voice;
 use crate::brain::topics::asks_where;
 use crate::brain::{Reply, excuse};
+use crate::faults::Step;
 use crate::lock;
 use crate::robot::phrases::is_enough;
 use crate::robot::{Robot, Shared, picture};
@@ -82,7 +83,12 @@ impl Robot {
                 brain.think_ahead(said);
             }
         };
-        self.ears.record_and_tell(patience, &shared.stop, &shared.meter, &mut think_ahead)
+        let heard = self.ears.record_and_tell(patience, &shared.stop, &shared.meter, &mut think_ahead);
+        shared.faults.check(Step::Hearing, heard)
+    }
+
+    pub(super) fn transcribe(&mut self, sound: &[f32]) -> Result<String> {
+        self.shared.faults.check(Step::Transcribing, self.ears.transcribe(sound))
     }
 
     pub(super) fn respond(&mut self, said: &str) -> Result<bool> {
@@ -134,7 +140,7 @@ impl Robot {
             };
             let photo = || {
                 shared.change(|view| view.phase = Phase::Looking);
-                let photo = eyes.photo()?;
+                let photo = shared.faults.check(Step::Watching, eyes.photo())?;
                 let shown = picture(&photo).map(Arc::new);
                 shared.change(|view| (view.phase, view.photo) = (Phase::Thinking, shown));
                 to_jpeg(&photo)

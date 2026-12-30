@@ -1,3 +1,4 @@
+use crate::faults::Step;
 use anyhow::Result;
 use serde::{Serialize, de::DeserializeOwned};
 use std::io::{ErrorKind, Write};
@@ -26,7 +27,12 @@ pub fn refresh<T: Serialize + DeserializeOwned + Default>(path: &Path, held: &mu
             let aside = path.with_extension("damaged");
             std::fs::rename(path, &aside)?;
             write_private(path, &serde_json::to_vec_pretty(held)?)?;
-            eprintln!("{} was damaged ({problem}). It is kept as {}.", path.display(), aside.display());
+            eprintln!(
+                "{}: {} was damaged ({problem}). It is kept as {}.",
+                Step::Memory,
+                path.display(),
+                aside.display()
+            );
         }
     }
     Ok(())

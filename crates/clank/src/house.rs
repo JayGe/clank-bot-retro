@@ -1,4 +1,5 @@
 use crate::config::HouseLink;
+use crate::faults::Step;
 use crate::{Plain, web};
 use anyhow::Result;
 use serde_json::{Value, json};
@@ -66,7 +67,7 @@ impl House {
     pub fn set(&self, name: &str, value: &str) -> Result<()> {
         let device = self.devices.iter().find(|device| device.name.eq_ignore_ascii_case(name.trim()));
         let (Some(link), Some(device)) = (&self.link, device) else {
-            return Err(Plain::error(format!("But {name} isn't on my list of things I may switch.")));
+            return Err(Plain::refusal(format!("But {name} isn't on my list of things I may switch.")));
         };
         if !web::keeps_a_key_safe(&link.url) {
             return Err(Plain::error("But the address of my smart home isn't a safe one."));
@@ -80,7 +81,7 @@ impl House {
                 body["brightness_pct"] = json!(percent);
                 "turn_on"
             }
-            _ => return Err(Plain::error(format!("But I can't do that with {name}."))),
+            _ => return Err(Plain::refusal(format!("But I can't do that with {name}."))),
         };
         let url = format!("{}/api/services/{}/{turn}", link.url.trim_end_matches('/'), device.kind);
         match (self.send)(&url, &link.key.bearer(), &body) {
@@ -88,7 +89,7 @@ impl House {
             Ok(401 | 403) => Err(Plain::error("But my smart home didn't accept the key.")),
             Ok(_) => Err(Plain::error(format!("But my smart home couldn't do that with {name}."))),
             Err(problem) => {
-                eprintln!("smart home: {problem:#}");
+                eprintln!("{}: {problem:#}", Step::SmartHome);
                 Err(Plain::error("But I couldn't reach my smart home."))
             }
         }

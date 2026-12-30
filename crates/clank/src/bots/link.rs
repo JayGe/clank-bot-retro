@@ -1,4 +1,5 @@
 use crate::bots::Status;
+use crate::faults::Step;
 use crate::robot::Shared;
 use crate::state::Sender;
 use anyhow::Result;
@@ -50,7 +51,7 @@ impl Tools {
             Ok(true) => done.into(),
             Ok(false) => UNKNOWN_JOB.into(),
             Err(problem) => {
-                eprintln!("could not save a job: {problem:#}");
+                self.robot.faults.failed(Step::Memory, &problem);
                 NOT_SAVED.into()
             }
         }

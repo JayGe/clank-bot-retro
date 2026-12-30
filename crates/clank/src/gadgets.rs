@@ -1,7 +1,8 @@
 use crate::config::GadgetLink;
+use crate::faults::{Faults, Step};
 use crate::mcp::{Line, Server};
 use crate::{Plain, lock};
-use anyhow::Result;
+use anyhow::{Context, Result};
 use rmcp::model::Tool;
 use serde_json::{Map, Value, json};
 use std::sync::mpsc::channel;
@@ -181,22 +182,24 @@ impl Gadgets {
         Self(links.iter().map(connect).collect())
     }
 
-    pub fn look(&self) {
-        for gadget in &self.0 {
-            if let Err(problem) = gadget.look() {
-                eprintln!("{} can't be reached: {problem:#}", gadget.name);
-            }
+    pub fn look(&self, faults: &Faults) {
+        let away = |gadget: &&Gadget| {
+            let looked = gadget.look().with_context(|| format!("{} can't be reached", gadget.name));
+            faults.blame(Step::Gadget, looked).is_err()
+        };
+        if self.0.iter().filter(away).count() == 0 {
+            faults.worked(Step::Gadget);
         }
     }
 
-    pub fn follow(gadgets: Arc<Self>) {
+    pub fn follow(gadgets: Arc<Self>, faults: Faults) {
         if gadgets.0.is_empty() {
             return;
         }
         std::thread::spawn(move || {
             let (_never, pause) = channel::<()>();
             loop {
-                gadgets.look();
+                gadgets.look(&faults);
                 let _ = pause.recv_timeout(LOOK_AGAIN);
             }
         });
@@ -241,15 +244,16 @@ then said for you. Never guess the answer or claim that it worked."
 
     pub fn use_one(&self, name: &str, tool: &str, words: &str) -> Result<String> {
         let gadget = self.find(name);
-        let gadget = gadget.ok_or_else(|| Plain::error("But I mixed up my gadgets. Ask me again."))?;
+        let gadget = gadget.ok_or_else(|| Plain::refusal("But I mixed up my gadgets. Ask me again."))?;
         let skill = lock(&gadget.skills).iter().find(|skill| skill.name == tool.trim()).cloned();
-        let skill = skill.ok_or_else(|| Plain::error(format!("But I can't do that with the {name}.")))?;
+        let skill = skill.ok_or_else(|| Plain::refusal(format!("But I can't do that with the {name}.")))?;
         let with = skill.fill(words);
         let with =
-            with.ok_or_else(|| Plain::error(format!("But I didn't get what to tell the {name}. Say it again.")))?;
+            with.ok_or_else(|| Plain::refusal(format!("But I didn't get what to tell the {name}. Say it again.")))?;
         gadget.line.call(&skill.name, with).map_err(|problem| {
-            eprintln!("{}: {problem:#}", gadget.name);
-            Plain::error(format!("But that didn't work with the {}.", gadget.name))
+            eprintln!("{}: {}: {problem:#}", Step::Gadget, gadget.name);
+            let words = format!("But that didn't work with the {}.", gadget.name);
+            if Plain::is_refusal(&problem) { Plain::refusal(words) } else { Plain::error(words) }
         })
     }
 
@@ -302,6 +306,7 @@ pub mod tests {
         fn call(&self, tool: &str, with: Map<String, Value>) -> Result<String> {
             lock(&self.calls).push((tool.into(), Value::Object(with)));
             anyhow::ensure!(self.answer != "broken", "secret details");
+            anyhow::ensure!(self.answer != "refused", Plain::refusal("secret details"));
             Ok(self.answer.into())
         }
     }
@@ -318,7 +323,7 @@ pub mod tests {
         let line = Pretend { tools, answer, calls: calls.clone() };
         let gadgets =
             Gadgets::new(vec![Gadget::new("thermostat", &["set_temperature", "get_temperature"], Box::new(line))]);
-        gadgets.look();
+        gadgets.look(&Faults::default());
         (gadgets, calls)
     }
 
@@ -376,8 +381,25 @@ pub mod tests {
 
     #[test]
     fn a_failure_is_plain_and_keeps_the_details_to_itself() {
-        let problem = thermostat("broken").0.use_one("thermostat", "get_temperature", "").unwrap_err();
-        assert!(problem.is::<Plain>() && !problem.to_string().contains("secret"));
+        for (answer, refusal) in [("broken", false), ("refused", true)] {
+            let problem = thermostat(answer).0.use_one("thermostat", "get_temperature", "").unwrap_err();
+            assert_eq!(Plain::is_refusal(&problem), refusal, "{answer}");
+            assert!(problem.is::<Plain>() && !problem.to_string().contains("secret"));
+        }
+    }
+
+    #[test]
+    fn a_gadget_that_stays_away_is_one_fault_even_while_another_works() {
+        let (mut gadgets, _) = thermostat("ok");
+        let away = Pretend { tools: json!("nothing"), answer: "ok", calls: Calls::default() };
+        gadgets.0.insert(0, Gadget::new("printer", &["print"], Box::new(away)));
+        let faults = Faults::default();
+        let told: Vec<_> = (0..3).filter_map(|_| (gadgets.look(&faults), faults.next()).1).collect();
+        assert_eq!(told, [Step::Gadget]);
+        gadgets.0.remove(0);
+        gadgets.look(&faults);
+        faults.failed(Step::Gadget, &"away");
+        assert_eq!(faults.next(), Some(Step::Gadget), "it worked again, and he did not notice");
     }
 
     #[test]

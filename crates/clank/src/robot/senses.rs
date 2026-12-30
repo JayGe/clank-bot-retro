@@ -1,3 +1,4 @@
+use crate::faults::{Faults, Step};
 use crate::lock;
 use crate::robot::shared::{Event, Shared};
 use crate::sight::desk::Desk;
@@ -62,6 +63,10 @@ impl Senses {
         Ok(senses)
     }
 
+    pub(super) fn faults(&self) -> &Faults {
+        &self.shared.faults
+    }
+
     fn guard(&self) {
         self.shared.bots.owners.guard(!lock(&self.people).names().is_empty());
     }
@@ -96,14 +101,14 @@ impl Senses {
                 let urgent = matches!(news, News::Print { .. } | News::Stopped);
                 done.into_iter().for_each(|words| self.shared.tell(Event::Noticed { words, urgent }));
             }
-            Err(problem) => eprintln!("lookouts: {problem:#}"),
+            Err(problem) => self.faults().failed(Step::Memory, &problem),
         }
         self.hold_still();
     }
 
     fn greet(&self, name: Option<String>, missed: bool) {
         let morning = lock(&self.mornings).greet(name.as_deref(), &(self.clock)());
-        let morning = morning.inspect_err(|problem| eprintln!("mornings: {problem:#}")).unwrap_or(false);
+        let morning = self.faults().blame(Step::Memory, morning).unwrap_or(false);
         if morning {
             self.shared.tell(Event::Morning(name));
         } else if missed {
@@ -187,9 +192,8 @@ impl Senses {
             lock(&self.visitor).presence.body(Instant::now());
         }
         let now = Timestamp::now().as_second();
-        if let Err(problem) = lock(&self.desk).look(things, size, self.shared.facing(), now) {
-            eprintln!("the desk: {problem:#}");
-        }
+        let seen = lock(&self.desk).look(things, size, self.shared.facing(), now);
+        let _ = self.faults().blame(Step::Memory, seen);
         self.hear(&News::Things(things.iter().map(|thing| thing.name).collect()));
     }
 

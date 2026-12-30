@@ -6,7 +6,7 @@ pub mod window;
 
 use crate::face::canvas::{Area, BLACK, Bent, CORAL, GREEN, GREY, RED, Rgb, SOFT, WHITE, Word};
 pub use crate::face::canvas::{Canvas, SCREEN};
-use crate::face::eyes::{Eyes, Place};
+use crate::face::eyes::{Eyes, Place, is_guilty};
 use crate::state::{Card, Phase, Rest, Sender, View};
 
 const COLORS: [Rgb; 6] = [CORAL, [95, 168, 211], [108, 194, 74], [236, 180, 72], [169, 132, 220], [224, 122, 160]];
@@ -143,6 +143,11 @@ fn muted(canvas: &mut Canvas, view: &View) {
     canvas.text(words, EDGE + 40.0, BOTTOM, SMALL, SOFT);
 }
 
+fn guilty(canvas: &mut Canvas, view: &View) {
+    let words = view.guilt.map(|step| format!("{step} failed")).unwrap_or_default();
+    canvas.text(&words, EDGE, BOTTOM, SMALL, SOFT);
+}
+
 fn is_seeing(view: &View) -> bool {
     view.watching || view.phase == Phase::Looking
 }
@@ -163,6 +168,7 @@ fn status(canvas: &mut Canvas, view: &View) {
     }
     match view.phase {
         _ if view.muted => muted(canvas, view),
+        _ if is_guilty(view) => guilty(canvas, view),
         Phase::Listening => {
             canvas.circle(EDGE + 11.0, BOTTOM + 25.0, 11.0 + 5.0 * view.loudness, GREEN, None);
             canvas.text("Listening", EDGE + 40.0, BOTTOM, SMALL, GREEN);

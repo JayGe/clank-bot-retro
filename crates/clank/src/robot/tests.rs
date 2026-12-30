@@ -114,7 +114,8 @@ x",
     let ais = [("Grok", Arc::new(Echo) as Arc<dyn Ai>), ("ChatGPT", Arc::new(Guest))];
     let ais = ais.into_iter().map(|(name, ai)| Choice { name: name.into(), ai }).collect();
     let ais = Ais::open(ais, folder.path().join("ai.json")).unwrap();
-    let brain = Brain::new(ais, staff, character, folder.path()).unwrap();
+    let mut brain = Brain::new(ais, staff, character, folder.path()).unwrap();
+    brain.faults = shared.faults.clone();
     let heard = Heard::default();
     let voice = Box::new(Loud(heard.clone()));
     (

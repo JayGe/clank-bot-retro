@@ -1,6 +1,7 @@
 use super::{Brain, Reply, excuse, parse};
 use crate::brain::memory::{Role, Turn};
 use crate::brain::topics::{asks_to_remember, asks_to_switch, is_stuck, names_a_bot};
+use crate::faults::Step;
 use crate::speech::quoted;
 use anyhow::Result;
 
@@ -110,7 +111,7 @@ or, for a light, [house: name | 40]. You can't see whether they are on. You can 
 
     pub(super) fn use_gadgets(&self, said: &str, reply: &mut Reply) {
         for (gadget, tool, words) in reply.uses.clone() {
-            let answer = self.gadgets.use_one(&gadget, &tool, &words);
+            let answer = self.faults.blame(Step::Gadget, self.gadgets.use_one(&gadget, &tool, &words));
             let told = answer.and_then(|answer| self.retell(said, &gadget, &answer));
             reply.say(&told.unwrap_or_else(|problem| excuse(&problem)));
         }

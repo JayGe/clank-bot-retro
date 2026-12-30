@@ -1,6 +1,7 @@
 use crate::audio::sound::Meter;
 use crate::bots::{Bots, Job, Status, now};
 use crate::dials::Clock;
+use crate::faults::Faults;
 use crate::lock;
 use crate::state::{Card, Phase, Rest, Sender, View};
 use crate::weather::Weather;
@@ -39,6 +40,7 @@ pub struct Shared {
     pub meter: Arc<Meter>,
     pub weather: OnceLock<Arc<Weather>>,
     pub clock: OnceLock<Clock>,
+    pub faults: Faults,
     events: mpsc::Sender<Event>,
     pub(super) view: Mutex<View>,
     pub(super) stop: AtomicBool,
@@ -66,6 +68,7 @@ impl Shared {
             meter: Arc::default(),
             weather: OnceLock::new(),
             clock: OnceLock::new(),
+            faults: Faults::default(),
             events,
             view: Mutex::default(),
             stop: AtomicBool::new(false),
@@ -179,13 +182,18 @@ impl Shared {
     }
 
     pub fn clear(&self) {
-        self.change(|view| (view.card, view.photo, view.caption) = (None, None, String::new()));
+        self.change(|view| {
+            (view.card, view.photo, view.guilt) = (None, None, None);
+            view.caption.clear();
+        });
     }
 
     pub fn touch(&self) {
         let covered = {
             let view = lock(&self.view);
-            view.phase == Phase::Idle && view.rest == Rest::Awake && (view.card.is_some() || view.photo.is_some())
+            view.phase == Phase::Idle
+                && view.rest == Rest::Awake
+                && (view.card.is_some() || view.photo.is_some() || view.guilt.is_some())
         };
         if covered { self.clear() } else { self.press_talk() }
     }

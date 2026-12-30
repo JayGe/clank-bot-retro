@@ -6,6 +6,7 @@ use crate::audio::voice::{Speaker, Voice};
 use crate::brain::ai::Ais;
 use crate::character::Character;
 use crate::config::{Config, Provider};
+use crate::faults::Faults;
 use crate::sight::camera::{Camera, Lens};
 use crate::sight::faces::{Faces, Frame};
 use crate::sight::people::People;
@@ -122,7 +123,7 @@ pub fn see(config: &Config, talker: bool) -> Result<()> {
 }
 
 fn motors(config: &Config) -> Result<String> {
-    let found = crate::neck::motors::find(config.motors_port.as_deref())
+    let found = crate::neck::motors::find(config.motors_port.as_deref(), &Faults::default())
         .map(|_| "board found; run clank motors try to move the head".into());
     found.ok_or_else(|| Plain::error("No motor board. Check its USB cable, and that Clank's program is on it."))
 }

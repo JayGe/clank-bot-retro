@@ -74,7 +74,7 @@ impl Robot {
             return Ok(None);
         }
         self.shared.change(|view| view.phase = Phase::Thinking);
-        let said = self.ears.transcribe(&sound)?;
+        let said = self.transcribe(&sound)?;
         self.mind.talked = Some(Instant::now());
         Ok(Some(said).filter(|said| !said.trim().is_empty()))
     }

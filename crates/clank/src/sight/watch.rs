@@ -1,3 +1,4 @@
+use crate::faults::Step;
 use crate::lock;
 use crate::sight::camera::Frames;
 use crate::sight::faces::{Face, Faces, direction};
@@ -218,7 +219,7 @@ impl Watching {
                     break;
                 }
                 if let Err(problem) = watcher.look(&frame, Instant::now()) {
-                    eprintln!("Clank can't make sense of what he sees: {problem:#}");
+                    eprintln!("{}: Clank can't make sense of what he sees: {problem:#}", Step::Watching);
                     break;
                 }
             }
@@ -235,7 +236,7 @@ impl Drop for Watching {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
         if self.thread.take().is_some_and(|thread| thread.join().is_err()) {
-            eprintln!("watching stopped unexpectedly");
+            eprintln!("{} stopped unexpectedly", Step::Watching);
         }
     }
 }

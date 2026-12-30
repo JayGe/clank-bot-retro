@@ -1,3 +1,4 @@
+use crate::faults::Step;
 use std::sync::Arc;
 use tiny_skia::Pixmap;
 
@@ -94,6 +95,7 @@ pub struct Card {
 pub struct View {
     pub phase: Phase,
     pub mood: Mood,
+    pub guilt: Option<Step>,
     pub caption: String,
     pub loudness: f32,
     pub photo: Option<Arc<Pixmap>>,

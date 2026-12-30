@@ -1,3 +1,4 @@
+use crate::faults::Step;
 use crate::mcp::Line;
 use crate::robot::Robot;
 use crate::robot::shared::Visit;
@@ -32,9 +33,10 @@ impl Robot {
             }
             self.shared.change(|view| view.phase = Phase::Thinking);
             let mine = match &heard {
-                None => self.brain.open_chat(friend, topic)?,
-                Some(words) => self.brain.chat_back(friend, words, round == ROUNDS)?,
+                None => self.brain.open_chat(friend, topic),
+                Some(words) => self.brain.chat_back(friend, words, round == ROUNDS),
             };
+            let mine = self.shared.faults.check(Step::Thinking, mine)?;
             self.shared.change(|view| view.mood = mine.mood);
             self.speak(&mine.text, &mine.spoken);
             if self.had_enough() {

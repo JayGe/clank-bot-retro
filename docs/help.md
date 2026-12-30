@@ -5,6 +5,9 @@ On the robot, log in with `ssh clank@clank.local`, stop him with `sudo systemctl
 says what to do. On the robot, `journalctl -u clank -n 50`
 shows what went wrong.
 
+When something in him breaks, he looks guilty for a few seconds and his screen names the step, such as "Thinking failed".
+Look for the same words in the window or in `journalctl`: the reason is on that line.
+
 | What you see | Try this |
 |---|---|
 | "Hey Clank" does nothing | Is the microphone off? Press **M**, or hold the button. On a Mac, allow the microphone for your terminal |

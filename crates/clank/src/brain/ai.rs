@@ -1,6 +1,7 @@
 use crate::Plain;
 use crate::brain::memory::{Role, Turn};
 use crate::config::{Config, Key, Provider};
+use crate::faults::Step;
 use crate::{speech, store, web};
 use anyhow::Result;
 use base64::{Engine, prelude::BASE64_STANDARD};
@@ -262,7 +263,7 @@ impl Ais {
         let mut answer = ask(now);
         for other in self.all.iter().filter(|other| other.name != now.name) {
             let Err(problem) = &answer else { break };
-            eprintln!("{} can't answer ({problem}), so {} is asked.", now.name, other.name);
+            eprintln!("{}: {} can't answer ({problem}), so {} is asked.", Step::Thinking, now.name, other.name);
             answer = ask(other).or(answer);
         }
         answer

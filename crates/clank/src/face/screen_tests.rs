@@ -1,4 +1,5 @@
 use super::*;
+use crate::faults::Step;
 use crate::state::Mood;
 use std::sync::Arc;
 use tiny_skia::Pixmap;
@@ -207,4 +208,40 @@ fn only_his_eyes_move_while_he_works() {
         assert_eq!(below(view, 0.1)[478 * 720..], below(view, 0.8)[478 * 720..], "something else moves");
     }
     assert!(below(&thinking, 0.1)[478 * 720..].iter().all(|pixel| *pixel == NOTHING), "he writes that he thinks");
+}
+
+#[test]
+fn his_guilt_names_the_step_in_words_that_cover_nothing() {
+    let seen =
+        View { watching: true, clock: "20:58".into(), weather: "102°  mixed weather".into(), ..View::default() };
+    let sign_alone = sign(&seen, 400..720);
+    let mut words = Vec::new();
+    for step in Step::ALL {
+        let guilty = View { guilt: Some(step), ..seen.clone() };
+        let told = sign(&guilty, 0..400);
+        assert!(sign(&guilty, 400..720) == sign_alone, "{step} covers the camera sign");
+        assert!(!words.contains(&told) && told != sign(&seen, 0..400), "the screen does not name {step}");
+        words.push(told);
+        let photo = Some(Arc::new(Pixmap::new(640, 480).unwrap()));
+        let captioned = View { caption: "endless words ".repeat(30), ..guilty.clone() };
+        for view in [View { photo, ..captioned.clone() }, captioned, guilty] {
+            assert!(!touches_his_eyes(&view), "{step} touches his eyes");
+        }
+    }
+}
+
+#[test]
+fn he_looks_guilty_only_while_nothing_else_is_going_on() {
+    let guilty = |view: &View| View { guilt: Some(Step::Thinking), ..view.clone() };
+    assert!(eyes_only(&guilty(&View::default())) != eyes_only(&View::default()));
+    for (word, mood) in Mood::ALL {
+        let feels = View { mood, ..View::default() };
+        assert!(eyes_only(&feels) != eyes_only(&guilty(&feels)), "guilty looks like {word}");
+    }
+    let changes = |view: &View| drawn(view) != drawn(&guilty(view));
+    let mut states = states();
+    states.retain(|(_, view)| view.phase != Phase::Idle || view.rest != Rest::Awake || view.card.is_some());
+    states.push(("muted".into(), View { muted: true, ..View::default() }));
+    let changed: Vec<_> = states.iter().filter(|(_, view)| changes(view)).map(|(name, _)| name).collect();
+    assert!(states.len() > 40 && changed.is_empty(), "guilt shows over: {changed:?}");
 }

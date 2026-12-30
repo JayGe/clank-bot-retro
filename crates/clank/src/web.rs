@@ -1,4 +1,5 @@
 use crate::Plain;
+use crate::faults::Step;
 use anyhow::Result;
 use serde_json::Value;
 use std::io::{BufRead, BufReader};
@@ -47,13 +48,13 @@ pub fn read(url: &str, asked: &[(&str, String)]) -> Result<Value> {
 
 pub fn ask(url: &str, headers: &[(&str, &str)], body: &Value) -> Result<Answer> {
     let answer = post(url, headers, body).map_err(|problem| {
-        eprintln!("AI: {problem}");
+        eprintln!("{}: {problem}", Step::Thinking);
         Plain::error("I can't reach my AI. Is the internet working?")
     })?;
     match answer.status().as_u16() {
         200 => Ok(answer),
         401 => Err(Plain::error("My AI key was not accepted.")),
-        403 => Err(Plain::error("My AI refused to answer that.")),
+        403 => Err(Plain::refusal("My AI refused to answer that.")),
         429 => Err(Plain::error("My AI account is out of credit or too busy.")),
         other => anyhow::bail!("the AI answered with status {other}"),
     }

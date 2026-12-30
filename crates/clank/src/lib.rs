@@ -7,6 +7,7 @@ pub mod checkup;
 pub mod config;
 pub mod dials;
 pub mod face;
+pub mod faults;
 pub mod fetch;
 pub mod friends;
 pub mod gadgets;
@@ -32,17 +33,28 @@ pub fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 #[derive(Debug)]
-pub struct Plain(String);
+pub struct Plain {
+    words: String,
+    refusal: bool,
+}
 
 impl Plain {
     pub fn error(words: impl Into<String>) -> anyhow::Error {
-        Self(words.into()).into()
+        Self { words: words.into(), refusal: false }.into()
+    }
+
+    pub fn refusal(words: impl Into<String>) -> anyhow::Error {
+        Self { words: words.into(), refusal: true }.into()
+    }
+
+    pub fn is_refusal(problem: &anyhow::Error) -> bool {
+        problem.downcast_ref::<Self>().is_some_and(|plain| plain.refusal)
     }
 }
 
 impl std::fmt::Display for Plain {
     fn fmt(&self, out: &mut std::fmt::Formatter) -> std::fmt::Result {
-        out.write_str(&self.0)
+        out.write_str(&self.words)
     }
 }
 

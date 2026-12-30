@@ -67,7 +67,7 @@ fn lens(config: &Config) -> Lens {
 fn start(config: &Config, whole_robot: bool) -> Result<()> {
     let (events, waiting) = channel();
     let bots = bots(config)?;
-    let brain = brain(config, bots.clone())?;
+    let mut brain = brain(config, bots.clone())?;
     let character = brain.character.clone();
     println!(
         "{} is using {}. Ready to use: {}. Bots: {}.",
@@ -77,10 +77,11 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
         listed(&bots)
     );
     let shared = Arc::new(Shared::new(bots, events.clone()));
+    brain.faults = shared.faults.clone();
     let _ = shared.weather.set(brain.weather.clone());
     let _ = shared.clock.set(brain.dials.clock.clone());
-    Weather::follow(brain.weather.clone());
-    Gadgets::follow(brain.gadgets.clone());
+    Weather::follow(brain.weather.clone(), shared.faults.clone());
+    Gadgets::follow(brain.gadgets.clone(), shared.faults.clone());
     let key = store::secret(&config.data("link-key.txt"))?;
     let mut doors = vec![
         Door::private(config.port, link::for_this_computer(shared.clone())),
@@ -171,7 +172,7 @@ fn listed(bots: &Bots) -> String {
 
 fn ask(config: &Config, words: &str) -> Result<()> {
     let mut brain = brain(config, bots(config)?)?;
-    brain.gadgets.look();
+    brain.gadgets.look(&brain.faults);
     let reply = brain.answer(words, || to_jpeg(&lens(config).photo()?))?;
     println!("[{}] {}", reply.mood.word(), reply.text);
     Ok(())

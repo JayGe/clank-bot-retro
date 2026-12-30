@@ -4,6 +4,7 @@ use crate::brain::ai::Choice;
 use crate::brain::company::without;
 use crate::brain::memory::{IN_A_SKILL, Turn};
 use crate::brain::topics::{asks_to_act, asks_to_see, is_stuck, names_a_bot, needs_eyes, told_us};
+use crate::faults::Step;
 use crate::skills::Skill;
 use crate::speech::{first_sentence, plain};
 use anyhow::Result;
@@ -98,6 +99,10 @@ fn checked(first: Reply, clean: Reply) -> Reply {
 }
 
 impl Brain {
+    fn first_answer(&self, ask: impl FnMut(&Choice) -> Result<String>) -> Result<String> {
+        self.faults.check(Step::Thinking, self.ais.first_answer(ask))
+    }
+
     fn plan(&self, said: &str) -> (bool, Vec<Turn>) {
         let turns = self.question(said);
         let goes_on = skill_turn_before(&turns).is_some();
@@ -139,9 +144,8 @@ impl Brain {
         };
         let is_checked = acts(&reply) || !reply.facts.iter().all(|fact| told_us(said, fact));
         if with_skills && !reply.silent && is_checked {
-            let raw = self
-                .ais
-                .first_answer(|one| one.ai.ask(&self.system(&now, one, true), &without_skills(&turns), None))?;
+            let raw =
+                self.first_answer(|one| one.ai.ask(&self.system(&now, one, true), &without_skills(&turns), None))?;
             let mut clean = aloud.whole(&raw);
             clean.look |= must_look;
             reply = checked(reply, clean);
@@ -180,14 +184,13 @@ impl Brain {
         turns: &[Turn],
         aloud: &mut Aloud,
     ) -> Result<Reply> {
-        let raw = self.ais.first_answer(|one| {
-            match ahead.take_if(|begun| begun.answers(one.ai.model(), turns, with_skills)) {
+        let raw =
+            self.first_answer(|one| match ahead.take_if(|begun| begun.answers(one.ai.model(), turns, with_skills)) {
                 Some(begun) => begun.finish(&mut |so_far| aloud.listen(so_far)),
                 None => one.ai.ask_aloud(&self.first_system(now, one, with_skills), turns, None, &mut |so_far| {
                     aloud.listen(so_far);
                 }),
-            }
-        })?;
+            })?;
         Ok(aloud.whole(&raw))
     }
 
@@ -198,7 +201,7 @@ impl Brain {
         photo: Option<&[u8]>,
         aloud: &mut Aloud,
     ) -> Result<Reply> {
-        let raw = self.ais.first_answer(|one| {
+        let raw = self.first_answer(|one| {
             one.ai.ask_aloud(&self.system(now, one, false), turns, photo, &mut |so_far| aloud.listen(so_far))
         })?;
         Ok(aloud.whole(&raw))

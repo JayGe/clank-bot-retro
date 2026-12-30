@@ -22,10 +22,11 @@ pub struct Body {
 
 impl Body {
     pub fn new(robot: &Arc<Shared>, config: &Config) -> Self {
-        let (pressed, port) = (robot.clone(), config.motors_port.clone());
+        let (pressed, port, faults) = (robot.clone(), config.motors_port.clone(), robot.faults.clone());
         let motors = Motors::start(
-            move || find(port.as_deref()),
+            move || find(port.as_deref(), &faults),
             config.neck,
+            robot.faults.clone(),
             move |press| match press {
                 Press::Tap => pressed.press_talk(),
                 Press::Hold => pressed.toggle_mute(),
