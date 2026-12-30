@@ -36,6 +36,7 @@ or, for a light, [house: name | 40]. You can't see whether they are on. You can 
 
     pub(super) fn cannot_switch(&self, said: &str) -> bool {
         let nothing = self.house.names().is_empty() && self.gadgets.rule().is_empty();
+        let nothing = nothing && !self.is_on_a_feature();
         nothing && !self.follows_up && !is_stuck(said) && asks_to_switch(said) && !names_a_bot(said, &self.bots.names())
     }
 

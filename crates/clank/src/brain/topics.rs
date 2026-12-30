@@ -17,6 +17,43 @@ pub fn is_yes(said: &str) -> bool {
     matches!(words.next(), Some("yes" | "yeah" | "yep" | "sure")) && words.all(|word| more.contains(&word))
 }
 
+pub fn agrees_outright(said: &str) -> bool {
+    let yes = ["yes", "yeah", "yep", "yup", "go ahead", "do it", "send it"];
+    let polite = ["please", "thats right", "that is right", "okay", "ok", "sure", "now", "and", "thanks", "thank you"];
+    let kept = simple(said);
+    let words: Vec<_> = kept.split_whitespace().collect();
+    let (mut rest, mut agreed) = (words.join(" "), false);
+    while !rest.is_empty() {
+        let after = |phrase: &&str| {
+            let after = rest.strip_prefix(*phrase)?;
+            (after.is_empty() || after.starts_with(' ')).then(|| after.trim_start().to_owned())
+        };
+        let agreeing = yes.iter().find_map(after);
+        agreed |= agreeing.is_some();
+        let Some(after) = agreeing.or_else(|| polite.iter().find_map(after)) else { return false };
+        rest = after;
+    }
+    agreed && !said.contains('?')
+}
+
+pub fn brings_up_a_feature(said: &str, in_a_skill: bool) -> bool {
+    let is_bug = has_a_word(said, &["bug", "bugs"]) && !has_a_word(said, &["stuck"]) && !in_a_skill;
+    is_bug || has_a_word(said, &["feature", "features", "coder"])
+}
+
+pub fn stops_the_coder(said: &str) -> bool {
+    let kept = simple(said);
+    let order: Vec<_> = kept.split_whitespace().skip_while(|word| POLITE.contains(word)).collect();
+    let short = ["it", "that", "this", "now", "please", "working", "the", "job"];
+    match order.as_slice() {
+        ["tell" | "ask", "the", "coder", "to", "stop" | "cancel", rest @ ..] => {
+            rest.iter().all(|word| short.contains(word))
+        }
+        ["stop" | "cancel", rest @ ..] => rest.iter().any(|word| ["coder", "coders", "feature"].contains(word)),
+        _ => false,
+    }
+}
+
 pub fn needs_eyes(said: &str) -> bool {
     let said = said.to_lowercase().replace(|letter: char| !letter.is_alphanumeric(), " ");
     let words = said.split_whitespace().collect::<Vec<_>>().join(" ");

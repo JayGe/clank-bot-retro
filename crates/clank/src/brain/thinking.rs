@@ -112,6 +112,7 @@ impl Brain {
             || names_a_bot(said, &self.bots.names())
             || self.friends.is_named_in(said);
         let may_use_one = goes_on || is_stuck(said) || self.skills.is_named_in(said) || !is_an_order;
+        let may_use_one = may_use_one && !self.is_on_a_feature();
         if may_use_one && !self.skills.is_empty() { (true, turns) } else { (false, without_skills(&turns)) }
     }
 
@@ -136,7 +137,8 @@ impl Brain {
         let (with_skills, turns) = self.plan(said);
         let may_look = needs_eyes(said) || asks_to_see(said);
         let must_look = needs_eyes(said) && !self.follows_up;
-        let mut aloud = Aloud { hear, said: String::new(), is_final: !with_skills && !may_look };
+        let mut aloud =
+            Aloud { hear, said: String::new(), is_final: !with_skills && !may_look && !self.weighs_his_words() };
         let mut reply = if must_look && !with_skills {
             Reply { look: true, ..Reply::default() }
         } else {
@@ -170,7 +172,7 @@ impl Brain {
             if let Some(last) = turns.last_mut() {
                 last.content = format!("{}\n\n{PHOTO_NOTE}", last.content);
             }
-            aloud.is_final = true;
+            aloud.is_final = !self.weighs_his_words();
             reply = self.speak_from(&now, &turns, Some(&photo), &mut aloud)?;
         }
         Ok((reply, looked))

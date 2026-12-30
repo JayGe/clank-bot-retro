@@ -27,7 +27,7 @@ fn words(text: &str) -> Vec<String> {
 
 impl Brain {
     pub fn offers_a_job(&self) -> bool {
-        self.offer.as_ref().is_some_and(|offer| offer.job.is_some())
+        self.reads_a_task_back() || self.offer.as_ref().is_some_and(|offer| offer.job.is_some())
     }
 
     pub fn drop_offer(&mut self) {
@@ -35,7 +35,10 @@ impl Brain {
     }
 
     pub(super) fn needs_no_ai(&self, said: &str) -> bool {
-        (self.offer.is_some() && is_yes(said)) || self.introduction(said).is_some() || self.cannot_switch(said)
+        self.settles_a_feature(said)
+            || (self.offer.is_some() && is_yes(said))
+            || self.introduction(said).is_some()
+            || self.cannot_switch(said)
     }
 
     pub(super) fn accepted(&mut self, said: &str) -> Option<Reply> {
@@ -64,6 +67,7 @@ impl Brain {
             self.distrust_the_photo(said, reply);
         }
         self.refuse_strangers(said, reply);
+        self.read_back_for_the_coder(said, reply);
         self.forget_only_who_was_meant(said, reply);
         self.offer_what_nobody_asked_for(said, reply);
         self.admit_nothing_switched(said, reply);

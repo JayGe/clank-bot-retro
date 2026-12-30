@@ -1,6 +1,7 @@
 pub mod ahead;
 pub mod ai;
 mod company;
+mod features;
 pub(crate) mod introductions;
 pub mod memory;
 mod offers;
@@ -269,6 +270,7 @@ pub struct Brain {
     pub sees: String,
     pub follows_up: bool,
     offer: Option<offers::Offer>,
+    features: features::Features,
     wants_a_name: Option<Instant>,
     pub weather: Arc<Weather>,
     pub house: House,
@@ -296,6 +298,7 @@ impl Brain {
             sees: String::new(),
             follows_up: false,
             offer: None,
+            features: features::Features::default(),
             wants_a_name: None,
             house: House::new(None),
             gadgets: Arc::default(),
@@ -322,7 +325,7 @@ Bots you can pass jobs to: {bots} Your dials: {dials}. {}{private}\n\n{}\n{}\nIt
             self.ais.names(),
             self.dials.manner(),
             self.sees,
-            self.weather.report() + &self.house_rule() + &self.company_rule()
+            self.weather.report() + &self.house_rule() + &self.company_rule() + self.feature_rule()
         )
     }
 
@@ -335,7 +338,7 @@ Bots you can pass jobs to: {bots} Your dials: {dials}. {}{private}\n\n{}\n{}\nIt
         if turns.iter().any(private) {
             turns = turns.chunks(2).filter(|pair| !pair.iter().any(private)).flatten().cloned().collect();
         }
-        if !about_bots {
+        if !about_bots && !self.is_on_a_feature() {
             let is_kept = |pair: &&[Turn]| {
                 pair.last().is_some_and(Turn::is_in_a_skill)
                     || !pair.iter().any(|turn| is_about_bots(&turn.content, &bots))
@@ -357,6 +360,7 @@ Bots you can pass jobs to: {bots} Your dials: {dials}. {}{private}\n\n{}\n{}\nIt
 
     pub fn think_ahead(&mut self, said: &str) {
         self.see_who_it_is();
+        self.follow_the_feature(said);
         let may_begin = !said.is_empty() && !needs_eyes(said) && !self.needs_no_ai(said);
         self.ahead = may_begin.then(|| self.begin(said)).flatten();
     }
@@ -373,7 +377,9 @@ Bots you can pass jobs to: {bots} Your dials: {dials}. {}{private}\n\n{}\n{}\nIt
     ) -> Result<Reply> {
         let now = ZonedDateTime::now();
         self.see_who_it_is();
-        let accepted = self.accepted(said).or_else(|| self.introduced(said)).or_else(|| self.nothing_connected(said));
+        self.follow_the_feature(said);
+        let accepted = self.settle_the_feature(said).or_else(|| self.accepted(said));
+        let accepted = accepted.or_else(|| self.introduced(said)).or_else(|| self.nothing_connected(said));
         let agreed = accepted.is_some();
         let (mut reply, looked) = match accepted {
             Some(accepted) => (accepted, false),
@@ -448,6 +454,8 @@ pub fn excuse(problem: &anyhow::Error) -> String {
     problem.downcast_ref::<Plain>().map_or("But something went wrong with that.".into(), Plain::to_string)
 }
 
+#[cfg(test)]
+mod feature_tests;
 #[cfg(test)]
 mod offer_tests;
 #[cfg(test)]

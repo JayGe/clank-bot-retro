@@ -1,17 +1,21 @@
+pub mod coding;
 pub mod connect;
 pub mod link;
+mod new_link;
 mod owners;
 
+pub use crate::bots::new_link::NewLink;
+use crate::bots::new_link::is_safe;
 use crate::bots::owners::Owners;
-use crate::config::{BotLink, Key};
+use crate::config::BotLink;
 use crate::speech::quoted;
 use crate::{Plain, lock, store};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Mutex;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const MOST_JOBS: usize = 20;
 const REMEMBERED_IN_A_TALK: usize = 6;
@@ -32,6 +36,12 @@ pub enum Status {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Exchange {
+    pub asked: String,
+    pub answered: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Job {
     pub id: String,
     pub bot: String,
@@ -44,9 +54,25 @@ pub struct Job {
     heard: u64,
     #[serde(default)]
     told_at: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    talk: Option<Vec<Exchange>>,
 }
 
 impl Job {
+    fn new(bot: &str, task: &str, talk: Option<Vec<Exchange>>) -> Result<Self> {
+        Ok(Self {
+            id: store::random_hex(8)?,
+            bot: bot.into(),
+            task: task.into(),
+            sent: now(),
+            status: Status::Working(String::new()),
+            untold: false,
+            heard: 0,
+            told_at: 0,
+            talk,
+        })
+    }
+
     fn is_open(&self, now: u64) -> bool {
         !matches!(self.status, Status::Done(_)) && now.saturating_sub(self.sent) < GIVE_UP_AFTER_HOURS * 3600
     }
@@ -79,49 +105,6 @@ impl Post for Web {
     }
 }
 
-pub struct NewLink(BotLink);
-
-impl NewLink {
-    pub fn check_name(name: &str) -> Result<()> {
-        let simple = |letter: char| letter.is_ascii_alphanumeric() || letter == ' ';
-        if name.is_empty() || name.trim() != name || !name.chars().all(simple) || name.eq_ignore_ascii_case("webhook") {
-            return Err(Plain::error("Use only letters, numbers and spaces in a Bot's name."));
-        }
-        Ok(())
-    }
-
-    pub fn read(name: &str, url: &str, key: &str) -> Result<Self> {
-        Self::check_name(name)?;
-        let key = key.trim_start_matches("Authorization:").trim().trim_start_matches("Bearer ").trim();
-        let one_word =
-            |words: &str| !words.is_empty() && !words.contains(|c: char| c.is_whitespace() || "\"'".contains(c));
-        if !is_safe(url) || !one_word(url) {
-            return Err(Plain::error("That isn't the routine's web address. It starts with https://"));
-        }
-        if !one_word(key) || key.starts_with("https://") {
-            return Err(Plain::error("That isn't the routine's key."));
-        }
-        Ok(Self(BotLink { name: name.into(), url: url.into(), key: Key::new(key), owner: None }))
-    }
-
-    pub fn save(&self, settings: &Path) -> Result<()> {
-        let before = match std::fs::read_to_string(settings) {
-            Err(problem) if problem.kind() == std::io::ErrorKind::NotFound => String::new(),
-            other => other?,
-        };
-        let name = self.0.name.to_uppercase().replace(' ', "_");
-        let (url, key) = (format!("GROK_BOT_{name}_URL="), format!("GROK_BOT_{name}_KEY="));
-        let ours = |line: &&str| !line.starts_with(&url) && !line.starts_with(&key);
-        let mut after: String = before.lines().filter(ours).map(|line| format!("{line}\n")).collect();
-        after.push_str(&format!("{url}{}\n{key}{}\n", self.0.url, self.0.key.reveal()));
-        store::write_private(settings, after.as_bytes())
-    }
-}
-
-fn is_safe(url: &str) -> bool {
-    url.starts_with("https://") || url.starts_with("http://127.0.0.1:")
-}
-
 pub type Links = Box<dyn Fn() -> Vec<BotLink> + Send + Sync>;
 
 pub struct Bots {
@@ -130,6 +113,7 @@ pub struct Bots {
     path: PathBuf,
     jobs: Mutex<Vec<Job>>,
     pub owners: Owners,
+    coder_came: Mutex<Option<Instant>>,
 }
 
 pub fn now() -> u64 {
@@ -140,9 +124,24 @@ fn no_such_bot(name: &str) -> anyhow::Error {
     Plain::error(format!("But I don't have a Bot called {name}."))
 }
 
+fn nobody_waits() -> anyhow::Error {
+    Plain::error("But nobody is waiting for that answer any more.")
+}
+
+fn add(jobs: &mut Vec<Job>, job: Job) {
+    jobs.push(job);
+    let now = now();
+    while jobs.len() > MOST_JOBS
+        && let Some(old) = jobs.iter().position(|job| !job.is_open(now))
+    {
+        jobs.remove(old);
+    }
+}
+
 impl Bots {
     pub fn open(links: Links, web: Box<dyn Post>, path: PathBuf) -> Result<Self> {
-        Ok(Self { links, web, jobs: Mutex::new(store::load(&path)?), path, owners: Owners::default() })
+        let (jobs, owners, coder_came) = (Mutex::new(store::load(&path)?), Owners::default(), Mutex::default());
+        Ok(Self { links, web, path, jobs, owners, coder_came })
     }
 
     pub fn names(&self) -> Vec<String> {
@@ -222,35 +221,21 @@ impl Bots {
     fn start(&self, name: &str, task: &str, earlier: &[Value]) -> Result<String> {
         self.refuse_others(name)?;
         let links = self.allowed();
-        if links.is_empty() {
-            return Err(Plain::error("But no Grok Bot is connected yet, so I couldn't send it."));
-        }
         let is_meant = |bot: &&BotLink| bot.name.eq_ignore_ascii_case(name.trim());
-        let bot = links.iter().find(is_meant).ok_or_else(|| no_such_bot(name))?;
+        let Some(bot) = links.iter().find(is_meant) else {
+            let nothing = links.iter().all(BotLink::is_coder);
+            let nothing = nothing.then(|| Plain::error("But no Grok Bot is connected yet, so I couldn't send it."));
+            return Err(nothing.unwrap_or_else(|| no_such_bot(name)));
+        };
+        if bot.is_coder() {
+            return Err(Plain::error(coding::READ_BACK_FIRST));
+        }
         if self.open_jobs().len() >= MOST_JOBS {
             return Err(Plain::error("But my Bots have too many open jobs already."));
         }
-        let id = store::random_hex(8)?;
-        let status = Status::Working(String::new());
-        let job = Job {
-            id: id.clone(),
-            bot: bot.name.clone(),
-            task: task.into(),
-            sent: now(),
-            status,
-            untold: false,
-            heard: 0,
-            told_at: 0,
-        };
-        self.change(|jobs| {
-            jobs.push(job);
-            let now = now();
-            while jobs.len() > MOST_JOBS
-                && let Some(old) = jobs.iter().position(|job| !job.is_open(now))
-            {
-                jobs.remove(old);
-            }
-        })?;
+        let job = Job::new(&bot.name, task, None)?;
+        let id = job.id.clone();
+        self.change(|jobs| add(jobs, job))?;
         let mut body = json!({"job": id, "task": task, "how_to_answer": HOW_TO_ANSWER});
         if !earlier.is_empty() {
             body["earlier_in_this_talk"] = json!(earlier);
@@ -268,8 +253,11 @@ impl Bots {
             Status::Asking(question) => Some((job, question)),
             _ => None,
         }) else {
-            return Err(Plain::error("But nobody is waiting for that answer any more."));
+            return Err(nobody_waits());
         };
+        if job.is_for_the_coder() {
+            return Err(Plain::error(coding::READ_BACK_FIRST));
+        }
         self.refuse_others(&job.bot)?;
         let links = self.allowed();
         let Some(bot) = links.iter().find(|bot| bot.name == job.bot) else {
@@ -362,6 +350,7 @@ impl Bots {
 #[cfg(test)]
 pub mod tests {
     use super::*;
+    use crate::config::Key;
     use std::sync::Arc;
 
     #[derive(Clone)]
@@ -414,30 +403,6 @@ pub mod tests {
     }
 
     #[test]
-    fn a_new_bot_is_saved_privately_and_keeps_the_other_settings() {
-        use std::os::unix::fs::PermissionsExt;
-        let folder = tempfile::tempdir().unwrap();
-        let settings = folder.path().join(".env");
-        std::fs::write(&settings, "# mine\nXAI_API_KEY=abc\nGROK_BOT_MY_INBOX_KEY=old").unwrap();
-        for key in ["first", "Authorization: Bearer second"] {
-            NewLink::read("my inbox", "https://example.test/hook?a=b", key).unwrap().save(&settings).unwrap();
-        }
-        let text = std::fs::read_to_string(&settings).unwrap();
-        assert_eq!(
-            text,
-            "# mine\nXAI_API_KEY=abc\nGROK_BOT_MY_INBOX_URL=https://example.test/hook?a=b\nGROK_BOT_MY_INBOX_KEY=second\n"
-        );
-        let found = crate::config::Config::from_settings(folder.path(), &crate::config::Settings::parse(&text)).bots;
-        assert_eq!((found[0].name.as_str(), found[0].key.reveal()), ("my inbox", "second"));
-        assert_eq!(std::fs::metadata(&settings).unwrap().permissions().mode() & 0o077, 0);
-        for (name, url, key) in
-            [("a=b", "https://x", "k"), ("a", "http://x", "k"), ("a", "https://x", ""), ("a", "https://x", "a\nB=1")]
-        {
-            assert!(NewLink::read(name, url, key).is_err());
-        }
-    }
-
-    #[test]
     fn a_question_gets_one_reply_with_the_same_job() {
         let folder = tempfile::tempdir().unwrap();
         let (bots, web) = bots(&folder, "https://example.test");
@@ -484,16 +449,7 @@ pub mod tests {
         let (unsafe_link, web) = bots(&folder, "http://example.test");
         assert!(unsafe_link.send("finance", "x").is_err());
         assert!(lock(&web.1).is_empty() && unsafe_link.open_jobs().is_empty());
-        let job = |sent| Job {
-            id: "a".into(),
-            bot: "b".into(),
-            task: "t".into(),
-            sent,
-            status: Status::Working(String::new()),
-            untold: false,
-            heard: 0,
-            told_at: 0,
-        };
+        let job = |sent| Job { sent, ..Job::new("b", "t", None).unwrap() };
         assert!(job(1000).is_open(1000 + 23 * 3600) && !job(1000).is_open(1000 + 25 * 3600));
     }
 }

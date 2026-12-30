@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 
 pub const HOME: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
+pub const CODER: &str = "coder";
+
 #[derive(Clone, PartialEq, Eq)]
 pub struct Key(String);
 
@@ -50,6 +52,16 @@ pub struct BotLink {
     pub url: String,
     pub key: Key,
     pub owner: Option<String>,
+}
+
+impl BotLink {
+    pub fn coder(owner: &str) -> Self {
+        Self { name: CODER.into(), url: String::new(), key: Key::new(""), owner: Some(owner.into()) }
+    }
+
+    pub fn is_coder(&self) -> bool {
+        self.url.is_empty()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -142,7 +154,9 @@ impl Settings {
             };
             (!url.is_empty()).then(|| BotLink { name, url: url.clone(), key: Key::new(key), owner })
         });
-        named.collect()
+        let coder = self.get("CLANK_CODER_OWNER").map(BotLink::coder);
+        let is_kept = |bot: &BotLink| coder.is_none() || !bot.name.eq_ignore_ascii_case(CODER);
+        named.filter(is_kept).chain(coder.clone()).collect()
     }
 }
 
@@ -343,5 +357,15 @@ CLANK_FRIEND_PIP_URL=v\nCLANK_FRIEND_PIP_KEY=hidden-one\nCLANK_FRIEND_LOST_URL=w
         let names: Vec<_> = found.bots.iter().map(|bot| bot.name.as_str()).collect();
         assert_eq!(names, ["my inbox", "finance"]);
         assert_eq!((&found.bots[0].owner, found.bots[1].owner.as_deref()), (&None, Some("Sam")));
+    }
+
+    #[test]
+    fn the_coder_is_there_only_with_an_owner_and_no_other_bot_takes_its_name() {
+        let grok = "GROK_BOT_CODER_URL=u\nGROK_BOT_CODER_KEY=k\n";
+        let coders = |text: &str| config(text).bots.iter().map(BotLink::is_coder).collect::<Vec<_>>();
+        assert_eq!((coders(""), coders("CLANK_CODER_OWNER=\n")), (vec![], vec![]));
+        assert_eq!(coders(grok), [false], "a Grok Bot of that name goes on as before");
+        let both = config(&format!("{grok}CLANK_CODER_OWNER=Sam\n")).bots;
+        assert_eq!(both, [BotLink::coder("Sam")]);
     }
 }

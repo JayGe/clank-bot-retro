@@ -434,7 +434,7 @@ impl Robot {
     fn show_card(&mut self, card: Card, aloud: bool, job: Option<&str>) -> Result<()> {
         let line = lock(&self.shared.view).line.clone();
         let expected = self.mind.was_expecting(job) && line.is_some();
-        let words = if expected && line.is_some_and(|bot| title(&bot) == card.title) {
+        let mut words = if expected && line.is_some_and(|bot| title(&bot) == card.title) {
             card.text.clone()
         } else {
             format!("{}. {}", card.title, card.text)
@@ -444,6 +444,7 @@ impl Robot {
             view.caption.clear();
         });
         if let Some(job) = job {
+            words += &self.brain.how_to_answer(job);
             self.brain.bots.told(job)?;
         }
         self.mind.shown = (!aloud).then(Instant::now);

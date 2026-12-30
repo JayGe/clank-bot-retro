@@ -2,6 +2,7 @@ use crate::brain::excuse;
 use crate::brain::introductions::name_in;
 use crate::brain::memory::{Role, Turn};
 use crate::brain::topics::{agrees, number_in, skips, town_in};
+use crate::config::CODER;
 use crate::lock;
 use crate::robot::mind::Welcome;
 use crate::robot::{PATIENCE, Robot};
@@ -202,7 +203,7 @@ Then I know you, and strangers learn nothing about you."
         let me = &self.brain.character.name;
         let start =
             if self.wake { format!("Say \"Hey {me}\", then just talk.") } else { "Press my button, then talk.".into() };
-        let bot = self.brain.bots.names().first().cloned();
+        let bot = self.brain.bots.names().into_iter().find(|bot| bot != CODER);
         let bot =
             bot.map(|bot| format!(" Your {bot} works for me now: ask me to put you through.")).unwrap_or_default();
         let words = format!(
