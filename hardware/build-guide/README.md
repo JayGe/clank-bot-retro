@@ -89,9 +89,9 @@ Still need the parts? See [parts, tools and printing](../README.md).
 ![Melt in the brass inserts](05-melt-in-the-brass-inserts.gif)
 
 1. Stand an insert in its hole, narrow end down.
-2. Iron at about 230 °C. Rest it on the brass. Do not push.
+2. Iron at about 230 °C. Rest it on the brass. Do not push. Can't set yours? It runs far hotter: touch the brass for two seconds, lift, look, and touch again.
 3. Stop when it is level. Let it cool before you touch it.
-4. 16 big ones (M3): four each in body, crown, frame and head front.
+4. 16 big ones (M3): four each in body, crown, frame and head front. Lay the frame flat side up, with its raised rings on the table. Its holes go right through, so stop when the brass is level.
 5. 9 small ones (M2.5): four in the crown, four in the body, one in the neck.
 
 > Keep the Pi and screen away from the iron. Try one insert in a spare print first. The model has 4.2 mm holes for M3 and 3.2 mm holes for M2.5, and inserts differ between sellers. In the body, two small ones hold the button plate and two hold the power socket plate. Two small holes in the crown stay empty.
