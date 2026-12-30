@@ -1,9 +1,13 @@
+mod acts;
 mod canvas;
 pub mod desk;
 mod eyes;
+mod games;
+mod marks;
 pub mod remote;
 pub mod window;
 
+pub use crate::face::acts::{ACTS, Act, Kind};
 use crate::face::canvas::{Area, BLACK, Bent, CORAL, GREEN, GREY, RED, Rgb, SOFT, WHITE, Word};
 pub use crate::face::canvas::{Canvas, SCREEN};
 use crate::face::eyes::{Eyes, Place, is_guilty};
@@ -34,9 +38,18 @@ impl Face {
         Self(Eyes::new(accent))
     }
 
+    pub fn play(&mut self, act: &'static Act, pick: f32, now: f32) {
+        self.0.play(act, pick, now);
+    }
+
+    pub fn stop(&mut self) {
+        self.0.stop();
+    }
+
     pub fn draw(&mut self, canvas: &mut Canvas, view: &View, now: f32) {
         canvas.clear(BLACK);
         if view.rest != Rest::Awake {
+            self.0.sleep();
             return asleep(canvas, view);
         }
         let corner = Place { x: 590.0, y: 578.0, scale: 0.34, toward: Some((-60.0, -40.0)) };

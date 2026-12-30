@@ -1,9 +1,9 @@
+use crate::face::acts::Act;
 use crate::face::canvas::{Bent, Canvas, Rgb, WHITE};
+use crate::face::marks::{ASLEEP, EASE, GUILTY, LISTENING, Look, Mark, Marks, PILL, both, brow, mood};
 use crate::state::{Company, Mood, Phase, View};
 use std::f32::consts::PI;
 
-const WIDE: f32 = 100.0;
-const EASE: f32 = 0.22;
 const BARELY: f32 = 0.05;
 const PER_DEGREE: f32 = 2.4;
 const FARTHEST: (f32, f32) = (84.0, 32.0);
@@ -11,59 +11,6 @@ const GLANCE_SECONDS: f32 = 2.7;
 const HOP_SECONDS: f32 = 0.42;
 const HOPS: f32 = 5.0;
 const LINES: f32 = 4.0;
-
-#[derive(Clone, Copy)]
-struct Mark {
-    x: f32,
-    y: f32,
-    across: f32,
-    down: f32,
-    bend: f32,
-    thick: f32,
-}
-
-type Marks = [Mark; 2];
-
-impl Mark {
-    fn toward(self, goal: Self, ease: f32) -> Self {
-        let mix = |from: f32, to: f32| from + (to - from) * ease;
-        Self {
-            x: mix(self.x, goal.x),
-            y: mix(self.y, goal.y),
-            across: mix(self.across, goal.across),
-            down: mix(self.down, goal.down),
-            bend: mix(self.bend, goal.bend),
-            thick: mix(self.thick, goal.thick),
-        }
-    }
-}
-
-fn mood(mood: Mood, side: f32) -> Mark {
-    let pill = Mark { x: side * 78.0, y: 0.0, across: 16.0, down: -112.0, bend: 0.0, thick: 84.0 };
-    let wide = Mark { x: side * WIDE, ..pill };
-    match mood {
-        Mood::Neutral => pill,
-        Mood::Curious if side > 0.0 => Mark { y: -20.0, down: -150.0, ..pill },
-        Mood::Curious => Mark { down: -76.0, ..pill },
-        Mood::Surprised => Mark { x: side * 106.0, across: 0.0, down: -16.0, thick: 150.0, ..pill },
-        Mood::Happy => Mark { across: 112.0, down: 0.0, bend: -70.0, thick: 44.0, ..wide },
-        Mood::Love => Mark { across: 116.0, down: 0.0, bend: -92.0, thick: 60.0, ..wide },
-        Mood::Sad => Mark { y: 26.0, across: 84.0, down: side * 50.0, bend: -14.0, thick: 54.0, ..wide },
-        Mood::Offended => Mark { across: 92.0, down: side * -56.0, thick: 62.0, ..wide },
-        Mood::Smug => Mark { y: side * -9.0, across: 88.0, down: -8.0, thick: 54.0, ..wide },
-        Mood::Sleepy => Mark { y: 34.0, across: 100.0, down: 0.0, bend: 34.0, thick: 26.0, ..wide },
-    }
-}
-
-fn guilty(side: f32) -> Mark {
-    Mark { x: side * 68.0, y: 24.0, across: 0.0, down: -26.0, bend: 0.0, thick: 74.0 }
-}
-
-fn brow(eye: Mark, raised: f32) -> Mark {
-    let side = eye.x.signum();
-    let y = eye.y - 72.0 - 28.0 * raised;
-    Mark { x: eye.x + side * 8.0, y, across: 62.0, down: side * 38.0, bend: -6.0, thick: 24.0 * raised }
-}
 
 pub(super) fn is_guilty(view: &View) -> bool {
     view.phase == Phase::Idle && !view.muted && view.card.is_none() && view.guilt.is_some()
@@ -75,27 +22,23 @@ fn is_busy(view: &View) -> bool {
 
 fn pose(view: &View) -> Marks {
     if is_guilty(view) {
-        return [guilty(-1.0), guilty(1.0)];
+        return both(GUILTY);
     }
     if is_busy(view) {
-        return [-1.0, 1.0].map(|side| Mark {
-            x: side * 62.0,
-            across: 32.0,
-            down: -6.0,
-            thick: 46.0,
-            ..mood(Mood::Neutral, side)
-        });
+        return both(Mark { x: 62.0, across: 32.0, down: -6.0, thick: 46.0, ..PILL });
     }
     if view.phase == Phase::Listening {
-        return [-1.0, 1.0].map(|side| Mark { x: side * 86.0, across: 0.0, thick: 100.0, ..mood(Mood::Neutral, side) });
+        return both(LISTENING);
     }
     if view.phase == Phase::Idle && view.muted {
-        return [-1.0, 1.0].map(|side| Mark { across: 44.0, down: 0.0, thick: 60.0, ..mood(Mood::Neutral, side) });
+        return both(Mark { across: 44.0, down: 0.0, thick: 60.0, ..PILL });
     }
-    let mood = if view.phase == Phase::Looking { Mood::Neutral } else { view.mood };
     let bored = view.phase == Phase::Idle && view.company == Company::Bored;
-    let mood = if bored { Mood::Sleepy } else { mood };
-    [self::mood(mood, -1.0), self::mood(mood, 1.0)]
+    mood(match view.phase {
+        _ if bored => Mood::Sleepy,
+        Phase::Looking => Mood::Neutral,
+        _ => view.mood,
+    })
 }
 
 fn reading(now: f32) -> (f32, f32) {
@@ -146,11 +89,39 @@ pub(super) struct Eyes {
     guilt: f32,
     next_blink: f32,
     blink_from: f32,
+    act: Option<Playing>,
+}
+
+struct Playing {
+    act: &'static Act,
+    from: f32,
+    pick: f32,
 }
 
 impl Eyes {
     pub fn new(accent: Rgb) -> Self {
-        Self { accent, marks: None, gaze: (0.0, 0.0), guilt: 0.0, next_blink: 0.0, blink_from: f32::MIN }
+        Self { accent, marks: None, gaze: (0.0, 0.0), guilt: 0.0, next_blink: 0.0, blink_from: f32::MIN, act: None }
+    }
+
+    pub fn play(&mut self, act: &'static Act, pick: f32, now: f32) {
+        self.act = Some(Playing { act, from: now, pick });
+    }
+
+    pub fn stop(&mut self) {
+        self.act = None;
+    }
+
+    pub fn sleep(&mut self) {
+        self.marks = Some(both(ASLEEP));
+        self.gaze = (0.0, 0.0);
+    }
+
+    fn look(&mut self, now: f32) -> Option<Look> {
+        let look = self.act.as_ref().and_then(|playing| (playing.act.look)(now - playing.from, playing.pick));
+        if look.is_none() {
+            self.stop();
+        }
+        look
     }
 
     fn open(&mut self, now: f32) -> f32 {
@@ -165,13 +136,17 @@ impl Eyes {
     }
 
     pub fn draw(&mut self, canvas: &mut Canvas, view: &View, now: f32, place: &Place) {
-        let goal = pose(view);
+        let look = self.look(now);
+        let goal = look.as_ref().map_or_else(|| pose(view), |look| look.marks);
+        let ease = look.as_ref().map_or(EASE, |look| look.ease);
         let marks = self.marks.map_or(goal, |from| {
             let mut index = 0..;
-            from.map(|mark| index.next().map_or(mark, |index: usize| mark.toward(goal[index], EASE)))
+            from.map(|mark| index.next().map_or(mark, |index: usize| mark.toward(goal[index], ease)))
         });
         self.marks = Some(marks);
-        let toward = if is_busy(view) {
+        let toward = if let Some(look) = &look {
+            look.gaze
+        } else if is_busy(view) {
             let (across, line) = reading(now);
             (across, line + page(view, place))
         } else {
@@ -179,7 +154,8 @@ impl Eyes {
         };
         self.gaze.0 += (toward.0 - self.gaze.0) * EASE;
         self.gaze.1 += (toward.1 - self.gaze.1) * EASE;
-        let open = self.open(now);
+        let blink = self.open(now);
+        let open = look.as_ref().and_then(|look| look.open).unwrap_or(blink);
         let loud = match view.phase {
             Phase::Speaking => view.loudness.clamp(0.0, 1.0),
             Phase::Listening => view.loudness.clamp(0.0, 1.0) / 3.0,
@@ -187,12 +163,18 @@ impl Eyes {
         };
         self.guilt += (if is_guilty(view) { 1.0 } else { 0.0 } - self.guilt) * EASE;
         let color = if view.mood == Mood::Love && !is_busy(view) && !is_guilty(view) { self.accent } else { WHITE };
-        for mark in marks {
+        let moves = look.as_ref().map_or([1.0, 1.0], |look| look.loud);
+        for (mark, moves) in marks.into_iter().zip(moves) {
+            let loud = loud * moves;
             let shape = self.shape(mark, place, loud);
             canvas.bent(&Bent { open: open * (1.0 + 0.3 * loud), ..shape }, color);
             if self.guilt > BARELY {
                 canvas.bent(&self.shape(brow(mark, self.guilt), place, loud), color);
             }
+        }
+        if let Some(ball) = look.and_then(|look| look.ball) {
+            let (x, y) = (place.x + ball.x * place.scale, place.y + ball.y * place.scale);
+            canvas.circle(x, y, ball.wide / 2.0 * place.scale, WHITE, None);
         }
     }
 
@@ -213,6 +195,7 @@ impl Eyes {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::face::acts::{ACTS, Kind};
     use crate::face::canvas::SCREEN;
 
     fn lit(phase: Phase, loudness: f32) -> Vec<(usize, usize)> {
@@ -298,5 +281,89 @@ mod tests {
             assert!(moved < 50.0, "jumped {moved} at frame {frame}");
             last = Some(now);
         }
+    }
+
+    fn dots(mark: &Mark, open: f32) -> Vec<(f32, f32, f32)> {
+        let along = (0..=12).map(|step| step as f32 / 12.0);
+        let at = |t: f32| {
+            let (x, y) = (mark.across * (t - 0.5), mark.down * (t - 0.5) + 2.0 * t * (1.0 - t) * mark.bend);
+            (mark.x + x, mark.y + y * open, mark.thick / 2.0)
+        };
+        along.map(at).collect()
+    }
+
+    fn seen(act: &'static Act, phase: Phase, pick: f32, mut check: impl FnMut(f32, &Eyes, Option<Look>)) {
+        let mut canvas = Canvas::new(SCREEN, 0.1).unwrap();
+        let mut eyes = Eyes::new(WHITE);
+        let place = Place { x: 360.0, y: 290.0, scale: 1.3, toward: None };
+        let view = View { phase, loudness: 0.5, ..View::default() };
+        eyes.draw(&mut canvas, &view, 1.0, &place);
+        eyes.play(act, pick, 1.0);
+        for frame in 0..800 {
+            let t = frame as f32 / 30.0;
+            eyes.draw(&mut canvas, &view, 1.0 + t, &place);
+            check(t, &eyes, (act.look)(t, pick));
+        }
+    }
+
+    #[test]
+    fn every_act_ends_stays_in_its_place_and_never_jumps() {
+        let mut wrong = Vec::new();
+        for (act, pick) in ACTS.iter().flat_map(|act| [0.0, 0.2, 0.4, 0.6, 1.0].map(|pick| (act, pick))) {
+            let speaks = act.kind == Kind::Expression;
+            assert!(speaks || !act.runs(25.0, pick), "{} never ends", act.name);
+            let mut last = None::<Marks>;
+            let phase = if speaks { Phase::Speaking } else { Phase::Idle };
+            seen(act, phase, pick, |t, eyes, look| {
+                let (Some(look), marks) = (look, eyes.marks.unwrap()) else { return };
+                let (loud, open) = if speaks { (13.0, 1.15) } else { (0.0, 1.0) };
+                let [left, right] = [0, 1].map(|side| dots(&marks[side], open));
+                let ball = look.ball.map(|ball| (ball.x - eyes.gaze.0, ball.y - eyes.gaze.1, ball.wide / 2.0));
+                for (x, y, r) in left.iter().chain(&right) {
+                    let (x, y) = (360.0 + 1.3 * (x + eyes.gaze.0), 290.0 + 1.3 * (y + eyes.gaze.1 - loud));
+                    let (r, tall) = (1.3 * r, 1.3 * r * open);
+                    let (top, floor) =
+                        if ["Pong", "Corner"].contains(&act.name) { (-0.5, 521.0) } else { (60.0, 500.0) };
+                    if x - r < -0.5 || x + r > 725.0 || y - tall < top || y + tall > floor {
+                        wrong.push(format!("{} at {t:.2}: {x:.0},{y:.0} with {r:.0} leaves its place", act.name));
+                    }
+                }
+                let near = |a: &[(f32, f32, f32)], b: &[(f32, f32, f32)]| {
+                    let gaps = a.iter().flat_map(|a| b.iter().map(|b| (a.0 - b.0).hypot(a.1 - b.1) - a.2 - b.2));
+                    gaps.fold(f32::MAX, f32::min)
+                };
+                let gap = near(&left, &right);
+                if gap < if act.name == "Pebbles" { 2.0 } else { 8.0 } {
+                    wrong.push(format!("{} at {t:.2}: the marks are {gap:.0} apart", act.name));
+                }
+                let touch = ball.map_or(1.0, |ball| near(&[ball], &left).min(near(&[ball], &right)));
+                if touch < -6.0 {
+                    wrong.push(format!("{} at {t:.2}: the ball is {touch:.0} inside a mark", act.name));
+                }
+                let moved = last.map_or(0.0, |last| (last[0].down - marks[0].down).abs());
+                if moved >= 50.0 {
+                    wrong.push(format!("{} at {t:.2}: jumps {moved:.0}", act.name));
+                }
+                last = Some(marks);
+            });
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    #[test]
+    fn a_stopped_act_is_gone_in_the_same_frame() {
+        let drawn = |stop: bool| {
+            let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
+            let mut eyes = Eyes::new(WHITE);
+            let place = Place { x: 360.0, y: 290.0, scale: 1.3, toward: None };
+            eyes.play(ACTS.iter().find(|act| act.name == "Keep-up").unwrap(), 0.0, 1.0);
+            if stop {
+                eyes.stop();
+            }
+            eyes.draw(&mut canvas, &View::default(), 2.4, &place);
+            let pixels: Vec<u32> = canvas.pixels().collect();
+            pixels[..150 * 720].iter().filter(|pixel| **pixel != 0).count()
+        };
+        assert!(drawn(false) > 100 && drawn(true) == 0);
     }
 }

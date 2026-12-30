@@ -1,6 +1,6 @@
 use super::*;
 use crate::faults::Step;
-use crate::state::Mood;
+use crate::state::{Company, Mood};
 use std::sync::Arc;
 use tiny_skia::Pixmap;
 
@@ -244,4 +244,21 @@ fn he_looks_guilty_only_while_nothing_else_is_going_on() {
     states.push(("muted".into(), View { muted: true, ..View::default() }));
     let changed: Vec<_> = states.iter().filter(|(_, view)| changes(view)).map(|(name, _)| name).collect();
     assert!(states.len() > 40 && changed.is_empty(), "guilt shows over: {changed:?}");
+}
+
+#[test]
+fn no_game_covers_the_time_the_weather_or_the_camera_sign() {
+    let (clock, weather) = ("12:45 PM".into(), "102°  mixed weather".into());
+    let view = View { company: Company::Bored, watching: true, clock, weather, ..View::default() };
+    let mut canvas = Canvas::new(SCREEN, 0.25).unwrap();
+    Face::default().draw(&mut canvas, &view, 1.0);
+    let words: Vec<u32> = canvas.pixels().skip(131 * 180).collect();
+    for (act, pick) in ACTS.iter().filter(|act| act.kind == Kind::Bored).flat_map(|act| [(act, 0.0), (act, 0.7)]) {
+        let mut face = Face::default();
+        face.play(act, pick, 1.0);
+        for frame in (0..600).take_while(|frame| act.runs(*frame as f32 / 30.0, pick)) {
+            face.draw(&mut canvas, &view, 1.0 + frame as f32 / 30.0);
+            assert!(canvas.pixels().skip(131 * 180).eq(words.iter().copied()), "{} at frame {frame}", act.name);
+        }
+    }
 }
