@@ -1,6 +1,6 @@
 use super::{Brain, Reply, excuse, parse};
 use crate::brain::memory::{Role, Turn};
-use crate::brain::topics::{asks_to_remember, asks_to_switch, names_a_bot};
+use crate::brain::topics::{asks_to_remember, asks_to_switch, is_stuck, names_a_bot};
 use crate::speech::quoted;
 use anyhow::Result;
 
@@ -35,7 +35,7 @@ or, for a light, [house: name | 40]. You can't see whether they are on. You can 
 
     pub(super) fn cannot_switch(&self, said: &str) -> bool {
         let nothing = self.house.names().is_empty() && self.gadgets.rule().is_empty();
-        nothing && !self.follows_up && asks_to_switch(said) && !names_a_bot(said, &self.bots.names())
+        nothing && !self.follows_up && !is_stuck(said) && asks_to_switch(said) && !names_a_bot(said, &self.bots.names())
     }
 
     pub(super) fn nothing_connected(&self, said: &str) -> Option<Reply> {

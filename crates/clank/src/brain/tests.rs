@@ -17,6 +17,19 @@ impl Ai for Scripted {
         lock(&self.1).push((system.into(), turns.to_vec(), photo.is_some()));
         Ok(lock(&self.0).remove(0).into())
     }
+
+    fn ask_aloud(
+        &self,
+        system: &str,
+        turns: &[Turn],
+        photo: Option<&[u8]>,
+        hear: &mut dyn FnMut(&str),
+    ) -> Result<String> {
+        let whole = self.ask(system, turns, photo)?;
+        whole.char_indices().for_each(|(at, _)| hear(&whole[..at]));
+        anyhow::ensure!(!whole.contains("[breaks]"), "it broke off");
+        Ok(whole)
+    }
 }
 
 pub(super) fn brain(folder: &tempfile::TempDir, answers: &[&'static str]) -> (Brain, Calls) {

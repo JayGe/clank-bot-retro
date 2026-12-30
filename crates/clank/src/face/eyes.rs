@@ -5,7 +5,7 @@ use std::f32::consts::PI;
 const WIDE: f32 = 100.0;
 const EASE: f32 = 0.22;
 const PER_DEGREE: f32 = 2.4;
-const FARTHEST: (f32, f32) = (84.0, 44.0);
+const FARTHEST: (f32, f32) = (84.0, 32.0);
 const GLANCE_SECONDS: f32 = 2.7;
 const BUSY_GLANCE_SECONDS: f32 = 0.9;
 

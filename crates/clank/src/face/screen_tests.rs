@@ -144,8 +144,10 @@ fn text_never_touches_his_eyes() {
     let mut touched = Vec::new();
     for (name, view) in states().into_iter().filter(|(_, view)| view.rest == Rest::Awake) {
         for (word, mood) in Mood::ALL {
-            if touches_his_eyes(&View { mood, loudness: 1.0, ..view.clone() }) {
-                touched.push(format!("{name}, {word}"));
+            for toward in [None, Some((-30.0, -25.0)), Some((30.0, -25.0)), Some((0.0, 25.0))] {
+                if touches_his_eyes(&View { mood, loudness: 1.0, toward, ..view.clone() }) {
+                    touched.push(format!("{name}, {word}, toward {toward:?}"));
+                }
             }
         }
     }

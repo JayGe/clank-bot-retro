@@ -246,7 +246,24 @@ fn asks_what_this_is(said: &str) -> bool {
     !asks_why && ["is this", "are these", "whats this", "whos this"].iter().any(|words| kept.contains(words))
 }
 
+pub fn is_stuck(said: &str) -> bool {
+    let kept = simple(said);
+    let ways =
+        ["stuck", "dont know why", "do not know why", "doesnt work", "does not work", "cant decide", "cannot decide"];
+    ways.iter().any(|words| kept.contains(words))
+}
+
+fn negations(said: &str) -> usize {
+    let no = ["no", "not", "never", "nobody", "nothing", "none", "neither", "nor", "without", "cannot"];
+    let said = said.to_lowercase().replace('’', "'");
+    let words = said.split(|letter: char| !letter.is_alphanumeric() && letter != '\'');
+    words.filter(|word| no.contains(word) || word.ends_with("n't")).count()
+}
+
 pub fn told_us(said: &str, fact: &str) -> bool {
+    if negations(fact) < negations(said) {
+        return false;
+    }
     let (said, fact) = (simple(said), simple(fact));
     let heard = |word: &str| {
         let start: String = word.chars().take(4).collect();

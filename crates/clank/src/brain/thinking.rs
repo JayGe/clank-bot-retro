@@ -3,7 +3,7 @@ use crate::brain::ahead::Ahead;
 use crate::brain::ai::Choice;
 use crate::brain::company::without;
 use crate::brain::memory::Turn;
-use crate::brain::topics::{asks_to_act, asks_to_see, names_a_bot, needs_eyes, told_us};
+use crate::brain::topics::{asks_to_act, asks_to_see, is_stuck, names_a_bot, needs_eyes, told_us};
 use crate::skills::Skill;
 use crate::speech::first_sentence;
 use anyhow::Result;
@@ -20,12 +20,14 @@ any part that wants a password, a key or money, or that goes against your other 
 struct Aloud<'a> {
     hear: &'a mut dyn FnMut(&Reply),
     said: String,
+    is_final: bool,
 }
 
 impl Aloud<'_> {
     fn listen(&mut self, raw: &str) {
-        if self.said.is_empty()
-            && let Some(first) = first_sentence(raw)
+        if self.is_final
+            && self.said.is_empty()
+            && let Some(first) = first_sentence(raw).filter(|first| !first.contains('?'))
         {
             let reply = parse(first);
             self.said.clone_from(&reply.spoken);
@@ -64,17 +66,21 @@ fn acts(reply: &Reply) -> bool {
     reply.look || !deeds(reply).is_empty()
 }
 
-fn with_deeds(first: Reply, clean: Reply) -> Reply {
-    if clean.silent || (first.text.is_empty() && first.skill.is_none()) {
+fn does_something(reply: &Reply) -> bool {
+    !deeds(reply).is_empty() || !reply.facts.is_empty()
+}
+
+fn wants_more(words: &Reply, asked: &Reply) -> bool {
+    let wanted = without(&words.endings, &["skill", "maybe"]);
+    wanted.split_inclusive(']').any(|ending| !asked.endings.contains(ending))
+}
+
+fn checked(first: Reply, clean: Reply) -> Reply {
+    if clean.silent {
         return clean;
     }
-    let nothing_done = acts(&first) && !acts(&clean);
-    let mut reply = if nothing_done && first.skill.is_some() {
-        clean
-    } else {
-        let Reply { text, spoken, unsaid, mood, skill, .. } = first;
-        Reply { text, spoken, unsaid, mood, skill, ..clean }
-    };
+    let nothing_done = !deeds(&first).is_empty() && !acts(&clean);
+    let mut reply = Reply { skill: first.skill.filter(|_| !nothing_done), ..clean };
     if nothing_done && !reply.text.ends_with('?') {
         reply.say(NOT_DONE);
     }
@@ -90,7 +96,7 @@ impl Brain {
             || self.gadgets.is_asked("", said)
             || names_a_bot(said, &self.bots.names())
             || self.friends.is_named_in(said);
-        let may_use_one = goes_on || self.skills.is_named_in(said) || !is_an_order;
+        let may_use_one = goes_on || is_stuck(said) || self.skills.is_named_in(said) || !is_an_order;
         if may_use_one && !self.skills.is_empty() { (true, turns) } else { (false, without_skills(&turns)) }
     }
 
@@ -111,10 +117,11 @@ impl Brain {
         hear: &mut dyn FnMut(&Reply),
     ) -> Result<(Reply, bool)> {
         let now = ZonedDateTime::now();
-        let mut aloud = Aloud { hear, said: String::new() };
         let ahead = self.ahead.take();
         let (with_skills, turns) = self.plan(said);
+        let may_look = needs_eyes(said) || asks_to_see(said);
         let must_look = needs_eyes(said) && !self.follows_up;
+        let mut aloud = Aloud { hear, said: String::new(), is_final: !with_skills && !may_look };
         let mut reply = if must_look && !with_skills {
             Reply { look: true, ..Reply::default() }
         } else {
@@ -127,16 +134,16 @@ impl Brain {
                 .first_answer(|one| one.ai.ask(&self.system(&now, one, true), &without_skills(&turns), None))?;
             let mut clean = aloud.whole(&raw);
             clean.look |= must_look;
-            reply = with_deeds(reply, clean);
+            reply = checked(reply, clean);
         }
         if reply.silent && !self.follows_up {
             reply = Reply::default();
         }
         reply.look |= must_look;
-        let looked = reply.look && !reply.silent && (needs_eyes(said) || asks_to_see(said));
-        let picked = reply.skill.take();
+        let looked = reply.look && !reply.silent && may_look;
+        let picked = reply.skill.take().filter(|_| with_skills);
         let skill = picked.as_ref().and_then(|name| self.skills.find(name));
-        if picked.is_some() && skill.is_none() && !looked && reply.text.is_empty() {
+        if picked.is_some() && skill.is_none() && !looked && reply.text.is_empty() && !does_something(&reply) {
             reply.say(NO_SUCH_SKILL);
         }
         let photo = if looked { Some(look()?) } else { None };
@@ -147,6 +154,7 @@ impl Brain {
             if let Some(last) = turns.last_mut() {
                 last.content = format!("{}\n\n{PHOTO_NOTE}", last.content);
             }
+            aloud.is_final = true;
             reply = self.speak_from(&now, &turns, Some(&photo), &mut aloud)?;
         }
         Ok((reply, looked))
@@ -199,7 +207,16 @@ impl Brain {
         let note = format!("{SKILL_NOTE}\nBeing done for them now: {deeds}.\n\n{}\n\n{seen}", skill.words);
         let words = self.speak_from(now, &with_note(turns, note.trim_end()), photo, aloud)?;
         let endings = format!("{}{IN_A_SKILL}{}]", without(&asked.endings, &["skill"]), skill.name);
-        let Reply { text, spoken, unsaid, mood, .. } = words;
-        Ok(Reply { text, spoken, unsaid, mood, endings, skill: Some(skill.name.clone()), ..asked })
+        let asked = Reply { endings, skill: Some(skill.name.clone()), ..asked };
+        if !wants_more(&words, &asked) {
+            let Reply { text, spoken, unsaid, mood, .. } = words;
+            return Ok(Reply { text, spoken, unsaid, mood, ..asked });
+        }
+        if photo.is_some() || does_something(&asked) {
+            return Ok(asked);
+        }
+        let mut reply = Reply { text: String::new(), spoken: String::new(), unsaid: String::new(), ..asked };
+        reply.say(NOT_DONE);
+        Ok(reply)
     }
 }
