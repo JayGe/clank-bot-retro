@@ -1,3 +1,5 @@
+#![deny(clippy::print_stdout, clippy::print_stderr)]
+
 pub mod agent;
 pub mod harness;
 pub mod robot;
@@ -7,7 +9,7 @@ pub mod work;
 
 use crate::bots::Status;
 use crate::coder::agent::{Agent, Why};
-use crate::coder::harness::{Ending, Harness, Room};
+use crate::coder::harness::{Ending, Harness, Room, show};
 use crate::coder::robot::{Job, MOST_QUESTIONS, Robot};
 use crate::coder::work::{Project, Worktree};
 use crate::config::Config;
@@ -35,6 +37,12 @@ struct State {
     day: String,
     today: usize,
     work: Option<Work>,
+}
+
+impl State {
+    fn save(&self, data: &Path) -> Result<()> {
+        store::write_private(&data.join("coder.json"), &serde_json::to_vec_pretty(self)?)
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -81,7 +89,8 @@ impl Helper {
         let (harness, project) = (Harness::read(&place.with)?, Project::open(&place.folder)?);
         let data = config.data("");
         std::fs::create_dir_all(&data)?;
-        let only_one = File::create(data.join("coder.turn"))?;
+        std::fs::create_dir_all(jobs)?;
+        let only_one = File::create(jobs.join(".only-one"))?;
         only_one.try_lock().map_err(|_| Plain::error("clank coder is already running."))?;
         let robot = match &place.robot {
             Some(robot) => Robot::over_ssh(robot)?,
@@ -110,13 +119,16 @@ impl Helper {
         if let Some(agent) = work.agent.take() {
             agent.end_leftover();
         }
+        if let Some(worktree) = &work.worktree {
+            agent::end_strays(&worktree.folder);
+        }
         self.finish(&mut work, "It was interrupted, because your computer or the helper stopped.", false);
         self.keep(Some(work))
     }
 
     fn keep(&mut self, work: Option<Work>) -> Result<()> {
         self.state.work = work;
-        store::write_private(&self.data.join("coder.json"), &serde_json::to_vec_pretty(&self.state)?)
+        self.state.save(&self.data)
     }
 
     pub fn run(&mut self) -> Result<()> {
@@ -147,8 +159,8 @@ impl Helper {
     fn tell_the_window(&mut self, problem: Option<&anyhow::Error>) {
         if self.is_away.replace(problem.is_some()) != Some(problem.is_some()) {
             match problem {
-                Some(problem) => println!("Clank isn't answering ({problem:#}). I'll keep trying."),
-                None => println!("Clank is there. Waiting for a job."),
+                Some(problem) => show(&format!("Clank isn't answering ({problem:#}). I'll keep trying.")),
+                None => show("Clank is there. Waiting for a job."),
             }
         }
     }
@@ -181,7 +193,7 @@ impl Helper {
             self.log(&work, None, "refused");
             return self.keep_and_tell(work);
         }
-        println!("New job: {}", harness::shown(&job.task));
+        show(&format!("New job: {}", harness::sayable(&job.task)));
         self.state.today += 1;
         self.state.taken.push(job.id.clone());
         let old = self.state.taken.len().saturating_sub(MOST_REMEMBERED);
@@ -194,7 +206,7 @@ impl Helper {
             self.project.make(&worktree)
         });
         if let Err(problem) = made {
-            eprintln!("No fresh copy: {problem:#}");
+            show(&format!("No fresh copy: {problem:#}"));
             (work.worktree, work.running) = (None, false);
             work.news = Some(Status::Done("I couldn't make a fresh copy of the project, so nothing was done.".into()));
             self.log(&work, None, "no copy");
@@ -209,7 +221,7 @@ impl Helper {
             return self.keep_and_tell(work);
         }
         if is_answered {
-            println!("An answer came. Carrying on.");
+            show("An answer came. Carrying on.");
             (work.news, work.running, work.heard) = (None, true, job.talk.len());
             self.keep(Some(work.clone()))?;
             return self.work_on(job, work);
@@ -233,7 +245,7 @@ impl Helper {
                 ending
             }
             Err(problem) => {
-                eprintln!("The coding agent: {problem:#}");
+                show(&format!("The coding agent: {problem:#}"));
                 self.log(&work, None, "did not start");
                 Ending::Failed("I couldn't start the coding agent.".into())
             }
@@ -259,13 +271,12 @@ impl Helper {
         let room = Room { worktree: &worktree, common: &self.project.common, scratch: &scratch, closed: &closed };
         let longest = self.longest.saturating_sub(work.spent);
         let command = self.harness.command(&harness::words(&job.task, &job.talk), &room)?;
-        let (state, data) = (&mut self.state, self.data.join("coder.json"));
+        let (state, data) = (&mut self.state, &self.data);
         let started = |agent| {
             work.agent = Some(agent);
             state.work = Some(work.clone());
-            let saved = serde_json::to_vec_pretty(state).map_err(Into::into);
-            if let Err(problem) = saved.and_then(|bytes| store::write_private(&data, &bytes)) {
-                eprintln!("Could not save which program is running: {problem:#}");
+            if let Err(problem) = state.save(data) {
+                show(&format!("Could not save which program is running: {problem:#}"));
             }
         };
         let mut asked = Instant::now();
@@ -280,7 +291,7 @@ impl Helper {
         };
         let run = agent::run(command, longest, started, is_stopped);
         if let Err(problem) = std::fs::remove_dir_all(&scratch) {
-            eprintln!("{} is still there: {problem}", scratch.display());
+            show(&format!("{} is still there: {problem}", scratch.display()));
         }
         run
     }
@@ -291,22 +302,22 @@ impl Helper {
             return;
         };
         let state = if is_done { "The coding agent says it is done" } else { "Not finished" };
-        let task = harness::shown(&work.task);
+        let task = harness::sayable(&work.task);
         let title: String = task.chars().take(TITLE).collect();
         let message = format!("Clank: {title}\n\nThe task: {task}\n\n{state}. {words}");
         let saved = self.project.save(&worktree, &message);
-        let where_it_is = match &saved {
-            Ok(true) if is_done => "It's on a new Clank branch. Nothing is merged.",
-            Ok(true) => "What it had is on a new Clank branch. Nothing is merged.",
-            Ok(false) => "Nothing was changed.",
-            Err(_) => "I couldn't save its work, so that is still in the folder clank-jobs.",
+        let (where_it_is, outcome) = match &saved {
+            Ok(true) if is_done => ("It's on a new Clank branch. Nothing is merged.", "saved"),
+            Ok(true) => ("What it had is on a new Clank branch. Nothing is merged.", "saved"),
+            Ok(false) => ("Nothing was changed.", "no changes"),
+            Err(_) => ("I couldn't save its work, so that is still in the folder clank-jobs.", "not saved"),
         };
         match saved.and_then(|is_kept| Ok((is_kept, self.project.clear(&worktree, is_kept)?))) {
-            Ok((true, ())) => println!("{words}\nLook at it with: git diff HEAD...{}", worktree.branch),
-            Ok((false, ())) => println!("{words}\nNothing was changed."),
-            Err(problem) => eprintln!("{} is still there: {problem:#}", worktree.folder.display()),
+            Ok((true, ())) => show(&format!("{words}\nLook at it with: git diff HEAD...{}", worktree.branch)),
+            Ok((false, ())) => show(&format!("{words}\nNothing was changed.")),
+            Err(problem) => show(&format!("{} is still there: {problem:#}", worktree.folder.display())),
         }
-        self.log(work, None, &worktree.branch);
+        self.log(work, None, outcome);
         work.news = Some(Status::Done(format!("{words} {where_it_is}")));
     }
 
@@ -314,7 +325,7 @@ impl Helper {
         self.keep(Some(work.clone()))?;
         let Some(news) = work.news.take() else { return Ok(()) };
         if let Err(problem) = self.robot.tell(&work.id, &news) {
-            println!("Clank didn't get the news yet ({problem:#}). I'll tell him later.");
+            show(&format!("Clank didn't get the news yet ({problem:#}). I'll tell him later."));
             return Ok(());
         }
         self.keep(matches!(news, Status::Asking(_)).then_some(work))
@@ -327,7 +338,7 @@ impl Helper {
         let file = file.append(true).create(true).mode(0o600).open(self.data.join("coder.log"));
         let line = format!("{now} job {} {seconds}s exit {code} {outcome}\n", work.id);
         if let Err(problem) = file.and_then(|mut file| file.write_all(line.as_bytes())) {
-            eprintln!("Could not write data/coder.log: {problem}");
+            show(&format!("Could not write data/coder.log: {problem}"));
         }
     }
 }
@@ -349,10 +360,10 @@ pub fn start(config: &Config) -> Result<()> {
     let jobs = std::env::home_dir().context("no home folder")?.join("clank-jobs");
     let mut helper = Helper::open(config, &jobs, quit)?;
     helper.harness.check()?;
-    println!(
+    show(&format!(
         "Project: {}. Each job starts from its last commit, so changes you haven't committed are not included.\n\
 Press Control-C to stop.",
         helper.project.folder.display()
-    );
+    ));
     helper.run()
 }

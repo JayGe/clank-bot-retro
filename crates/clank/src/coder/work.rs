@@ -1,13 +1,17 @@
 use crate::Plain;
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
+use std::ffi::{OsStr, OsString};
 use std::io::Write;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::mpsc::{RecvTimeoutError, channel};
+use std::time::Duration;
 
 const SAFELY: [&str; 6] =
     ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "diff.ignoreSubmodules=all"];
-const RUNS_BY_ITSELF: [&str; 18] = [
+const RUNS_BY_ITSELF: [&str; 26] = [
     ".claude",
     ".codex",
     ".cursor",
@@ -26,8 +30,18 @@ const RUNS_BY_ITSELF: [&str; 18] = [
     "package.json",
     "build.rs",
     "makefile",
+    "justfile",
+    "setup.py",
+    "conftest.py",
+    ".npmrc",
+    ".gitattributes",
+    ".gitmodules",
+    "agents.md",
+    "claude.md",
 ];
 const MOST_NAMED: usize = 30;
+const PATIENCE: Duration = Duration::from_secs(5 * 60);
+const MAIL: &str = "clank@localhost";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Worktree {
@@ -59,6 +73,10 @@ impl Worktree {
         }
     }
 
+    fn reference(&self) -> String {
+        format!("refs/heads/{}", self.branch)
+    }
+
     fn git(&self) -> Command {
         let mut git = git(&self.folder);
         git.arg("--git-dir").arg(&self.git_dir).arg("--work-tree").arg(&self.folder);
@@ -66,9 +84,22 @@ impl Worktree {
     }
 }
 
+fn fixed_places(path: &OsStr) -> OsString {
+    std::env::join_paths(std::env::split_paths(path).filter(|place| place.is_absolute())).unwrap_or_default()
+}
+
+pub fn safe_path() -> OsString {
+    fixed_places(&std::env::var_os("PATH").unwrap_or_default())
+}
+
 fn git(folder: &Path) -> Command {
     let mut git = Command::new("git");
-    git.current_dir(folder).args(SAFELY).stdin(Stdio::null()).stderr(Stdio::piped()).stdout(Stdio::piped());
+    git.env("PATH", safe_path())
+        .current_dir(folder)
+        .args(SAFELY)
+        .stdin(Stdio::null())
+        .stderr(Stdio::piped())
+        .stdout(Stdio::piped());
     ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"].iter().for_each(|name| {
         git.env_remove(name);
     });
@@ -76,24 +107,58 @@ fn git(folder: &Path) -> Command {
 }
 
 fn told(command: &mut Command, words: &str) -> Result<String> {
-    let mut child = command.stdin(Stdio::piped()).spawn().context("git isn't installed")?;
+    told_within(command, words, PATIENCE)
+}
+
+fn told_within(command: &mut Command, words: &str, patience: Duration) -> Result<String> {
+    let mut child = command.stdin(Stdio::piped()).process_group(0).spawn().context("git isn't installed")?;
+    let (group, (done, waiting)) = (format!("-{}", child.id()), channel::<()>());
+    let guard = std::thread::spawn(move || {
+        let is_late = waiting.recv_timeout(patience) == Err(RecvTimeoutError::Timeout);
+        if is_late {
+            let _ = Command::new("/bin/kill").args(["-KILL", "--", &group]).status();
+        }
+        is_late
+    });
     if let Some(mut input) = child.stdin.take() {
         input.write_all(words.as_bytes())?;
     }
-    let done = child.wait_with_output()?;
-    ensure!(done.status.success(), "git: {}", String::from_utf8_lossy(&done.stderr).trim());
-    Ok(String::from_utf8_lossy(&done.stdout).trim().to_owned())
+    let answer = child.wait_with_output()?;
+    drop(done);
+    ensure!(!guard.join().unwrap_or_default(), "git took too long");
+    ensure!(answer.status.success(), "git: {}", String::from_utf8_lossy(&answer.stderr).trim());
+    Ok(String::from_utf8_lossy(&answer.stdout).trim().to_owned())
 }
 
-fn drop_nested_repositories(folder: &Path) -> Result<()> {
+fn drop_what_git_would_trip_over(folder: &Path, its_own: &Path) -> Result<()> {
     for entry in std::fs::read_dir(folder)? {
         let entry = entry?;
-        let (path, is_folder) = (entry.path(), entry.file_type()?.is_dir());
-        if entry.file_name().eq_ignore_ascii_case(".git") {
-            if is_folder { std::fs::remove_dir_all(path)? } else { std::fs::remove_file(path)? }
-        } else if is_folder {
-            drop_nested_repositories(&path)?;
+        let (path, kind) = (entry.path(), entry.file_type()?);
+        let is_repository = entry.file_name().eq_ignore_ascii_case(".git");
+        if path == its_own {
+            continue;
+        } else if kind.is_dir() {
+            if is_repository {
+                std::fs::remove_dir_all(path)?;
+            } else {
+                drop_what_git_would_trip_over(&path, its_own)?;
+            }
+        } else if is_repository || !(kind.is_file() || kind.is_symlink()) {
+            std::fs::remove_file(path)?;
         }
+    }
+    Ok(())
+}
+
+fn refuse_filters(folder: &Path) -> Result<()> {
+    let asks = ["config", "--get-regexp", r"^filter\..*\.(clean|process)$"];
+    let filters = told(git(folder).args(asks), "").unwrap_or_default();
+    let is_known = |line: &str| line.split_once(' ').is_some_and(|(_, runs)| runs.starts_with("git-lfs "));
+    if let Some(line) = filters.lines().find(|line| !is_known(line)) {
+        let name = line.split(' ').next().unwrap_or_default();
+        return Err(Plain::error(format!(
+            "Your git settings run a program of their own when files are saved ({name}). Clank can't do that safely."
+        )));
     }
     Ok(())
 }
@@ -118,6 +183,7 @@ impl Project {
         if top.canonicalize()? != folder {
             return Err(Plain::error("CLANK_CODER_FOLDER must be the top folder of the git project."));
         }
+        refuse_filters(&folder)?;
         Ok(Self { common: common.canonicalize()?, folder })
     }
 
@@ -136,15 +202,16 @@ impl Project {
         Ok(())
     }
 
+    fn is_saved(&self, tree: &Worktree) -> bool {
+        let last = told(git(&self.folder).args(["log", "-1", "--format=%ae %P", &tree.reference(), "--"]), "");
+        last.is_ok_and(|last| last == format!("{MAIL} {}", tree.base))
+    }
+
     pub fn save(&self, tree: &Worktree, message: &str) -> Result<bool> {
-        ensure!(tree.folder.is_dir(), "{} is gone", tree.folder.display());
-        let its_own = tree.folder.join(".git");
-        for entry in std::fs::read_dir(&tree.folder)? {
-            let entry = entry?;
-            if entry.path() != its_own && entry.file_type()?.is_dir() {
-                drop_nested_repositories(&entry.path())?;
-            }
+        if self.is_saved(tree) || !tree.folder.is_dir() {
+            return Ok(self.is_saved(tree));
         }
+        drop_what_git_would_trip_over(&tree.folder, &tree.folder.join(".git"))?;
         if let Err(problem) = std::fs::remove_file(tree.git_dir.join("index.lock")) {
             ensure!(problem.kind() == std::io::ErrorKind::NotFound, "{problem}");
         }
@@ -168,11 +235,10 @@ impl Project {
         }
         let mut commit = git(&self.folder);
         for role in ["AUTHOR", "COMMITTER"] {
-            commit.env(format!("GIT_{role}_NAME"), "Clank").env(format!("GIT_{role}_EMAIL"), "clank@localhost");
+            commit.env(format!("GIT_{role}_NAME"), "Clank").env(format!("GIT_{role}_EMAIL"), MAIL);
         }
         let commit = told(commit.args(["commit-tree", &files, "-p", &tree.base, "-F", "-"]), &message)?;
-        let branch = format!("refs/heads/{}", tree.branch);
-        told(git(&self.folder).args(["update-ref", &branch, &commit]), "")?;
+        told(git(&self.folder).args(["update-ref", &tree.reference(), &commit]), "")?;
         Ok(true)
     }
 
@@ -183,8 +249,8 @@ impl Project {
         if tree.git_dir.exists() {
             told(git(&self.folder).args(["worktree", "remove", "--force"]).arg(&tree.folder), "")?;
         }
-        if !keeps_branch {
-            let branch = format!("refs/heads/{}", tree.branch);
+        let branch = tree.reference();
+        if !keeps_branch && told(git(&self.folder).args(["show-ref", "--verify", &branch]), "").is_ok() {
             told(git(&self.folder).args(["update-ref", "-d", &branch, &tree.base]), "")?;
         }
         Ok(())
@@ -298,6 +364,44 @@ pub mod tests {
         std::fs::write(tree.folder.join("page.txt"), "dark\n").unwrap();
         assert!(project.save(&tree, "x").unwrap());
         assert!(!marker.exists(), "a planted repository ran a command");
+    }
+
+    #[test]
+    fn a_pipe_in_the_copy_cannot_hold_up_the_saving() {
+        let folder = tempfile::tempdir().unwrap();
+        let (place, project, tree) = a_copy(folder.path());
+        std::fs::create_dir(tree.folder.join("in")).unwrap();
+        for pipe in [".gitignore", "in/.gitattributes"] {
+            assert!(Command::new("mkfifo").arg(tree.folder.join(pipe)).status().unwrap().success());
+        }
+        std::fs::write(tree.folder.join("in/new.txt"), "new\n").unwrap();
+        assert!(project.save(&tree, "New").unwrap());
+        assert_eq!(run(&place, &format!("diff --name-only main...{}", tree.branch)), "in/new.txt");
+    }
+
+    #[test]
+    fn git_is_stopped_with_what_it_started_when_it_takes_too_long() {
+        let began = std::time::Instant::now();
+        let mut slow = Command::new("/bin/sh");
+        slow.args(["-c", "sleep 300 & wait"]).stdout(Stdio::piped()).stderr(Stdio::piped());
+        let problem = told_within(&mut slow, "", Duration::from_secs(1)).unwrap_err();
+        assert!(problem.to_string().contains("too long") && began.elapsed() < Duration::from_secs(20));
+    }
+
+    #[test]
+    fn a_project_whose_settings_run_a_program_when_files_are_saved_is_refused() {
+        let folder = tempfile::tempdir().unwrap();
+        let place = project(folder.path());
+        for (runs, is_fine) in [("git-lfs clean -- %f", true), ("./tools/clean.sh", false), ("cat", false)] {
+            told(git(&place).args(["config", "filter.x.clean", runs]), "").unwrap();
+            assert_eq!(Project::open(&place).is_ok(), is_fine, "{runs}");
+        }
+    }
+
+    #[test]
+    fn programs_are_never_looked_for_in_the_folder_he_works_in() {
+        let places = fixed_places(OsStr::new("./node_modules/.bin:/usr/bin::bin:/bin"));
+        assert_eq!(places, "/usr/bin:/bin");
     }
 
     #[test]

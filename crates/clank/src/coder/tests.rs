@@ -27,10 +27,10 @@ impl Stage {
         let (sender, events) = channel();
         let bots = Arc::new(with_a_coder(&folder).0);
         let shared = Arc::new(Shared::new(bots.clone(), sender));
-        let (site, port) = (project(folder.path()), free_port());
-        let mut stage = Self { folder, site, port, bots, shared, events, door: None };
-        stage.robot_starts();
-        stage
+        let site = project(folder.path());
+        let open = |port| Some((port, serve(vec![Door::private(port, for_this_computer(shared.clone()))]).ok()?));
+        let (port, door) = (0..20).find_map(|_| open(free_port())).unwrap();
+        Self { folder, site, port, bots, shared, events, door: Some(door) }
     }
 
     fn robot_starts(&mut self) {
@@ -76,6 +76,10 @@ impl Stage {
         run(&self.site, "for-each-ref --format=%(refname:short) refs/heads/clank")
     }
 
+    fn has_a_copy(&self) -> bool {
+        self.path("jobs").read_dir().unwrap().any(|entry| entry.unwrap().path().is_dir())
+    }
+
     fn runs(&self) -> usize {
         std::fs::read_to_string(self.path("runs")).unwrap_or_default().lines().count()
     }
@@ -109,7 +113,7 @@ fn only_done_with_a_clean_exit_is_told_as_done() {
         assert_eq!(stage.branches().lines().count(), 1);
         let message = run(&stage.site, &format!("log -1 --format=%B {}", stage.branches()));
         assert_eq!(message.contains("Not finished"), !says.starts_with("It says"), "{message}");
-        assert!(message.contains("Add a dark mode") && !stage.path("jobs").read_dir().unwrap().any(|_| true));
+        assert!(message.contains("Add a dark mode") && !stage.has_a_copy());
     }
 }
 
@@ -166,7 +170,7 @@ fn a_job_the_person_stopped_ends_with_everything_it_started() {
     });
     assert!(!lives(std::fs::read_to_string(&child).unwrap().trim()));
     assert_eq!((stage.told(), stage.branches().lines().count()), (None, 1));
-    assert!(!stage.path("jobs").read_dir().unwrap().any(|_| true));
+    assert!(!stage.has_a_copy());
     helper.turn().unwrap();
     assert!(helper.state.work.is_none());
 }
@@ -193,10 +197,14 @@ fn after_a_restart_a_job_is_told_as_interrupted_and_never_runs_twice() {
     let child = stage.path("child");
     let agent = stage.agent(&format!("echo half > half.txt; echo $$ > {}; sleep 300", child.display()));
     let (mut first, _leave) = stage.helper(&agent);
+    first._only_one.unlock().unwrap();
     stage.bots.give_the_coder("x").unwrap();
     std::thread::scope(|scope| {
         let turn = scope.spawn(|| first.turn());
         wait_for(&child);
+        while !std::fs::read_to_string(stage.path("computer/data/coder.json")).unwrap().contains("born") {
+            std::thread::yield_now();
+        }
         std::fs::create_dir_all(stage.path("restarted/data")).unwrap();
         std::fs::copy(stage.path("computer/data/coder.json"), stage.path("restarted/data/coder.json")).unwrap();
         let (mut second, _leave) = stage.helper_at("restarted", &agent);
@@ -270,15 +278,41 @@ fn only_one_helper_runs_and_its_files_are_private_without_the_agents_output() {
     let (mut helper, _leave) = stage.helper("echo secret-output; echo 'DONE: Works.'");
     stage.bots.give_the_coder("secret-task").unwrap();
     helper.turn().unwrap();
+    stage.told().unwrap();
     let data = stage.path("computer/data");
     for name in ["coder.log", "coder.json"] {
         assert_eq!(std::fs::metadata(data.join(name)).unwrap().permissions().mode() & 0o077, 0, "{name}");
     }
     let log = std::fs::read_to_string(data.join("coder.log")).unwrap();
-    assert!(log.contains("exit 0") && !log.contains("secret-output"), "{log}");
+    assert!(log.contains("exit 0") && log.contains("no changes") && !log.contains("secret"), "{log}");
     let settings = format!("CLANK_CODER_FOLDER={}\n", stage.site.display());
-    let config = Config::from_settings(&stage.path("computer"), &Settings::parse(&settings));
-    assert!(
-        Helper::open(&config, &stage.path("jobs"), channel().1).is_err_and(|no| no.to_string().contains("already"))
-    );
+    for place in ["computer", "another-checkout"] {
+        let config = Config::from_settings(&stage.path(place), &Settings::parse(&settings));
+        let second = Helper::open(&config, &stage.path("jobs"), channel().1);
+        assert!(second.is_err_and(|no| no.to_string().contains("already")), "{place}");
+    }
+}
+
+#[test]
+fn work_that_was_saved_just_before_a_crash_is_told_as_saved() {
+    for is_cleared in [false, true] {
+        let stage = Stage::new();
+        let (mut helper, _leave) = stage.helper("echo dark > page.txt; echo 'QUESTION: Which?'");
+        stage.bots.give_the_coder("x").unwrap();
+        helper.turn().unwrap();
+        let mut work = helper.state.work.clone().unwrap();
+        let worktree = work.worktree.clone().unwrap();
+        assert!(helper.project.save(&worktree, "x").unwrap());
+        std::fs::remove_file(worktree.folder.join("page.txt")).unwrap();
+        if is_cleared {
+            helper.project.clear(&worktree, true).unwrap();
+        }
+        work.running = true;
+        helper.keep(Some(work)).unwrap();
+        drop(helper);
+        let (helper, _leave) = stage.helper("");
+        let Some(Status::Done(words)) = helper.state.work.clone().unwrap().news else { panic!() };
+        assert!(words.ends_with("What it had is on a new Clank branch. Nothing is merged."), "{words}");
+        assert_eq!(run(&stage.site, &format!("show {}:page.txt", stage.branches())), "dark");
+    }
 }

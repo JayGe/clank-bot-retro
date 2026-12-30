@@ -138,7 +138,7 @@ impl Brain {
         let may_look = needs_eyes(said) || asks_to_see(said);
         let must_look = needs_eyes(said) && !self.follows_up;
         let mut aloud =
-            Aloud { hear, said: String::new(), is_final: !with_skills && !may_look && !self.weighs_his_words() };
+            Aloud { hear, said: String::new(), is_final: !with_skills && !may_look && !self.weighs_his_words(said) };
         let mut reply = if must_look && !with_skills {
             Reply { look: true, ..Reply::default() }
         } else {
@@ -172,7 +172,7 @@ impl Brain {
             if let Some(last) = turns.last_mut() {
                 last.content = format!("{}\n\n{PHOTO_NOTE}", last.content);
             }
-            aloud.is_final = !self.weighs_his_words();
+            aloud.is_final = !self.weighs_his_words(said);
             reply = self.speak_from(&now, &turns, Some(&photo), &mut aloud)?;
         }
         Ok((reply, looked))

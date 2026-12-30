@@ -2,9 +2,7 @@ use super::{Brain, Reply, excuse};
 use crate::bots::coding::{BUSY, READ_BACK_FIRST};
 use crate::brain::company::without;
 use crate::brain::memory::Turn;
-use crate::brain::topics::{
-    agrees_outright, asks_to_remember, brings_up_a_feature, is_question, names, stops_the_coder,
-};
+use crate::brain::topics::{POLITE, asks_to_remember, has_a_word, is_question, names, simple};
 use crate::config::CODER;
 use anyhow::Result;
 use std::time::{Duration, Instant};
@@ -44,6 +42,51 @@ fn sayable(words: &str) -> String {
     words.split_whitespace().collect::<Vec<_>>().join(" ").trim_end_matches(['.', ' ']).into()
 }
 
+fn agrees_outright(said: &str) -> bool {
+    let yes = ["yes", "yeah", "yep", "yup", "go ahead", "do it", "send it"];
+    let polite = ["please", "thats right", "that is right", "okay", "ok", "sure", "now", "and", "thanks", "thank you"];
+    let kept = simple(said);
+    let words: Vec<_> = kept.split_whitespace().collect();
+    let (mut rest, mut agreed) = (words.join(" "), false);
+    while !rest.is_empty() {
+        let after = |phrase: &&str| {
+            let after = rest.strip_prefix(*phrase)?;
+            (after.is_empty() || after.starts_with(' ')).then(|| after.trim_start().to_owned())
+        };
+        let agreeing = yes.iter().find_map(after);
+        agreed |= agreeing.is_some();
+        let Some(after) = agreeing.or_else(|| polite.iter().find_map(after)) else { return false };
+        rest = after;
+    }
+    agreed && !said.contains('?')
+}
+
+fn brings_up_a_feature(said: &str, in_a_skill: bool) -> bool {
+    let asks_about_it = is_question(said) && !has_a_word(said, &["request", "coder"]);
+    let is_bug = has_a_word(said, &["bug", "bugs"]) && !has_a_word(said, &["stuck"]) && !in_a_skill;
+    is_bug || (has_a_word(said, &["feature", "features", "coder"]) && !asks_about_it)
+}
+
+fn stops_the_coder(said: &str) -> bool {
+    let kept = simple(said);
+    let order: Vec<_> = kept.split_whitespace().skip_while(|word| POLITE.contains(word)).collect();
+    let short = [
+        "it", "that", "this", "now", "please", "clank", "thanks", "the", "my", "work", "working", "on", "job",
+        "request",
+    ];
+    let named = ["coder", "coders", "feature"];
+    match order.as_slice() {
+        ["tell" | "ask", "the", "coder", "to", "stop" | "cancel", rest @ ..] => {
+            rest.iter().all(|word| short.contains(word))
+        }
+        ["stop" | "cancel", rest @ ..] => {
+            rest.iter().any(|word| named.contains(word))
+                && rest.iter().all(|word| short.contains(word) || named.contains(word))
+        }
+        _ => false,
+    }
+}
+
 fn why_not(problem: &anyhow::Error) -> String {
     let words = excuse(problem);
     let words = words.strip_prefix("But ").unwrap_or(&words);
@@ -75,7 +118,8 @@ impl Brain {
             return;
         }
         let in_a_skill = self.memory.turns().last().is_some_and(Turn::is_in_a_skill);
-        let goes_on = self.features.talked.is_some_and(|talked| talked.elapsed() <= A_TALK_LASTS);
+        let wants_a_skill = has_a_word(said, &["stuck"]) || self.skills.is_named_in(said);
+        let goes_on = self.features.talked.is_some_and(|talked| talked.elapsed() <= A_TALK_LASTS) && !wants_a_skill;
         self.features.talked = (goes_on || brings_up_a_feature(said, in_a_skill)).then(Instant::now);
     }
 
@@ -83,8 +127,10 @@ impl Brain {
         self.features.talked.is_some()
     }
 
-    pub(super) fn weighs_his_words(&self) -> bool {
-        self.is_on_a_feature() || self.bots.coder_waits()
+    pub(super) fn weighs_his_words(&self, said: &str) -> bool {
+        let may_be_an_answer =
+            || self.bots.coder_just_asked().is_some() || self.bots.coders_question().is_some() && !is_question(said);
+        self.is_on_a_feature() || self.bots.coder_may_work().is_ok() && may_be_an_answer()
     }
 
     pub(super) fn feature_rule(&self) -> &'static str {
@@ -145,7 +191,8 @@ impl Brain {
             self.checked_task(&task)
         } else if let Some((job, words)) = reply.answers.take_if(|(job, _)| self.bots.is_for_the_coder(job)) {
             reply.endings = without(&reply.endings, &["reply"]);
-            let is_meant = names(said, CODER) && self.bots.coder_asks(&job) || self.bots.coder_just_asked(&job);
+            let is_meant = names(said, CODER) && self.bots.coder_asks(&job)
+                || self.bots.coder_just_asked().is_some_and(|asked| asked == job);
             if is_question(said) && !names(said, "tell") {
                 return;
             }

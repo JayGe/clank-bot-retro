@@ -6,7 +6,7 @@ use serde::Serialize;
 use std::time::{Duration, Instant};
 
 pub const READ_BACK_FIRST: &str = "Just tell me, and I'll read it back first.";
-pub const BUSY: &str = "The coder still has a job. Ask me again when it's done, or tell me to stop it.";
+pub const BUSY: &str = "The coder still has a job. Ask me again when it's done, or say: stop the coder.";
 const AWAY_AFTER: Duration = Duration::from_secs(30);
 
 #[derive(Serialize)]
@@ -50,17 +50,17 @@ impl Bots {
         Some(CoderJob { id: job.id, task: job.task, talk: job.talk.unwrap_or_default() })
     }
 
-    pub fn coder_waits(&self) -> bool {
-        self.open_jobs().iter().any(|job| job.is_for_the_coder() && matches!(job.status, Status::Asking(_)))
+    pub fn coders_question(&self) -> Option<Job> {
+        self.open_jobs().into_iter().find(|job| job.is_for_the_coder() && matches!(job.status, Status::Asking(_)))
     }
 
     pub fn coder_asks(&self, id: &str) -> bool {
-        self.coder_waits() && self.is_for_the_coder(id) && self.open_jobs().iter().any(|job| job.id == id)
+        self.coders_question().is_some_and(|job| job.id == id)
     }
 
-    pub fn coder_just_asked(&self, id: &str) -> bool {
-        let just_told = |job: &Job| now().saturating_sub(job.told_at) < A_QUESTION_LASTS;
-        self.coder_asks(id) && lock(&self.jobs).iter().any(|job| job.id == id && just_told(job))
+    pub fn coder_just_asked(&self) -> Option<String> {
+        let question = self.coders_question()?;
+        (now().saturating_sub(question.told_at) < A_QUESTION_LASTS).then_some(question.id)
     }
 
     pub fn has_heard(&self, id: &str, news: &Status) -> bool {

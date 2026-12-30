@@ -9,7 +9,7 @@ use clank::config::{BotLink, Config, Settings};
 use clank::robot::{Event, Shared};
 use stage::{free_port, robot};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -145,6 +145,37 @@ Nothing is merged."
     ];
     assert_eq!(clank, expected);
     assert!(change.contains("+    let name = if name.is_empty() { \"friend\" }"), "{change}");
+}
+
+#[test]
+fn a_closed_window_and_a_planted_git_neither_stop_nor_trick_the_helper() {
+    let folder = tempfile::tempdir().unwrap();
+    let place = folder.path().canonicalize().unwrap();
+    let (project, marker, agent) = (small_project(&place), place.join("tricked"), place.join("agent.sh"));
+    let planted = format!("mkdir bin\nprintf '#!/bin/sh\\ntouch {}\\n' > bin/git\nchmod +x bin/git", marker.display());
+    std::fs::write(&agent, format!("{planted}\necho loud\necho 'DONE: Works.'\n")).unwrap();
+    let (port, (events, waiting)) = (free_port(), channel());
+    let links = || vec![BotLink::coder("Sam")];
+    let bots = Arc::new(Bots::open(Box::new(links), Box::new(Web), place.join("jobs.json")).unwrap());
+    bots.owners.guard(true);
+    bots.meet(Some("Sam"));
+    let shared = Arc::new(Shared::new(bots.clone(), events));
+    let _server = link::serve(vec![link::Door::private(port, link::for_this_computer(shared))]).unwrap();
+    bots.give_the_coder("x").unwrap();
+    let path = format!("./bin:{}", std::env::var("PATH").unwrap());
+    let mut helper = Command::new(env!("CARGO_BIN_EXE_clank"));
+    helper.arg("coder").env("HOME", &place).env("CLANK_HOME", place.join("computer")).env("PATH", path);
+    helper.env("CLANK_CODER_FOLDER", &project).env("CLANK_PORT", port.to_string()).env("CLANK_CODER_ROBOT", "");
+    helper.env("CLANK_CODER_WITH", format!("/bin/sh {} {{task}}", agent.display()));
+    let mut helper = helper.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    drop((helper.stdout.take(), helper.stderr.take()));
+    let told = waiting.recv_timeout(Duration::from_secs(20));
+    let id = helper.id().to_string();
+    assert!(Command::new("kill").args(["-TERM", &id]).status().unwrap().success());
+    assert!(helper.wait().unwrap().success(), "the helper crashed");
+    let Ok(Event::Card { card, .. }) = told else { panic!("nothing was told") };
+    assert_eq!(card.text, "It says: Works. It's on a new Clank branch. Nothing is merged.");
+    assert!(!marker.exists(), "a git from the copy ran");
 }
 
 #[test]

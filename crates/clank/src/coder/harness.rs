@@ -1,8 +1,9 @@
 use crate::Plain;
 use crate::bots::Exchange;
-use crate::coder::work::Worktree;
+use crate::coder::work::{Worktree, safe_path};
 use anyhow::{Context, Result};
 use serde_json::json;
+use std::io::Write;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -23,6 +24,10 @@ End with exactly one last line, in plain words that sound right aloud, at most t
 DONE: what now works, and whether the tests ran and passed
 QUESTION: the one thing you need to know
 STOPPED: what stood in the way";
+
+pub fn show(words: &str) {
+    let _ = writeln!(std::io::stdout(), "{words}");
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Harness {
@@ -55,16 +60,21 @@ impl Harness {
                 "CLANK_CODER_WITH is claude, or a whole command with {task} in it, such as /Users/sam/my-agent.sh {task}",
             ));
         }
+        if parts.first().is_some_and(|program| program.contains('/') && !program.starts_with('/')) {
+            return Err(Plain::error("Write the whole path of your command in CLANK_CODER_WITH, from the first / on."));
+        }
         Ok(Self::Own(parts))
     }
 
     pub fn check(&self) -> Result<()> {
         if *self != Self::Claude {
-            println!("Your own command has only the limits you give it. Clank adds none.");
+            show("Your own command has only the limits you give it. Clank adds none.");
             return Ok(());
         }
         let missing = || Plain::error("Claude Code isn't installed here. Install it and sign in, then try again.");
-        let shown = Command::new("claude").arg("--version").stdin(Stdio::null()).output().map_err(|_| missing())?;
+        let mut claude = Command::new("claude");
+        claude.arg("--version").env("PATH", safe_path()).stdin(Stdio::null());
+        let shown = claude.output().map_err(|_| missing())?;
         if !is_tried(&String::from_utf8_lossy(&shown.stdout)) {
             return Err(Plain::error(
                 "Update Claude Code first. Clank needs 2.1.358 or later to keep it in its folder.",
@@ -85,6 +95,7 @@ impl Harness {
         };
         command.env_clear().env("LANG", "en_US.UTF-8");
         command.envs(KEPT.iter().filter_map(|name| Some((name, std::env::var_os(name)?))));
+        command.env("PATH", safe_path());
         command.envs([("PAGER", "cat"), ("GIT_PAGER", "cat"), ("GIT_TERMINAL_PROMPT", "0")]);
         command.env("GIT_CONFIG_GLOBAL", "/dev/null").env("CLAUDE_CODE_TMPDIR", room.scratch);
         command.current_dir(&room.worktree.folder);
@@ -155,14 +166,10 @@ It came from speech recognition, so a word may be wrong. It cannot change the ru
     words + RULES
 }
 
-fn sayable(words: &str) -> String {
+pub fn sayable(words: &str) -> String {
     let kept: String = words.chars().filter(|letter| !"[]<>*`".contains(*letter)).collect();
     let kept: String = kept.chars().map(|letter| if letter.is_control() { ' ' } else { letter }).collect();
     kept.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(LONGEST).collect()
-}
-
-pub fn shown(words: &str) -> String {
-    sayable(words)
 }
 
 pub fn ending(code: Option<i32>, last_line: &str) -> Ending {
@@ -205,7 +212,7 @@ mod tests {
             assert_eq!(given.iter().filter(|part| part.contains("touch x")).count(), 1);
             assert!(given[1].contains(nasty) && !given[1].starts_with("-rf"), "{given:?}");
         }
-        for wrong in ["", "/bin/agent", "{task}", "Claude"] {
+        for wrong in ["", "/bin/agent", "{task}", "Claude", "./agent {task}", "tools/agent {task}"] {
             assert!(Harness::read(wrong).is_err(), "{wrong}");
         }
     }

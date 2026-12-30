@@ -260,6 +260,59 @@ fn a_bug_report_opens_no_skill_and_two_quiet_minutes_end_the_talk() {
 }
 
 #[test]
+fn asking_about_features_starts_no_talk_and_a_skill_he_is_asked_for_ends_one() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, calls) = for_sam(&folder, &["[happy] Fine."; 8]);
+    clank.skills = Skills::new(vec![Skill::new("rubber-duck", "Helps someone who is stuck.", "Ask.")]);
+    let mut is_on_a_feature = |said: &str| {
+        say(&mut clank, said);
+        lock(&calls).last().unwrap().0.contains("read back to them")
+    };
+    assert!(!is_on_a_feature("What features does the new phone have?"));
+    for wants_a_skill in ["I'm stuck.", "Start the rubber-duck skill."] {
+        assert!(is_on_a_feature("Can I make a feature request?"));
+        assert!(!is_on_a_feature(wants_a_skill), "{wants_a_skill}");
+    }
+}
+
+#[test]
+fn only_stopping_the_coder_itself_ends_its_job() {
+    let stops = |said: &str| {
+        let folder = tempfile::tempdir().unwrap();
+        let (mut clank, _) = for_sam(&folder, &["[happy] Fine."]);
+        clank.bots.give_the_coder("x").unwrap();
+        say(&mut clank, said);
+        job(&clank.bots).is_none()
+    };
+    let how = BUSY.rsplit("say: ").next().unwrap();
+    for said in [how, "Please stop the coder now.", "Cancel my feature request.", "Stop working on that feature."] {
+        assert!(stops(said), "{said}");
+    }
+    let others = [
+        "Cancel my meeting with the coder.",
+        "Stop the timer for the coder's tea.",
+        "Stop talking about that feature film.",
+    ];
+    for said in others {
+        assert!(!stops(said), "{said}");
+    }
+}
+
+#[test]
+fn an_open_question_slows_only_the_talk_that_may_answer_it() {
+    for (here, minutes_ago, waits) in [("Sam", 0, true), ("Sam", 10, false), ("Kim", 0, false)] {
+        let folder = tempfile::tempdir().unwrap();
+        let (mut clank, _) = for_sam(&folder, &["[happy] Paris. It is a big city."]);
+        clank.bots.give_the_coder("x").unwrap();
+        asks(&clank.bots, "Where?", minutes_ago);
+        clank.bots.meet(Some(here));
+        let mut early = 0;
+        clank.answer_aloud("What's the capital of France?", no_photo, &mut |_| early += 1).unwrap();
+        assert_eq!(early == 0, waits, "{here}, {minutes_ago} minutes later");
+    }
+}
+
+#[test]
 fn a_light_theme_is_a_feature_and_not_a_lamp() {
     let folder = tempfile::tempdir().unwrap();
     let (mut clank, _) = for_sam(&folder, &["[curious] Which page?"; 2]);

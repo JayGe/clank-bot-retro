@@ -48,7 +48,19 @@ struct Ssh {
 
 fn ssh(robot: &str, port: u16, quiet: bool) -> Command {
     let mut ssh = Command::new("ssh");
-    ssh.args(["-N", "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=15"]);
+    ssh.args([
+        "-N",
+        "-a",
+        "-x",
+        "-o",
+        "ControlPath=none",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ExitOnForwardFailure=yes",
+        "-o",
+        "ServerAliveInterval=15",
+    ]);
     ssh.args(["-o", "ConnectTimeout=10", "-L", &format!("127.0.0.1:{port}:127.0.0.1:{HIS_PORT}"), robot]);
     ssh.stdin(Stdio::null()).stdout(Stdio::null()).process_group(0);
     if quiet {
@@ -155,6 +167,7 @@ mod tests {
         let command = ssh("clank-coder", 5000, false);
         let given: Vec<_> = command.get_args().map(|part| part.to_str().unwrap()).collect();
         assert!(given.contains(&"BatchMode=yes") && given.contains(&"127.0.0.1:5000:127.0.0.1:8765"));
+        assert!(given.contains(&"-a") && given.contains(&"-x") && given.contains(&"ControlPath=none"), "{given:?}");
         assert_eq!(given.last(), Some(&"clank-coder"));
         assert!(!given.iter().any(|part| part.contains("StrictHostKeyChecking")));
         for wrong in ["-oProxyCommand=x", "a b"] {
