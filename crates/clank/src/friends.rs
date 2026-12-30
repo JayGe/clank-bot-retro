@@ -35,6 +35,10 @@ impl Friends {
         self.find(&name).is_some() && name.split(' ').all(|part| words.contains(&part))
     }
 
+    pub fn is_named_in(&self, said: &str) -> bool {
+        self.0.iter().any(|(name, _)| self.is_asked(name, said))
+    }
+
     pub fn rule(&self) -> String {
         if self.0.is_empty() {
             return String::new();

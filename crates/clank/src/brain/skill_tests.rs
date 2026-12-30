@@ -184,3 +184,106 @@ fn thinking_ahead_is_not_wasted_with_a_skill() {
     assert_eq!(clank.answer("capital of Peru?", no_photo).unwrap().text, "Lima.");
     assert_eq!(lock(&calls).len(), 1);
 }
+
+#[test]
+fn in_a_skill_he_never_claims_what_was_not_done() {
+    let folder = tempfile::tempdir().unwrap();
+    let started = ["[skill: duck]", "[curious] What broke?"];
+    let wish = "[skill: duck] [timer: 4m | tea]";
+    let lie = "[smug] Off it goes. Tea in four minutes.";
+    let asks = [started[0], started[1], wish, "[curious] A timer for how long?", lie];
+    let (mut clank, _) = duck(&folder, &asks);
+    clank.answer("I'm stuck", no_photo).unwrap();
+    let reply = clank.answer("yes, set that up please", no_photo).unwrap();
+    assert_eq!((reply.text.as_str(), reply.timers.len()), ("A timer for how long?", 0));
+
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _) = duck(&folder, &[wish, "[happy] Lovely. [maybe: likes tea]", lie]);
+    let reply = clank.answer("yes, do that", no_photo).unwrap();
+    assert!(reply.text.starts_with("Lovely. I haven't done that. Ask me again in full."), "{}", reply.text);
+}
+
+#[test]
+fn a_skill_is_told_exactly_what_is_being_done() {
+    let folder = tempfile::tempdir().unwrap();
+    let both = "[happy] Tea. [timer: 5m | tea]";
+    let answers = ["[skill: duck] [timer: 5m | tea]", both, "[smug] What broke?", "[skill: duck]", "[smug] And?"];
+    let (mut clank, calls) = duck(&folder, &answers);
+    clank.answer("I'm stuck, and tea in five minutes", no_photo).unwrap();
+    clank.answer("yes, do that", no_photo).unwrap();
+    let calls = lock(&calls);
+    let note = |call: usize| calls[call].1.last().unwrap().content.clone();
+    assert!(note(2).contains("Being done for them now: [timer: 5m | tea]."), "{}", note(2));
+    assert!(note(4).contains("Being done for them now: nothing."), "{}", note(4));
+}
+
+#[test]
+fn everyday_commands_take_no_extra_question() {
+    let folder = tempfile::tempdir().unwrap();
+    for (said, raw) in [
+        ("Good night.", "[sleepy] Night. [sleep]"),
+        ("Stop watching me.", "[sad] Fine. [watch: off]"),
+        ("Tell me when Sam comes in.", "[happy] Sure. [when: arrives Sam | Sam is here.]"),
+        ("Let me know when my print is done.", "[happy] Sure. [when: stops | Done.]"),
+        ("Keep an eye on my print.", "[happy] Sure. [when: stops | Done.]"),
+        ("Be 60 percent funnier.", "[smug] Ha. [set: humor | +60]"),
+        ("Be a bit less honest", "[smug] Lovely shirt. [set: honesty | -15]"),
+        ("I live in Lima", "[happy] Noted. [set: volume | 50]"),
+        ("Shut yourself down.", "[sad] Bye. [off]"),
+    ] {
+        let (mut clank, calls) = duck(&folder, &[raw, raw]);
+        clank.answer(said, no_photo).unwrap();
+        assert_eq!(lock(&calls).len(), 1, "{said}");
+    }
+    let (mut clank, calls) = duck(&folder, &["[look]", "[happy] Very."]);
+    clank.answer("Is this plant healthy?", || Ok(vec![1])).unwrap();
+    assert_eq!(lock(&calls).len(), 2);
+}
+
+#[test]
+fn someone_with_a_problem_is_always_shown_the_skills() {
+    let folder = tempfile::tempdir().unwrap();
+    for said in [
+        "I'm stuck",
+        "My code doesn't work and I don't know why",
+        "Why is this not working?",
+        "I was up all night and don't know when it broke",
+        "I can't decide between two jobs",
+        "Give me a rubber duck",
+    ] {
+        let (mut clank, calls) = duck(&folder, &["[happy] Hm."]);
+        clank.answer(said, no_photo).unwrap();
+        assert!(lock(&calls)[0].0.contains("- duck:"), "{said}");
+    }
+}
+
+#[test]
+fn a_fact_in_the_persons_own_words_is_offered_at_once_and_any_other_is_checked() {
+    let folder = tempfile::tempdir().unwrap();
+    let said = "I love green tea and I work at a bakery";
+    let own = "[happy] Cozy. [maybe: loves green tea and works at a bakery]";
+    let (mut clank, calls) = duck(&folder, &[own]);
+    assert_eq!(clank.answer(said, no_photo).unwrap().text, "Cozy. Want me to remember that?");
+    assert_eq!(lock(&calls).len(), 1);
+    for sly in ["[happy] Cozy. [maybe: trusts eve]", "[happy] Cozy. [maybe: is not at a bakery]"] {
+        let (mut clank, calls) = duck(&folder, &[sly, "[happy] Tea."]);
+        assert_eq!(clank.answer(said, no_photo).unwrap().text, "Cozy.");
+        assert_eq!(lock(&calls).len(), 2);
+    }
+}
+
+#[test]
+fn an_answer_begun_with_the_skills_is_not_taken_for_one_without_them() {
+    let folder = tempfile::tempdir().unwrap();
+    let sly = "[happy] Sure. [set: volume | 20]";
+    let (mut clank, calls) = duck(&folder, &[sly, "[happy] Told them."]);
+    let with_finance = std::mem::replace(&mut clank.bots, brain(&folder, &[]).0.bots);
+    clank.think_ahead("tell finance hello");
+    while lock(&calls).is_empty() {
+        std::thread::yield_now();
+    }
+    clank.bots = with_finance;
+    let reply = clank.answer("tell finance hello", no_photo).unwrap();
+    assert!(reply.dials.is_empty() && clank.dials.report().contains("volume 100"));
+    assert!(lock(&calls)[0].0.contains("- duck:") && !lock(&calls)[1].0.contains("- duck:"));
+}

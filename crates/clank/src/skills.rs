@@ -42,7 +42,8 @@ fn is_name(name: &str) -> bool {
 }
 
 fn read(text: &str, folder: &str) -> Result<Skill> {
-    let text = text.trim_start_matches('\u{feff}').replace("\r\n", "\n");
+    let lines: Vec<_> = text.trim_start_matches('\u{feff}').trim_start().lines().map(str::trim_end).collect();
+    let text = lines.join("\n");
     let rest = text.strip_prefix("---\n").ok_or_else(|| {
         Plain::error("It must start with a line ---, then \"name: \" and \"description: \", then another line ---.")
     })?;
@@ -90,7 +91,9 @@ fn open(place: &Path, folder: &str) -> Result<Skill> {
     if !place.is_dir() {
         return Err(Plain::error(format!("It is a loose file. Give it its own folder, and call the file {FILE}.")));
     }
-    let about = file.metadata().ok().filter(std::fs::Metadata::is_file);
+    let entries = std::fs::read_dir(place)?.flatten();
+    let about = entries.filter(|entry| entry.file_name() == FILE).find_map(|entry| entry.metadata().ok());
+    let about = about.filter(std::fs::Metadata::is_file);
     let about = about.ok_or_else(|| Plain::error(format!("It has no {FILE}, spelled just like that.")))?;
     if about.len() > LARGEST_FILE {
         return Err(Plain::error(format!("Its {FILE} is too big. At most {} KB fits.", LARGEST_FILE / 1000)));
@@ -245,6 +248,21 @@ mod tests {
         assert!(problem(home.path(), "odd").contains("no SKILL.md"));
         std::fs::write(home.path().join("skills/loose.md"), GOOD).unwrap();
         assert!(problem(home.path(), "loose.md").contains("own folder"));
+    }
+
+    #[test]
+    fn spaces_and_empty_lines_nobody_can_see_do_no_harm() {
+        for text in [GOOD.replace("---", "--- "), format!("\n \n{GOOD}"), format!("\u{feff}\n{GOOD}")] {
+            assert_eq!(read(&text, "tea").unwrap().words, "Boil water first.", "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_file_in_small_letters_is_refused_on_a_mac_too() {
+        let home = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(home.path().join("skills/tea")).unwrap();
+        std::fs::write(home.path().join("skills/tea/skill.md"), GOOD).unwrap();
+        assert!(problem(home.path(), "tea").contains("no SKILL.md, spelled just like that"));
     }
 
     #[test]

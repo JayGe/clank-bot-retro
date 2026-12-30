@@ -240,6 +240,21 @@ pub fn asks_to_watch(said: &str) -> bool {
     has_a_word(said, &["watch", "watching", "notice", "noticing", "eyes", "camera", "look", "looking"])
 }
 
+fn asks_what_this_is(said: &str) -> bool {
+    let kept = simple(said);
+    let asks_why = kept.starts_with("why") || kept.starts_with("how");
+    !asks_why && ["is this", "are these", "whats this", "whos this"].iter().any(|words| kept.contains(words))
+}
+
+pub fn told_us(said: &str, fact: &str) -> bool {
+    let (said, fact) = (simple(said), simple(fact));
+    let heard = |word: &str| {
+        let start: String = word.chars().take(4).collect();
+        said.split_whitespace().any(|one| one.starts_with(&start))
+    };
+    fact.split_whitespace().all(|word| ["is", "a", "an", "the", "and", "has", "called"].contains(&word) || heard(word))
+}
+
 pub fn asks_to_act(said: &str) -> bool {
     let deeds = [
         "timer",
@@ -252,14 +267,13 @@ pub fn asks_to_act(said: &str) -> bool {
         "louder",
         "quieter",
         "humor",
+        "funny",
+        "funnier",
         "honesty",
-        "watch",
-        "remember",
+        "honest",
         "forget",
         "photo",
         "picture",
-        "look",
-        "looking",
         "see",
         "seeing",
         "desk",
@@ -275,7 +289,14 @@ pub fn asks_to_act(said: &str) -> bool {
         "claude",
         "grok",
     ];
+    let kept = simple(said);
     has_a_word(said, &deeds)
+        || asks_to_watch(said)
+        || asks_to_remember(said)
+        || asks_what_this_is(said)
+        || ["good night", "tell me when", "let me know when", "an eye on", "i live in", "shut yourself"]
+            .iter()
+            .any(|words| kept.contains(words))
 }
 
 pub fn names_a_bot(said: &str, bots: &[String]) -> bool {

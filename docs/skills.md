@@ -16,7 +16,8 @@ target/release/clank skills
 
 3. Start him again. On the robot, [copy the folder over](setup.md) first.
 
-To remove a skill, delete its folder. He uses up to 12.
+To remove a skill, delete its folder and start him again. Copying your folder to the robot deletes nothing there, so delete it
+on the robot too: `rm -r clank/skills/tea-master`. He uses up to 12.
 
 ## Write one
 
@@ -46,6 +47,7 @@ A skill changes what he says, never what he does. Nothing in its folder is run.
 - An answer written with a skill is only words. He takes no photo, moves nothing, sends nothing and sets nothing because of it.
 - When you ask for something yourself, such as a timer, he decides that without seeing any skill. If you say it while a skill
   is in use, say it in full: "set a timer for four minutes", not "yes, do that".
+- He can still offer to set a timer or change his volume, humor or honesty. He does it only if you say yes.
 - He never puts your keys in what he sends to an AI, and a skill that is a link to another file is refused.
 - [Strangers](privacy.md) can use a skill, and still learn nothing about you.
 
