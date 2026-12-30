@@ -22,6 +22,9 @@ ssh -t clank@clank.local 'cd clank && deploy/setup.sh && sudo reboot'
 
 Clank starts by himself and introduces himself. Say "Hey Clank", or your character's name; with `CLANK_WAKE=off`, press the button. To update him later, repeat all but the `scp`: the Pi keeps its own settings.
 
+On the first start he downloads two files for understanding speech, 34 MB together. A robot set up before he used TinyASR still has
+the old one, `data/models/ggml-base.en-q8_0.bin`. He doesn't use it anymore, so you can delete it.
+
 ## Test every part
 
 Stop him first with `sudo systemctl stop clank`. In the `clank` folder on the Pi, run `target/release/clank check`, then

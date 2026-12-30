@@ -7,6 +7,7 @@ pub mod checkup;
 pub mod config;
 pub mod dials;
 pub mod face;
+pub mod fetch;
 pub mod friends;
 pub mod gadgets;
 pub mod house;

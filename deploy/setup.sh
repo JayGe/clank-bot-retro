@@ -15,7 +15,7 @@ trap 'kill "$keep_sudo"' EXIT
 
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends \
-  build-essential cmake clang libclang-dev pkg-config libasound2-dev libudev-dev libssl-dev libdbus-1-dev bluez \
+  build-essential pkg-config libasound2-dev libudev-dev libssl-dev libdbus-1-dev bluez \
   libx11-6 libxcursor1 xwayland cage rpicam-apps-lite alsa-utils espeak-ng curl ca-certificates
 
 settings=/boot/firmware/config.txt

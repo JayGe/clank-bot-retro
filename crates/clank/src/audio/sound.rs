@@ -71,7 +71,7 @@ fn blame(problem: &anyhow::Error, part: &str) -> anyhow::Error {
 }
 
 pub struct Microphone {
-    _stream: Stream,
+    _stream: Option<Stream>,
     blocks: Receiver<Vec<f32>>,
     pub rate: u32,
 }
@@ -94,7 +94,11 @@ impl Microphone {
             _ => Err(Plain::error(NO_MICROPHONE)),
         }?;
         stream.play()?;
-        Ok(Self { _stream: stream, blocks, rate: usual.sample_rate() })
+        Ok(Self { _stream: Some(stream), blocks, rate: usual.sample_rate() })
+    }
+
+    pub fn pretend(blocks: Receiver<Vec<f32>>, rate: u32) -> Self {
+        Self { _stream: None, blocks, rate }
     }
 
     pub fn next(&self) -> Result<Vec<f32>> {

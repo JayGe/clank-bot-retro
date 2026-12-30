@@ -9,14 +9,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::ScopedJoinHandle;
 
 const TICK: f32 = 0.1;
-const GUESS_AFTER: f32 = 0.1;
+const GUESS_AFTER: f32 = 0.2;
 const SENTENCE_ENDS: f32 = 0.5;
 const SILENCE_ENDS: f32 = 1.0;
 const UNFINISHED_ENDS: f32 = 1.3;
+const MAY_TALK_AGAIN: f32 = 0.3;
 const HALF_A_TICK: f32 = TICK / 2.0;
 const KEPT_BEFORE: f32 = 1.5;
 const LONGEST: f32 = 20.0;
 const OVER_THE_ROOM: f32 = 2.0;
+const BESIDE_THE_LOUDEST: f32 = 0.3;
+const SURE_AFTER: usize = 2;
 const FAINTEST_VOICE: f32 = 0.002;
 const MORE_FOLLOWS: [&str; 14] =
     ["and", "but", "or", "so", "because", "the", "a", "an", "to", "of", "with", "for", "um", "uh"];
@@ -56,27 +59,39 @@ struct Endpoint {
     patience: f32,
     time: f32,
     quiet: f32,
-    floor: Option<f32>,
+    floor: f32,
     loudest: f32,
-    heard: bool,
+    talked: usize,
 }
 
 impl Endpoint {
-    fn new(patience: f32, room: Option<f32>) -> Self {
-        Self { patience, time: 0.0, quiet: 0.0, floor: room, loudest: 0.0, heard: false }
+    fn new(patience: f32) -> Self {
+        Self { patience, time: 0.0, quiet: 0.0, floor: f32::INFINITY, loudest: 0.0, talked: 0 }
     }
 
-    fn finished(&mut self, level: f32, said: Option<&str>) -> bool {
+    fn finished(&mut self, level: f32, voice: bool, said: Option<&str>) -> bool {
         self.time += TICK;
-        let floor = self.floor.map_or(level, |floor| (floor * 1.02).min(level));
-        (self.floor, self.loudest) = (Some(floor), self.loudest.max(level));
-        if level > (floor * OVER_THE_ROOM).max(FAINTEST_VOICE) {
-            (self.heard, self.quiet) = (true, 0.0);
+        self.floor = (self.floor * 1.02).min(level);
+        if voice {
+            self.loudest = self.loudest.max(level);
+        }
+        let room = self.floor * OVER_THE_ROOM;
+        let near = room.min(self.loudest * BESIDE_THE_LOUDEST).max(FAINTEST_VOICE);
+        if voice && level > near {
+            (self.talked, self.quiet) = (self.talked + 1, 0.0);
         } else {
             self.quiet += TICK;
         }
-        let needed = if self.heard { quiet_needed(said) } else { self.patience };
+        let needed = match self.heard() {
+            true if level > room.max(FAINTEST_VOICE) => quiet_needed(said) + MAY_TALK_AGAIN,
+            true => quiet_needed(said),
+            false => self.patience,
+        };
         self.time >= LONGEST || self.quiet + HALF_A_TICK >= needed
+    }
+
+    fn heard(&self) -> bool {
+        self.talked >= SURE_AFTER
     }
 
     fn talking(&self) -> bool {
@@ -84,7 +99,7 @@ impl Endpoint {
     }
 
     fn paused(&self) -> bool {
-        self.heard && self.quiet + HALF_A_TICK >= GUESS_AFTER
+        self.heard() && self.quiet + HALF_A_TICK >= GUESS_AFTER
     }
 }
 
@@ -128,38 +143,33 @@ impl<'scope> Guess<'scope> {
         if !self.outdated {
             self.collect();
         }
-        self.said
+        self.said.filter(|said| !said.is_empty())
     }
 }
 
-pub struct Whisper {
-    path: PathBuf,
+pub struct Listener {
+    folder: PathBuf,
     model: Option<Model>,
     name: String,
     spotter: Option<Spotter>,
     open: Option<(Microphone, Vec<f32>)>,
-    room: Option<f32>,
     said: Option<String>,
 }
 
-impl Whisper {
+impl Listener {
     pub fn new(config: &Config, name: &str) -> Self {
-        Self {
-            path: Model::file(config),
-            model: None,
-            name: name.into(),
-            spotter: None,
-            open: None,
-            room: None,
-            said: None,
-        }
+        Self { folder: config.data("models"), model: None, name: name.into(), spotter: None, open: None, said: None }
+    }
+
+    pub fn listen_to(&mut self, microphone: Microphone) {
+        self.open = Some((microphone, Vec::new()));
     }
 }
 
-impl Ears for Whisper {
+impl Ears for Listener {
     fn load(&mut self) -> Result<()> {
         if self.model.is_none() {
-            self.model = Some(Model::load(&self.path)?);
+            self.model = Some(Model::load(&self.folder, &self.name)?);
         }
         Ok(())
     }
@@ -203,23 +213,26 @@ impl Ears for Whisper {
         tell: &mut dyn FnMut(&str),
     ) -> Result<Vec<f32>> {
         self.said = None;
+        self.load()?;
+        let (Some(model), name) = (&self.model, &self.name) else { return Ok(Vec::new()) };
         let (microphone, mut sound) = match self.open.take() {
             Some(open) => open,
             None => (Microphone::open()?, Vec::new()),
         };
         let rate = microphone.rate;
         let tick = (rate as f32 * TICK) as usize;
-        let (mut judged, mut end) = (0, Endpoint::new(patience, self.room));
-        let (model, name) = (self.model.as_ref(), &self.name);
+        let (mut judged, mut end, mut detector) = (0, Endpoint::new(patience), model.detector());
         self.said = std::thread::scope(|scope| -> Result<Option<String>> {
             let mut guess = Guess::default();
             while !stop.load(Ordering::Relaxed) {
                 sound.extend(microphone.next()?);
                 let mut finished = false;
                 while sound.len() - judged >= tick {
-                    let level = loudness(&sound[judged..judged + tick]);
+                    let now = &sound[judged..judged + tick];
+                    let (level, voice) = (loudness(now), detector.hears_voice(&shrink(now, rate, RATE)));
                     meter.set(level * 12.0);
-                    finished |= end.finished(level, guess.said.as_deref().map(|said| without_name(said, name)));
+                    let said = guess.said.as_deref().map(|said| without_name(said, name));
+                    finished |= end.finished(level, voice, said);
                     judged += tick;
                     if end.talking() {
                         guess.talked_on();
@@ -233,9 +246,7 @@ impl Ears for Whisper {
                 {
                     tell(said);
                 }
-                if let Some(model) = model
-                    && guess.is_wanted(end.paused())
-                {
+                if guess.is_wanted(end.paused()) {
                     let so_far = shrink(&sound, rate, RATE);
                     guess.work(scope.spawn(move || model.words(&so_far)));
                 }
@@ -244,14 +255,8 @@ impl Ears for Whisper {
             drop(microphone);
             Ok(guess.last())
         })?;
-        self.room = end.floor;
-        println!(
-            "quiet for {:.1}s, loudest sound {:.4}, room {:.4}",
-            end.quiet,
-            end.loudest,
-            end.floor.unwrap_or_default()
-        );
-        Ok(if end.heard { shrink(&sound, rate, RATE) } else { Vec::new() })
+        println!("quiet for {:.1}s, loudest voice {:.4}", end.quiet, end.loudest);
+        Ok(if end.heard() { shrink(&sound, rate, RATE) } else { Vec::new() })
     }
 
     fn transcribe(&mut self, sound: &[f32]) -> Result<String> {
@@ -269,49 +274,92 @@ mod tests {
 
     #[test]
     fn listening_ends_a_second_after_speech() {
-        let mut end = Endpoint::new(6.0, None);
-        let levels = [[0.001; 5].as_slice(), &[0.1; 10], &[0.001; 30]].concat();
-        let stopped = levels.into_iter().position(|level| end.finished(level, None)).unwrap();
-        assert!((23..=26).contains(&stopped));
+        let mut end = Endpoint::new(6.0);
+        let ticks = [[(0.001, false); 5].as_slice(), &[(0.1, true); 10], &[(0.001, false); 30]].concat();
+        assert_eq!(ticks.into_iter().position(|(level, voice)| end.finished(level, voice, None)), Some(24));
     }
 
     #[test]
-    fn working_out_the_words_starts_at_the_first_quiet_moment() {
-        let mut end = Endpoint::new(6.0, Some(0.001));
-        let paused = [0.1, 0.1, 0.001].map(|level| {
-            end.finished(level, None);
+    fn working_out_the_words_starts_once_the_last_word_has_faded() {
+        let mut end = Endpoint::new(6.0);
+        let paused = [true, true, false, false].map(|voice| {
+            end.finished(0.1, voice, None);
             end.paused()
         });
-        assert_eq!(paused, [false, false, true]);
+        assert_eq!(paused, [false, false, false, true]);
+    }
+
+    #[test]
+    fn a_voice_that_starts_again_is_not_cut_off_before_the_detector_knows() {
+        let mut end = Endpoint::new(6.0);
+        let pause =
+            [[(0.1, true); 9].as_slice(), &[(0.001, false); 9], &[(0.05, false); 2], &[(0.05, true); 3]].concat();
+        assert!(!pause.into_iter().any(|(level, voice)| end.finished(level, voice, None)));
+    }
+
+    #[test]
+    fn a_noise_after_speech_does_not_keep_the_microphone_open() {
+        let mut end = Endpoint::new(6.0);
+        let ticks = [[(0.1, true); 9].as_slice(), &[(0.001, false); 5], &[(0.05, false); 30]].concat();
+        assert_eq!(ticks.into_iter().position(|(level, voice)| end.finished(level, voice, None)), Some(21));
+    }
+
+    #[test]
+    fn an_early_guess_without_words_is_not_the_answer() {
+        let last = |said: &str| Guess { said: Some(said.into()), ..Guess::default() }.last();
+        assert_eq!([last("Stop."), last("")], [Some("Stop.".into()), None]);
     }
 
     #[test]
     fn silence_ends_without_hearing_anything() {
-        let mut end = Endpoint::new(6.0, None);
-        assert_eq!((0..200).position(|_| end.finished(0.001, None)), Some(59));
-        assert!(!end.heard);
+        let mut end = Endpoint::new(6.0);
+        assert_eq!((0..200).position(|_| end.finished(0.001, false, None)), Some(59));
+        assert!(!end.heard());
     }
 
     #[test]
     fn a_quiet_voice_is_heard_even_when_it_starts_at_once() {
-        let mut end = Endpoint::new(6.0, Some(0.001));
-        assert!([[0.004; 10], [0.001; 10]].concat().into_iter().any(|level| end.finished(level, None)) && end.heard);
+        let mut end = Endpoint::new(6.0);
+        assert!([[true; 10], [false; 10]].concat().into_iter().any(|voice| end.finished(0.004, voice, None)));
+        assert!(end.heard());
     }
 
     #[test]
-    fn a_noisy_room_is_not_a_voice() {
-        let mut end = Endpoint::new(6.0, None);
-        let hum = [0.02, 0.024, 0.018, 0.022].into_iter().cycle();
-        assert_eq!(hum.take(200).position(|level| end.finished(level, None)), Some(59));
-        assert!(!end.heard);
+    fn a_fan_that_starts_while_he_listens_does_not_keep_the_microphone_open() {
+        let mut end = Endpoint::new(6.0);
+        let fan = [[0.001; 5].as_slice(), &[0.05; 195]].concat();
+        assert_eq!(fan.into_iter().position(|level| end.finished(level, false, None)), Some(59));
+        assert!(!end.heard());
+    }
+
+    #[test]
+    fn a_soft_voice_beside_a_fan_is_not_cut_off() {
+        let mut end = Endpoint::new(6.0);
+        let fan_and_voice = [[(0.02, false); 5], [(0.06, true); 5], [(0.03, true); 5], [(0.03, true); 5]].concat();
+        assert!(!fan_and_voice.into_iter().any(|(level, voice)| end.finished(level, voice, Some("Stop."))));
+    }
+
+    #[test]
+    fn the_soft_end_of_a_word_is_heard_in_a_quiet_room() {
+        let mut end = Endpoint::new(6.0);
+        let word = [[(0.001, false); 5], [(0.1, true); 5], [(0.02, true); 5]].concat();
+        assert!(!word.into_iter().any(|(level, voice)| end.finished(level, voice, Some("Stop."))));
+        assert!(end.talking());
+    }
+
+    #[test]
+    fn a_far_television_does_not_keep_the_microphone_open() {
+        let mut end = Endpoint::new(6.0);
+        let ticks = [[(0.015, true); 5].as_slice(), &[(0.1, true); 10], &[(0.015, true); 40]].concat();
+        assert_eq!(ticks.into_iter().position(|(level, voice)| end.finished(level, voice, None)), Some(24));
     }
 
     #[test]
     fn a_finished_sentence_ends_sooner_than_an_unfinished_one() {
         let quiet_after = |said: Option<&str>| {
-            let mut end = Endpoint::new(6.0, Some(0.001));
-            assert!((0..10).all(|_| !end.finished(0.1, None)));
-            (1..30).find(|_| end.finished(0.001, said)).unwrap()
+            let mut end = Endpoint::new(6.0);
+            assert!((0..10).all(|_| !end.finished(0.1, true, None)));
+            (1..30).find(|_| end.finished(0.001, false, said)).unwrap()
         };
         let after = |said: &str| quiet_after(Some(without_name(said, "Clank")));
         assert_eq!(quiet_after(None), 10);

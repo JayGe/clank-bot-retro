@@ -1,5 +1,5 @@
 use crate::Plain;
-use crate::audio::ears::{Ears, Whisper};
+use crate::audio::ears::{Ears, Listener};
 use crate::audio::name::Spotter;
 use crate::audio::sound::{Microphone, chime, loudness};
 use crate::audio::voice::{Speaker, Voice};
@@ -41,7 +41,7 @@ fn talking(config: &Config) -> Result<String> {
 
 fn hearing(config: &Config) -> Result<String> {
     let name = Character::load(config)?.name;
-    Whisper::new(config, &name).load()?;
+    Listener::new(config, &name).load()?;
     Spotter::new(&name)?;
     Ok(format!("speech model ready, and he knows the sound of \"Hey {name}\""))
 }

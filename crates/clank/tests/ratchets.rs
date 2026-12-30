@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const MAX_FILE_LINES: usize = 500;
-const LAYERS: [&str; 68] = [
+const LAYERS: [&str; 69] = [
     "state",
     "speech",
     "phone",
@@ -14,6 +14,7 @@ const LAYERS: [&str; 68] = [
     "config",
     "character",
     "store",
+    "fetch",
     "dials",
     "timers",
     "brain::memory",
@@ -83,6 +84,7 @@ fn tracked(endings: &[&str]) -> Vec<(String, String)> {
     let list = Command::new("git").args(["ls-files", "-co", "--exclude-standard"]).current_dir(HOME).output().unwrap();
     let names = String::from_utf8(list.stdout).unwrap();
     let wanted = names.lines().filter(|name| endings.iter().any(|ending| name.ends_with(ending)));
+    let wanted = wanted.filter(|name| !name.starts_with("vendor/"));
     let there = wanted.filter(|name| Path::new(HOME).join(name).exists());
     there.map(|name| (name.to_owned(), fs::read_to_string(Path::new(HOME).join(name)).unwrap())).collect()
 }

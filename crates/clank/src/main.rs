@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use clank::audio::ears::Whisper;
+use clank::audio::ears::Listener;
 use clank::audio::voice::Speaker;
 use clank::bots::connect;
 use clank::bots::link::{self, Door, Note};
@@ -98,7 +98,7 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
     let leaving = shared.clone();
     let robot = Robot {
         brain,
-        ears: Box::new(Whisper::new(config, &character.name)),
+        ears: Box::new(Listener::new(config, &character.name)),
         voice: Box::new(Speaker::new(config, &character.voice)),
         eyes,
         shared: shared.clone(),

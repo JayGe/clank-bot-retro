@@ -18,5 +18,6 @@
 | Chats with another Clank | What the two say goes to the other robot, over your network and not encrypted, and to the AI each of them uses. Nothing he remembers is added | `CLANK_VISITORS=off`, and remove the friend from `.env` |
 | His face on a phone | Off unless you switch it on. Then anyone on your Wi-Fi who has the secret address sees what is on his face. It isn't encrypted, so use it only on a network you trust | `CLANK_PHONE_SCREEN=off` |
 | iPhone notifications | Straight from the phone to the screen, after you pair it. Never saved or sent to an AI | **Forget This Device** on the iPhone |
+| What he needs to understand speech | On the first start he downloads two files, 34 MB together, from Hugging Face. Nothing about you is sent. After that he turns speech into text without internet | Not possible: he needs them to hear you |
 | What he needs to recognize things | On the first start he downloads four files, 83 MB together, from Hugging Face. Nothing about you is sent | `CLANK_NOTICE=off` |
 | Memories, timers and Bot jobs | In `data/`, on his own computer | Delete them while he is closed |

@@ -1,5 +1,6 @@
+use crate::fetch::Remote;
 use crate::sight::faces::{Frame, best};
-use crate::sight::net::{Net, Point, Remote, Shape, Turn, colors_last, fitted};
+use crate::sight::net::{Net, Point, Shape, Turn, colors_last, fitted};
 use anyhow::Result;
 use image::{RgbImage, imageops};
 use std::collections::VecDeque;
@@ -15,12 +16,12 @@ const REMEMBERS: Duration = Duration::from_millis(2200);
 const HELD: Duration = Duration::from_millis(600);
 const SWINGS: usize = 3;
 const PALMS: Remote = Remote {
-    page: "palm_detection_mediapipe/resolve/233e619dcea1759bf6de707b9b904fe30881ea55",
+    page: "opencv/palm_detection_mediapipe/resolve/233e619dcea1759bf6de707b9b904fe30881ea55",
     file: "palm_detection_mediapipe_2023feb.onnx",
     fingerprint: "78ff51c38496b7fc8b8ebdb6cc8c1abb02fa6c38427c6848254cdaba57fcce7c",
 };
 const HANDS: Remote = Remote {
-    page: "handpose_estimation_mediapipe/resolve/4b2a0b446e5cf2f11fb6b2c7251091c035d2c1f7",
+    page: "opencv/handpose_estimation_mediapipe/resolve/4b2a0b446e5cf2f11fb6b2c7251091c035d2c1f7",
     file: "handpose_estimation_mediapipe_2023feb.onnx",
     fingerprint: "db0898ae717b76b075d9bf563af315b29562e11f8df5027a1ef07b02bef6d81c",
 };

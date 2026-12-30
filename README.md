@@ -72,6 +72,8 @@ Mention another assistant and he takes it personally.
 | **Internet** | Needed for the AI and his voice | Same |
 | **Electronics cost** | About $225, plus a microphone and speaker | About $340 |
 
+The memory card sizes and the numbers below are from his previous speech model.
+
 Measured on a 4 GB Pi 5 with the camera, microphone and screen on, before the motors were connected:
 
 | | Processor | Memory, whole system |
@@ -97,7 +99,7 @@ Building with a coding agent? Give it this:
 
 ## Meet him on your Mac
 
-You need [Rust](https://rustup.rs) and CMake.
+You need [Rust](https://rustup.rs).
 
 ```bash
 git clone https://github.com/jon-lange/clank-bot && cd clank-bot
@@ -157,4 +159,6 @@ Contract (for reference only): 6jQc5gPrhEQwQFztyvhNMTdJABNmdzYVWu95cKaVpump
 [Apache 2.0](LICENSE). The name listener is from k2-fsa, the face finder is YuNet, the print watcher is from
 [ha-print-failure-monitor](https://github.com/somus/ha-print-failure-monitor) and the font is Bricolage Grotesque;
 their licenses are beside them in `crates/clank/assets`. Emoji come from Noto Emoji.
-He downloads SFace, two MediaPipe hand models and YOLOX from [OpenCV](https://huggingface.co/opencv), all Apache 2.0.
+[TinyASR](https://github.com/dkaraush/tinyasr), Apache 2.0, turns speech into text. A trimmed copy is in `vendor/tinyasr`.
+He downloads its model, and [Silero VAD](https://github.com/snakers4/silero-vad), MIT, which tells a voice from other sounds.
+He also downloads SFace, two MediaPipe hand models and YOLOX from [OpenCV](https://huggingface.co/opencv), all Apache 2.0.

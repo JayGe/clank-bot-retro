@@ -1,5 +1,6 @@
+use crate::fetch::Remote;
 use crate::sight::faces::Face;
-use crate::sight::net::{Net, Point, Remote, Shape, Turn, colors_first};
+use crate::sight::net::{Net, Point, Shape, Turn, colors_first};
 use crate::{Plain, store};
 use anyhow::Result;
 use image::RgbImage;
@@ -17,7 +18,7 @@ const MOMENTS_APART: Duration = Duration::from_millis(700);
 const PATIENCE: Duration = Duration::from_secs(30);
 const MOST: usize = 30;
 const MODEL: Remote = Remote {
-    page: "face_recognition_sface/resolve/3d7082438a6e4551e840c9b2bb60b71e8da4b524",
+    page: "opencv/face_recognition_sface/resolve/3d7082438a6e4551e840c9b2bb60b71e8da4b524",
     file: "face_recognition_sface_2021dec.onnx",
     fingerprint: "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79",
 };
