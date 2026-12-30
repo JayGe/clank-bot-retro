@@ -115,7 +115,7 @@ Still need the parts? See [parts, tools and printing](../README.md).
 
 ## 7. Melt in the brass inserts
 
-**You need:** 16 M3 and 9 M2.5 brass inserts up to 4 mm long, soldering iron.
+**You need:** 16 M3 brass inserts up to 4 mm long, 9 M2.5 brass inserts (M2.5 x 3.5 x 4), soldering iron.
 
 ![Melt in the brass inserts](07-melt-in-the-brass-inserts.gif)
 
@@ -125,7 +125,7 @@ Still need the parts? See [parts, tools and printing](../README.md).
 4. 16 big ones (M3): four each in body, crown, frame and head front.
 5. 9 small ones (M2.5): four in the crown, four in the body, one in the neck.
 
-> Try one in a spare print first. The model has 4.2 mm holes for M3 and 4 mm holes for M2.5, and inserts differ between sellers. In the body, two small ones hold the button plate and two hold the power socket plate. Two small holes in the crown stay empty.
+> Try one in a spare print first. The model has 4.2 mm holes for M3 and 3.2 mm holes for M2.5, and inserts differ between sellers. In the body, two small ones hold the button plate and two hold the power socket plate. Two small holes in the crown stay empty.
 
 ## 8. Weigh down the base
 
@@ -133,7 +133,7 @@ Still need the parts? See [parts, tools and printing](../README.md).
 
 ![Weigh down the base](08-weigh-down-the-base.gif)
 
-1. Stick in 56 steel weights: two layers of 28.
+1. Stick in 56 steel weights: two layers of 28. Shorter, wider ones? Two layers of as many as fit, 24 or more.
 2. Lay the deck on top. If the steel can rattle, put strips of card on it first.
 3. Screw it down: four M2.5 x 6 screws.
 4. Turn it over and stick on eight rubber feet.

@@ -78,8 +78,8 @@ the computer model.
 | M3 washers, about 0.5 mm thick | up to 4 | Only if your screen and Pi fall between two sizes of [Pi feet](#pi-feet), or a screen post has short thread |
 | The motors' own screws | | In their bags |
 | M3 heat-set inserts, up to 4 mm long | 16 | The model has 4.2 mm holes. Four each in body, crown, head frame and head front |
-| M2.5 heat-set inserts, up to 4 mm long | 9 | The model has 4 mm holes. Four in the crown, four in the body, one in the neck. Two small holes in the crown stay empty. **Try one in a spare print first** |
-| Stick-on **steel** wheel weights, 7 g, up to 19 x 12 x 3.9 mm | 56 | Base, two layers, **packed tight up to the deck**. They stop Clank tipping and hold the deck up |
+| M2.5 heat-set inserts, M2.5 x 3.5 x 4: 3.5 mm wide, 4 mm long | 9 | The model has 3.2 mm holes, the size printed on the bag of this kind. Wider M2.5 inserts are also sold and don't fit. Four in the crown, four in the body, one in the neck. Two small holes in the crown stay empty. **Try one in a spare print first** |
+| Stick-on **steel** wheel weights, 7 g, up to 19 x 12 mm or about 15 x 17 mm | 56 | Base, two layers, **packed tight up to the deck**. Two stacked weights may be 8 mm high at most, sticky tape included. Of the 15 x 17 mm kind, 24 to 28 fit in each layer. They stop Clank tipping and hold the deck up |
 | Rubber feet, 10 x 2.5 mm | 8 | Under the base |
 | Foam tape | 1 roll | Speaker, motor board, and the fuse on its tray |
 | Jumper wires, socket ends | 4 | From the motor board to G, 9, 10 and 11 |
@@ -158,13 +158,14 @@ Its second plate repeats the nine small parts from step 1, so delete those if yo
 | `1-fit-test/plate-1` | 2 h 25 | 48 g | Yes: the power opening test |
 | `1-fit-test/plate-2` | 2 h 26 | 54 g | Yes: the neck test |
 | `2-robot/plate-1` | 4 h 24 | 122 g | Yes: the body |
-| `2-robot/plate-2` | 4 h 11 | 105 g | Yes: the crown |
+| `2-robot/plate-2` | 4 h 10 | 105 g | Yes: the crown |
 | `2-robot/plate-3` | 3 h 37 | 97 g | Yes: the neck post |
 | `2-robot/plate-4` | 51 min | 16 g | No |
 | `2-robot/plate-5`, white | 16 min | 5 g | No |
 | `3-usb-ear/plate-1`, two ears | 33 min | 10 g | No |
 
-Print the parts with M2.5 holes only after one of your M2.5 inserts has held in a 4 mm test hole.
+Print the parts with M2.5 holes only after one of your M2.5 inserts has held in a 3.2 mm test hole. Plates downloaded before
+30 December 2026 have 4 mm holes, which are too wide for these inserts.
 
 ### Pi feet
 

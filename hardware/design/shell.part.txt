@@ -41,11 +41,11 @@ part "Body shell" {
   foot_inserts = cut(ci_plan, depth: 13 mm)
   sketch but_hole_plan on place(origin: [0, -63.356 mm, 37.461 mm], z: [-0.00000, -0.96992, 0.24344], x: [1.00000, -0.00000, 0]) { hole = circle(d: 19 mm) }
   but_hole = cut(but_hole_plan, depth: 20 mm)
-  sketch buti_plan on place(origin: [0, -55.014 mm, 35.367 mm], z: [-0.00000, -0.96992, 0.24344], x: [1.00000, -0.00000, 0]) { h = circle(d: 4 mm, center: [0, 13.5 mm]) + circle(d: 4 mm, center: [0, -13.5 mm]) }
+  sketch buti_plan on place(origin: [0, -55.014 mm, 35.367 mm], z: [-0.00000, -0.96992, 0.24344], x: [1.00000, -0.00000, 0]) { h = circle(d: 3.2 mm, center: [0, 13.5 mm]) + circle(d: 3.2 mm, center: [0, -13.5 mm]) }
   but_inserts = cut(buti_plan, depth: 9 mm)
   sketch jack_seat_plan on xz(-51.4 mm) { seat = rect(33.6 mm, 20.6 mm, center: [0, 38 mm], corner: 3 mm) }
   jack_seat = cut(jack_seat_plan, depth: 14 mm)
-  sketch jack_open_plan on xz(-40 mm) { hole = circle(d: 18.4 mm, center: [0, 38 mm]) + circle(d: 4 mm, center: [12.6 mm, 38 mm]) + circle(d: 4 mm, center: [-12.6 mm, 38 mm]) }
+  sketch jack_open_plan on xz(-40 mm) { hole = circle(d: 18.4 mm, center: [0, 38 mm]) + circle(d: 3.2 mm, center: [12.6 mm, 38 mm]) + circle(d: 3.2 mm, center: [-12.6 mm, 38 mm]) }
   jack_open = cut(jack_open_plan, depth: 30 mm)
   sketch room_plan on xy(28.4 mm) { r = rect(8.6 mm, 8 mm, center: [17.4 mm, 46.1 mm]) }
   sound_plug_room = cut(room_plan, depth: 16 mm)

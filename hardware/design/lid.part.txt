@@ -20,7 +20,7 @@ part "Crown" {
   servo_room = cut(seat_plan, depth: 4 mm)
   sketch body_plan on xy(3 mm) { seat = rect(13.4 mm, 23.8 mm, center: [0, -5.5 mm]) }
   servo_top_room = cut(body_plan, depth: 9 mm)
-  sketch cari_plan on xy(0.2 mm) { h = repeat(circle(d: 4 mm), at: [[10.2 mm, 10 mm], [-10.2 mm, 10 mm], [10.2 mm, -24.6 mm], [-10.2 mm, -24.6 mm], [-23 mm, -11 mm], [-23 mm, 9 mm]]) }
+  sketch cari_plan on xy(0.2 mm) { h = repeat(circle(d: 3.2 mm), at: [[10.2 mm, 10 mm], [-10.2 mm, 10 mm], [10.2 mm, -24.6 mm], [-10.2 mm, -24.6 mm], [-23 mm, -11 mm], [-23 mm, 9 mm]]) }
   carrier_inserts = cut(cari_plan, depth: 8 mm)
   sketch nose_plan on xy { nose = circle(d: 13.4 mm) + rect(8 mm, 17.4 mm, center: [0, -8.7 mm]) }
   nose = cut(nose_plan, depth: 20 mm, both: true)
