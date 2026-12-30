@@ -34,6 +34,8 @@ Mention another assistant and he takes it personally.
 - **Switches the lights.** "Turn the desk lamp off." He runs the lamps, plugs and scenes you [put on his list](docs/smart-home.md).
 - **Uses your gadgets.** "What's the thermostat at?" He can use [any device or service with an MCP server](docs/gadgets.md)
   that you put on his list.
+- **Learns new skills.** Say "I'm stuck" and he asks the right questions until you see it. A skill is [one text file](docs/skills.md)
+  that anyone can write and share. It changes what he says, never what he does.
 - **Chats with other Clanks.** "Talk to Pip about coffee." [Two of them](docs/gadgets.md#another-clank) hold the conversation aloud.
 - **Starts your day.** A good morning by name, with the weather. Between talks he shows the time.
 - **Uses the AI you like.** Grok, ChatGPT, Claude or one on your own computer. Say "switch to Claude" and he keeps his
@@ -90,7 +92,7 @@ doesn't fit the head.
 2. [Meet him on your Mac](#meet-him-on-your-mac), before you buy anything.
 3. [Buy the parts and print the body](hardware/README.md), then follow the [build guide](hardware/build-guide/README.md): 22 steps, each with a clip.
    Step 2 [puts the software on the robot](docs/setup.md).
-4. [Give him a personality](docs/personality.md).
+4. [Give him a personality](docs/personality.md), and [teach him a skill](docs/skills.md).
 
 Building with a coding agent? Give it this:
 
@@ -131,7 +133,7 @@ there too. [What goes where](docs/privacy.md).
 
 ## Join in
 
-Built one? [Show us](https://github.com/jon-lange/clank-bot/issues), with a picture. New characters, bodies and fixes are
+Built one? [Show us](https://github.com/jon-lange/clank-bot/issues), with a picture. New characters, skills, bodies and fixes are
 welcome: [start here](CONTRIBUTING.md).
 
 ## Thanks

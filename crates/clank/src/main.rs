@@ -15,6 +15,7 @@ use clank::house::House;
 use clank::neck::motors;
 use clank::robot::{Eyes, Mind, Robot, Shared};
 use clank::sight::camera::{Camera, Lens, to_jpeg};
+use clank::skills::Skills;
 use clank::weather::Weather;
 use clank::{checkup, store, visitors};
 use std::path::PathBuf;
@@ -36,6 +37,7 @@ clank connect NAME              connect one of your Grok Bots, step by step
 clank bots                      list your Grok Bots and their jobs
 clank bots try NAME             send a Bot a harmless test job
 clank gadgets                   list your gadgets and what they offer
+clank skills                    list your skills, and say what is wrong with one
 clank friends                   show how another robot can chat with this one
 clank phone                     show your iPhone's notifications, on the robot
 clank screen                    show the address for a phone as his screen
@@ -53,6 +55,7 @@ fn brain(config: &Config, bots: Arc<Bots>) -> Result<Brain> {
     brain.house = House::new(config.house.clone());
     brain.gadgets = Arc::new(Gadgets::from_links(&config.gadgets));
     brain.friends = Friends::from_links(&config.friends);
+    brain.skills = Skills::load(&config.home);
     Ok(brain)
 }
 
@@ -240,6 +243,10 @@ fn main() -> Result<()> {
         ["connect", name @ ..] if !name.is_empty() => connect::guide(&config, &*bots(&config)?, &name.join(" ")),
         ["gadgets"] => {
             Gadgets::explain(&config.gadgets);
+            Ok(())
+        }
+        ["skills"] => {
+            checkup::skills(&config);
             Ok(())
         }
         ["friends"] => show_friends(&config),

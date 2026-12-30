@@ -240,6 +240,44 @@ pub fn asks_to_watch(said: &str) -> bool {
     has_a_word(said, &["watch", "watching", "notice", "noticing", "eyes", "camera", "look", "looking"])
 }
 
+pub fn asks_to_act(said: &str) -> bool {
+    let deeds = [
+        "timer",
+        "alarm",
+        "remind",
+        "reminder",
+        "cancel",
+        "wake",
+        "volume",
+        "louder",
+        "quieter",
+        "humor",
+        "honesty",
+        "watch",
+        "remember",
+        "forget",
+        "photo",
+        "picture",
+        "look",
+        "looking",
+        "see",
+        "seeing",
+        "desk",
+        "holding",
+        "wearing",
+        "sleep",
+        "goodnight",
+        "weather",
+        "rain",
+        "switch",
+        "call",
+        "chatgpt",
+        "claude",
+        "grok",
+    ];
+    has_a_word(said, &deeds)
+}
+
 pub fn names_a_bot(said: &str, bots: &[String]) -> bool {
     let bots = bots.join(" ").to_lowercase();
     let named = bots.split_whitespace().filter(|word| word.len() > 3);

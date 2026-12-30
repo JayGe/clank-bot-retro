@@ -5,6 +5,7 @@ pub(crate) mod introductions;
 pub mod memory;
 mod offers;
 mod strangers;
+mod thinking;
 pub mod topics;
 
 use crate::Plain;
@@ -13,15 +14,16 @@ use crate::brain::ahead::Ahead;
 use crate::brain::ai::{Ais, Choice};
 use crate::brain::memory::{Memory, Role, Turn, trim};
 use crate::brain::topics::{
-    asks_another_ai, asks_for_a_call, asks_to_be_told, asks_to_forget, asks_to_meet, asks_to_see, asks_to_sleep,
-    asks_to_watch, is_about_bots, names, needs_eyes,
+    asks_another_ai, asks_for_a_call, asks_to_be_told, asks_to_forget, asks_to_meet, asks_to_sleep, asks_to_watch,
+    is_about_bots, names, needs_eyes,
 };
 use crate::character::Character;
 use crate::dials::Dials;
 use crate::friends::{Banter, Friends};
 use crate::gadgets::Gadgets;
 use crate::house::House;
-use crate::speech::{Piece, SOUNDS, first_sentence, pieces, plain, speakable};
+use crate::skills::Skills;
+use crate::speech::{Piece, SOUNDS, pieces, plain, speakable};
 use crate::state::Mood;
 use crate::timers::Timers;
 use crate::weather::Weather;
@@ -127,6 +129,7 @@ pub struct Reply {
     pub uses: Vec<(String, String, String)>,
     pub friend: Option<(String, String)>,
     pub lookouts: Vec<(String, String)>,
+    pub skill: Option<String>,
     pub silent: bool,
     pub sleep: bool,
     pub off: bool,
@@ -210,6 +213,7 @@ pub fn parse(raw: &str) -> Reply {
         match name.as_str() {
             "silent" => reply.silent = true,
             "look" => reply.look = true,
+            "skill" if !value.is_empty() => reply.skill = Some(value.into()),
             "bot" if !value.is_empty() => reply.job = Some(pair(value)),
             "reply" if value.contains('|') => reply.answers = Some(pair(value)),
             "call" if !value.is_empty() => reply.call = Some(value.into()),
@@ -246,29 +250,6 @@ pub fn parse(raw: &str) -> Reply {
     reply
 }
 
-struct Aloud<'a> {
-    hear: &'a mut dyn FnMut(&Reply),
-    said: String,
-}
-
-impl Aloud<'_> {
-    fn listen(&mut self, raw: &str) {
-        if self.said.is_empty()
-            && let Some(first) = first_sentence(raw)
-        {
-            let reply = parse(first);
-            self.said.clone_from(&reply.spoken);
-            (self.hear)(&reply);
-        }
-    }
-
-    fn whole(&mut self, raw: &str) -> Reply {
-        let (mut reply, said) = (parse(raw), std::mem::take(&mut self.said));
-        reply.unsaid = reply.spoken.strip_prefix(&said).unwrap_or(&reply.spoken).trim().into();
-        reply
-    }
-}
-
 pub struct Brain {
     pub ais: Ais,
     ahead: Option<Ahead>,
@@ -288,6 +269,7 @@ pub struct Brain {
     pub weather: Arc<Weather>,
     pub house: House,
     pub gadgets: Arc<Gadgets>,
+    pub skills: Skills,
     pub friends: Friends,
     pub banter: Banter,
 }
@@ -312,6 +294,7 @@ impl Brain {
             wants_a_name: None,
             house: House::new(None),
             gadgets: Arc::default(),
+            skills: Skills::default(),
             friends: Friends::default(),
             banter: Banter::default(),
             weather: Arc::new(Weather::online(data.join("place.json"))?),
@@ -364,11 +347,8 @@ Bots you can pass jobs to: {bots} Your dials: {dials}. {}{private}\n\n{}\n{}\nIt
 
     pub fn think_ahead(&mut self, said: &str) {
         self.see_who_it_is();
-        let Ok(now) = self.ais.now() else { return };
-        self.ahead = (!said.is_empty() && !needs_eyes(said) && !self.needs_no_ai(said)).then(|| {
-            let system = self.system(&ZonedDateTime::now(), now, true);
-            Ahead::start(now.ai.clone(), system, self.question(said))
-        });
+        let may_begin = !said.is_empty() && !needs_eyes(said) && !self.needs_no_ai(said);
+        self.ahead = may_begin.then(|| self.begin(said)).flatten();
     }
 
     pub fn answer(&mut self, said: &str, look: impl FnMut() -> Result<Vec<u8>>) -> Result<Reply> {
@@ -383,40 +363,13 @@ Bots you can pass jobs to: {bots} Your dials: {dials}. {}{private}\n\n{}\n{}\nIt
     ) -> Result<Reply> {
         let now = ZonedDateTime::now();
         self.see_who_it_is();
-        let mut turns = self.question(said);
-        let mut aloud = Aloud { hear, said: String::new() };
-        let mut ahead = self.ahead.take();
         let accepted = self.accepted(said).or_else(|| self.introduced(said)).or_else(|| self.nothing_connected(said));
         let agreed = accepted.is_some();
-        let mut reply = if let Some(accepted) = accepted {
-            accepted
-        } else if needs_eyes(said) && !self.follows_up {
-            Reply { look: true, ..Reply::default() }
-        } else {
-            let raw =
-                self.ais.first_answer(|one| match ahead.take_if(|begun| begun.answers(one.ai.model(), &turns)) {
-                    Some(begun) => begun.finish(&mut |so_far| aloud.listen(so_far)),
-                    None => one
-                        .ai
-                        .ask_aloud(&self.system(&now, one, true), &turns, None, &mut |so_far| aloud.listen(so_far)),
-                })?;
-            aloud.whole(&raw)
+        let (mut reply, looked) = match accepted {
+            Some(accepted) => (accepted, false),
+            None => self.think(said, &mut look, hear)?,
         };
-        if reply.silent && !self.follows_up {
-            reply = Reply::default();
-        }
-        let looked = reply.look && !reply.silent && (needs_eyes(said) || asks_to_see(said));
-        if looked {
-            let photo = look()?;
-            if let Some(last) = turns.last_mut() {
-                last.content = format!("{}\n\n{PHOTO_NOTE}", last.content);
-            }
-            let raw = self.ais.first_answer(|one| {
-                let system = self.system(&now, one, false);
-                one.ai.ask_aloud(&system, &turns, Some(&photo), &mut |so_far| aloud.listen(so_far))
-            })?;
-            reply = aloud.whole(&raw);
-        }
+        self.ahead = None;
         if reply.silent {
             return Ok(Reply { silent: true, ..Reply::default() });
         }
@@ -486,5 +439,7 @@ pub fn excuse(problem: &anyhow::Error) -> String {
 
 #[cfg(test)]
 mod offer_tests;
+#[cfg(test)]
+mod skill_tests;
 #[cfg(test)]
 mod tests;

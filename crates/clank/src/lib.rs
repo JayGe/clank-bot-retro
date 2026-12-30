@@ -16,6 +16,7 @@ pub mod neck;
 pub mod phone;
 pub mod robot;
 pub mod sight;
+pub mod skills;
 pub mod speech;
 pub mod state;
 pub mod store;

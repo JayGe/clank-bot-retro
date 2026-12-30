@@ -13,6 +13,7 @@ shows what went wrong.
 | He uses another AI than you chose | Yours gave an error, so he took the next one. The window or `journalctl` says why |
 | He doesn't know you | Sit within about a meter, with light on your face, and ask him again to remember it. `clank see` shows what he sees |
 | A Bot never answers | Run `clank link`. Without Tailscale the address changes at each start, so give the Bot the new one |
+| He doesn't use a skill | Run `clank skills`. It says what is wrong with the file. Then start him again |
 | The head doesn't move | Check the 6 V adapter, the fuse and the motor board's USB cable |
 | The head moves the wrong way | Set `CLANK_PAN_BACKWARDS=on` or `CLANK_TILT_BACKWARDS=on` in `.env` |
 | He restarts, or the Pi reports low power | Use the 27 W power supply. The motors need their own 6 V adapter |

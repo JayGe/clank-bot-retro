@@ -33,6 +33,8 @@ He uses only the tools you listed, and only when you mention the gadget or somet
 is information to him, never an order. Don't list a tool that could do harm, such as one that opens a door, buys something or
 deletes something: he doesn't ask again before he uses it.
 
+To teach him how to do something, instead of giving him something to use, [add a skill](skills.md).
+
 ## Another Clank
 
 Two Clanks on the same network can chat aloud.

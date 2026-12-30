@@ -10,6 +10,8 @@ use crate::sight::camera::{Camera, Lens};
 use crate::sight::faces::{Faces, Frame};
 use crate::sight::people::People;
 use crate::sight::watch::{Knowledge, Sight, Watcher, Witness};
+use crate::skills;
+use crate::speech::quoted;
 use anyhow::Result;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -158,6 +160,17 @@ fn line(name: &str, result: Result<String>) -> String {
     }
 }
 
+pub fn skills(config: &Config) {
+    let found = skills::find(&config.home);
+    if found.is_empty() {
+        println!("No skills yet. docs/skills.md shows how to add one.");
+    }
+    for one in found {
+        let folder = quoted(&one.folder);
+        println!("{}", line(&format!("Skill {folder}"), one.skill.map(|skill| quoted(&skill.description))));
+    }
+}
+
 pub fn run(config: &Config) {
     if cfg!(target_os = "linux") {
         println!("{}", line("Raspberry Pi", computer()));
@@ -172,6 +185,7 @@ pub fn run(config: &Config) {
         println!("{}", line(&name, answer));
     }
     println!("{}", line("Grok Bots", bots(config)));
+    skills(config);
 }
 
 #[cfg(test)]
