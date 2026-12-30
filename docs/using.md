@@ -13,6 +13,7 @@ After that, say "Hey Clank" and carry on. He listens a few seconds more after ea
 | "Remind me at three to call the dentist." | Timers ring without internet, and survive a restart |
 | "Set your humor to 60." | So do honesty and volume, from 0 to 100. At 0 he never jokes, at 100 every answer has one. A nod to TARS |
 | "Be 60 percent funnier." | He goes up from where he is. "A bit less honest" works too |
+| "Use the 12-hour clock." | He shows and says 1:45 PM instead of 13:45. "Use the 24-hour clock" changes it back. "American time" and "military time" work too |
 | "I live in Portland, Oregon." | From then on the weather is on his screen, next to the time |
 | "Will it rain tomorrow?" | He knows today and tomorrow where you live, and today anywhere else |
 | "Switch to Claude." | Or to Grok or ChatGPT. He stays himself, with the same voice and memories |

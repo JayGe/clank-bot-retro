@@ -54,7 +54,7 @@ fn without(states: &[(String, View)], shown: impl Fn(&View) -> bool) -> Vec<&str
 fn the_time_and_the_weather_are_bottom_left_by_day_and_by_night() {
     for rest in [Rest::Awake, Rest::Night, Rest::Asked] {
         let empty = View { rest, ..View::default() };
-        let time = View { clock: "08:15".into(), ..empty.clone() };
+        let time = View { clock: "12:45 PM".into(), ..empty.clone() };
         let both = View { weather: "102°  mixed weather".into(), ..time.clone() };
         for (name, one, other) in [("time", &time, &empty), ("weather", &both, &time)] {
             let lit = changed(&drawn(one), &drawn(other));

@@ -1,5 +1,6 @@
 use crate::audio::sound::Meter;
 use crate::bots::{Bots, Job, Status, now};
+use crate::dials::Clock;
 use crate::lock;
 use crate::state::{Card, Phase, Rest, Sender, View};
 use crate::weather::Weather;
@@ -37,6 +38,7 @@ pub struct Shared {
     pub bots: Arc<Bots>,
     pub meter: Arc<Meter>,
     pub weather: OnceLock<Arc<Weather>>,
+    pub clock: OnceLock<Clock>,
     events: mpsc::Sender<Event>,
     pub(super) view: Mutex<View>,
     pub(super) stop: AtomicBool,
@@ -63,6 +65,7 @@ impl Shared {
             bots,
             meter: Arc::default(),
             weather: OnceLock::new(),
+            clock: OnceLock::new(),
             events,
             view: Mutex::default(),
             stop: AtomicBool::new(false),
@@ -113,7 +116,7 @@ impl Shared {
             view.photo = None;
         }
         view.loudness = self.meter.get();
-        view.clock = ZonedDateTime::now().strftime("%H:%M").to_string();
+        view.clock = ZonedDateTime::now().strftime(self.clock.get_or_init(Clock::default).style()).to_string();
         view.weather = self.weather.get().map(|weather| weather.label()).unwrap_or_default();
         let staff = self.bots.open_to_see();
         let job = staff.iter().find(|job| matches!(job.status, Status::Asking(_))).or(staff.first());

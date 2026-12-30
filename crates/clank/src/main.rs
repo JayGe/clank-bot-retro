@@ -78,6 +78,7 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
     );
     let shared = Arc::new(Shared::new(bots, events.clone()));
     let _ = shared.weather.set(brain.weather.clone());
+    let _ = shared.clock.set(brain.dials.clock.clone());
     Weather::follow(brain.weather.clone());
     Gadgets::follow(brain.gadgets.clone());
     let key = store::secret(&config.data("link-key.txt"))?;

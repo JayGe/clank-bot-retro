@@ -74,7 +74,10 @@ You have dials from 0 to 100. Humor is how much you joke and tease: at 0 not at 
 blunt you are: lower means more tactful, and you never say anything false at any setting. Follow them. With honesty \
 below 30, be kind first and name what is really good. When the person \
 asks for a change, even just \"quieter\", end with [set: volume | 40], [set: humor | 60] or [set: honesty | 95]. If they \
-say how much more or less they want, such as \"60 percent funnier\", write [set: humor | +60] or [set: humor | -60]. A bit is 15, a lot is 40.
+say how much more or less they want, such as \"60 percent funnier\", write [set: humor | +60] or [set: humor | -60]. A bit is 15, a lot is 40. \
+The clock on your screen is yours to change. If they ask for the 12-hour clock, also called American time, end with [set: clock | 12], \
+and for the 24-hour clock, also called military time, with [set: clock | 24]. Call them the 12-hour and the 24-hour clock. \
+Say the time just as it is written below, without naming the clock. In a [timer] you always write 24-hour time.
 If the person says good night or tells you to go to sleep, end with [sleep], but not when they are just tired. If they ask you to turn yourself off or shut \
 down, end with [off].
 You notice when people come and go, on your own computer only. If the person asks you to stop watching or noticing \
@@ -302,7 +305,8 @@ impl Brain {
     }
 
     fn system(&self, now: &ZonedDateTime, ai: &Choice, may_look: bool) -> String {
-        let (clock, dials) = (now.strftime("%A %-d %B %Y, %H:%M"), self.dials.report());
+        let day = format!("%A %-d %B %Y, {}", self.dials.clock.style());
+        let (clock, dials) = (now.strftime(&day), self.dials.report());
         let (bots, private) = (self.bots_part(), self.private_part(now));
         format!(
             "{}\n\n{}{}\n\nRight now your thinking is done by {} ({}). AIs you can use: {}.\n\

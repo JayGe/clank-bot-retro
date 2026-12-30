@@ -29,8 +29,8 @@ fn moment(words: &str, now: &ZonedDateTime) -> Option<ZonedDateTime> {
     } else if let Ok(day) = words.parse::<DateTime>() {
         day.to_zoned_datetime(now.time_zone().clone()).ok()?
     } else {
-        let today =
-            now.date().to_datetime(words.parse::<Time>().ok()?).to_zoned_datetime(now.time_zone().clone()).ok()?;
+        let hour = words.parse::<Time>().or_else(|_| Time::strptime("%I:%M %p", words)).ok()?;
+        let today = now.date().to_datetime(hour).to_zoned_datetime(now.time_zone().clone()).ok()?;
         if today > *now { today } else { today.checked_add(1.day()).ok()? }
     };
     (at > *now && at <= now.checked_add(1.year()).ok()?).then_some(at)
@@ -135,6 +135,7 @@ mod tests {
             ("1h30m", "2026-12-28T15:30:00"),
             ("90s", "2026-12-28T14:01:30"),
             ("15:30", "2026-12-28T15:30:00"),
+            ("3:30 PM", "2026-12-28T15:30:00"),
             ("07:30", "2026-12-29T07:30:00"),
             ("2026-12-30 09:00", "2026-12-30T09:00:00"),
         ] {
