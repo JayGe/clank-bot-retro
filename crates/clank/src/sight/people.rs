@@ -58,6 +58,7 @@ struct Meeting {
     name: String,
     looks: Vec<Look>,
     known_as: Vec<String>,
+    unlike: usize,
     began: Instant,
     looked: Option<Instant>,
 }
@@ -67,6 +68,7 @@ pub enum Met {
     Friend(String),
     NoGoodLook(String),
     Already(String),
+    Taken(String),
 }
 
 pub struct People {
@@ -77,6 +79,10 @@ pub struct People {
 
 fn same(one: &str, other: &str) -> bool {
     one.trim().to_lowercase() == other.trim().to_lowercase()
+}
+
+pub fn name_is_taken(name: &str) -> String {
+    format!("I already know a {name}. {name} can say: forget {name}.")
 }
 
 impl People {
@@ -96,8 +102,14 @@ impl People {
         if self.known.len() >= MOST && !self.known.iter().any(|known| same(&known.name, &name)) {
             return Err(Plain::error("I know too many faces already. Ask me to forget one."));
         }
-        self.meeting =
-            Some(Meeting { name, looks: Vec::new(), known_as: Vec::new(), began: Instant::now(), looked: None });
+        self.meeting = Some(Meeting {
+            name,
+            looks: Vec::new(),
+            known_as: Vec::new(),
+            unlike: 0,
+            began: Instant::now(),
+            looked: None,
+        });
         Ok(())
     }
 
@@ -115,10 +127,15 @@ impl People {
         if look.is_some() {
             meeting.looked = Some(now);
         }
-        if let Some(name) = known.filter(|name| !same(name, &meeting.name)) {
-            meeting.known_as.push(name);
-        } else {
-            meeting.looks.extend(look);
+        let owner = self.known.iter().find(|one| same(&one.name, &meeting.name));
+        match known {
+            Some(name) if !same(&name, &meeting.name) => meeting.known_as.push(name),
+            None if owner.is_some() => meeting.unlike += usize::from(look.is_some()),
+            _ => meeting.looks.extend(look),
+        }
+        if let Some(owner) = owner.filter(|_| meeting.unlike + meeting.known_as.len() >= LOOKS_NEEDED) {
+            self.meeting = None;
+            return Ok(Some(Met::Taken(owner.name.clone())));
         }
         if meeting.known_as.len() >= LOOKS_NEEDED {
             return Ok(self.meeting.take().and_then(|mut meeting| meeting.known_as.pop()).map(Met::Already));
@@ -238,5 +255,20 @@ mod tests {
             assert_eq!(all.who(&look(0.0)), Some("Sam"));
         }
         assert_eq!(all.who(&look(1.8)), Some("Alex"));
+    }
+
+    #[test]
+    fn a_new_face_cannot_take_a_name_he_knows() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut all = people(&folder);
+        for (name, angle) in [("Sam", 0.0), ("Kim", 3.0), ("sam ", 1.6), ("Sam", 3.0)] {
+            all.meet(name).unwrap();
+            study(&mut all, angle);
+            assert!(!all.is_meeting());
+        }
+        let who = [0.0, 3.0, 1.6].map(|angle| all.who(&look(angle)).map(str::to_owned));
+        assert_eq!(who, [Some("Sam".into()), Some("Kim".into()), None]);
+        all.meet("Sam").unwrap();
+        assert_eq!(study(&mut all, 0.3), Some(Met::Friend("Sam".into())), "Sam may show his face again");
     }
 }

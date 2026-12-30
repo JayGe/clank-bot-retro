@@ -114,6 +114,20 @@ fn he_offers_to_change_the_name_of_a_face_he_knows() {
 }
 
 #[test]
+fn a_guest_who_gives_a_known_name_hears_whose_it_is() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, events, heard, _) = robot(&folder, "");
+    let senses = clank.eyes.senses.clone();
+    let taken = "I already know a Sam. Sam can say: forget Sam.";
+    senses.saw(Sight::Met(Met::Taken("Sam".into())));
+    assert!(matches!(events.try_recv(), Ok(Event::Noticed { words, .. }) if words == taken));
+    let met = Mutex::new([Met::Taken("Sam".into())].into());
+    clank.voice = Box::new(Posing { heard: heard.clone(), senses, met });
+    assert!(clank.study("Sam").unwrap());
+    assert_eq!(lock(&heard).last().unwrap(), taken);
+}
+
+#[test]
 fn someone_he_knows_can_ask_for_the_tour_and_a_stranger_cannot() {
     let folder = tempfile::tempdir().unwrap();
     let (mut clank, _events, heard, _) = robot(&folder, "");

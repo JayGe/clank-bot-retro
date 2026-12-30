@@ -5,7 +5,7 @@ use crate::brain::topics::{agrees, number_in, skips, town_in};
 use crate::lock;
 use crate::robot::mind::Welcome;
 use crate::robot::{PATIENCE, Robot};
-use crate::sight::people::Met;
+use crate::sight::people::{Met, name_is_taken};
 use crate::state::{Mood, Phase};
 use anyhow::Result;
 use std::sync::atomic::Ordering;
@@ -144,6 +144,10 @@ Then I know you, and strangers learn nothing about you."
                 self.speak(&words, &words);
             }
             Some(Met::Already(_)) => {}
+            Some(Met::Taken(name)) => {
+                let words = name_is_taken(name);
+                self.speak(&words, &words);
+            }
             Some(Met::NoGoodLook(_)) | None => self.speak(NO_GOOD_LOOK, NO_GOOD_LOOK),
         }
         Ok(met)

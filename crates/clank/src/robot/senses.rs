@@ -5,7 +5,7 @@ use crate::sight::desk::Desk;
 use crate::sight::hands::Gesture;
 use crate::sight::lookout::{Lookouts, News};
 use crate::sight::mornings::Mornings;
-use crate::sight::people::{Met, People};
+use crate::sight::people::{Met, People, name_is_taken};
 use crate::sight::presence::{Change, Presence};
 use crate::sight::things::{PERSON, Thing};
 use crate::sight::watch::{Sight, Witness};
@@ -224,6 +224,7 @@ impl Senses {
             Met::Already(name) => {
                 format!("I already know this face as {name}. For another name, say: forget {name}. Then ask me again.")
             }
+            Met::Taken(name) => name_is_taken(&name),
             Met::NoGoodLook(name) => format!("I couldn't get a good look, {name}. Sit closer and ask me again."),
         };
         self.shared.tell(Event::Noticed { words, urgent: true });
