@@ -88,9 +88,9 @@ doesn't fit the head.
 
 1. Press **Use this template** on GitHub to get your own copy.
 2. [Meet him on your Mac](#meet-him-on-your-mac), before you buy anything.
-3. [Buy the parts and print the body](hardware/README.md), then follow the [build guide](hardware/build-guide/README.md): 19 steps, each with a clip.
-4. [Put the software on the robot](docs/setup.md).
-5. [Give him a personality](docs/personality.md).
+3. [Buy the parts and print the body](hardware/README.md), then follow the [build guide](hardware/build-guide/README.md): 22 steps, each with a clip.
+   Step 2 [puts the software on the robot](docs/setup.md).
+4. [Give him a personality](docs/personality.md).
 
 Building with a coding agent? Give it this:
 

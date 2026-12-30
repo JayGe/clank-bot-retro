@@ -82,10 +82,12 @@ the computer model.
 | Stick-on **steel** wheel weights, 7 g, up to 19 x 12 mm or about 15 x 17 mm | 56 | Base, two layers, **packed tight up to the deck**. Two stacked weights may be 8 mm high at most, sticky tape included. Of the 15 x 17 mm kind, 24 to 28 fit in each layer. They stop Clank tipping and hold the deck up |
 | Rubber feet, 10 x 2.5 mm | 8 | Under the base |
 | Foam tape | 1 roll | Speaker, motor board, and the fuse on its tray |
-| Jumper wires, socket ends | 4 | From the motor board to G, 9, 10 and 11 |
-| Small 2-pin and 3-pin wire connectors | 1 set | The motors and base wiring, so the base can come off again |
+| Jumper wires, socket on one end and pin on the other | 4 | From the motor board to G, 9, 10 and 11 |
+| Small 2-pin and 3-pin wire connectors | 1 set | The motors and base wiring, so the base can come off again. The 3-pin ones must match your motors' plugs |
+| Thin **stranded** wire, 26 or 28 gauge, four colors | 1 set | Button and signal wires. Not for 6 V |
+| A little plastic glue | 1 | The white lines |
 | USB data cables with a bent USB-A plug | 2, only for the closed left cap | Not needed with the [USB ear](#usb-ear). One to Micro USB for the motor board, one to USB-C for the sound board. Hold the plug with the USB symbol facing you and the tip up: the cable must leave to the left. There is only 13 mm of room under the side cap, so a separate adapter does not fit |
-| 22 gauge **stranded** wire, about 25 ft | 1 roll | Motor power, neck and button. Solid wire can break where the head moves |
+| 22 gauge **stranded** wire, about 25 ft | 1 roll | 6 V and minus, also up the neck. Solid wire can break where the head moves |
 | Heat-shrink tubing, 1/8 and 3/16 inch | 1 pack each | Every joint. With one color of wire, mark minus with black |
 
 M2.5 screw heads may be up to 5.5 mm wide. Use the flattest ones for the motor board bars, the deck and the Pi feet: they fit up to
@@ -105,10 +107,10 @@ about 1.5 mm high there.
 
 ## Try it on the table first
 
-You need only the Pi, its power supply, the card and the screen. Follow
-[Put the software on the robot](../docs/setup.md), then run `target/release/clank check`. It tests each part and says
-in plain words what is missing. Add the camera, the sound board and the motor board one at a time, and run it again after
-each. **Leave the servos unplugged** until the motor power has been measured.
+Steps 1 to 4 of the [build guide](build-guide/README.md) need no printed parts: cooler, software, camera, then screen. Keep
+that order, because the screen covers the sockets under it. In the `clank` folder on the Pi, `sudo systemctl stop clank`
+and then `target/release/clank check` tests each part and says in plain words what is missing. **Leave the servos
+unplugged** until the motor power has been measured.
 
 ## Wiring
 
@@ -142,7 +144,7 @@ motors, so don't build the robot from it. Any printer with a bed that large can 
 
 1. **First:** the plate in `print/0-start-here/`, in black. About 1 h 40 and 32 g. These nine small parts belong in the
    robot, so nothing is wasted if they fit. Printed before 29 December? Print the neck cover again: it now has a gap at the
-   back, so the cables slip in from the side. Motor board tray printed before 30 December? You can keep it: see step 15
+   back, so the cables slip in from the side. Motor board tray printed before 30 December? You can keep it: see step 19
    of the build guide. Try the servos, the motor board, the sound board, the speaker, the button and the
    power socket in them.
 2. **After you have measured the parts:** the five plates in `print/2-robot/`. About 13 and a half hours and 345 g together. Delete
@@ -230,7 +232,7 @@ Measure these:
 
 ## Put it together
 
-Follow the [build guide](build-guide/README.md). It has 19 steps, each with a short clip, the parts you need and what to
+Follow the [build guide](build-guide/README.md). It has 22 steps, each with a short clip, the parts you need and what to
 watch out for. The order matters: some screws cannot be reached later.
 
 `design/` holds the 3D model and `pictures/` shows the result.

@@ -1,6 +1,8 @@
 # If something is wrong
 
-Run `target/release/clank check` first. It tests every part and says what to do. On the robot, `journalctl -u clank -n 50`
+On the robot, log in with `ssh clank@clank.local`, stop him with `sudo systemctl stop clank`, type `cd clank` and run
+`target/release/clank check`. On a Mac, quit him and run the same check in your `clank-bot` folder. It tests every part and
+says what to do. On the robot, `journalctl -u clank -n 50`
 shows what went wrong.
 
 | What you see | Try this |
