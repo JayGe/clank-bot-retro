@@ -139,6 +139,8 @@ Servo wire colors differ between makers. Check yours before connecting them.
 
 ## Print
 
+> **Don't print the head front, head frame, head back or Pi feet yet.** On the real screen the Pi sits about 10 mm lower than in the model, so it does not fit. A corrected head is on its way.
+
 For a Bambu P1S with a 0.4 mm nozzle, in PETG. PLA is fine for trying the fit, but it can soften near the warm Pi and
 motors, so don't build the robot from it. Any printer with a bed that large can use the same files.
 
