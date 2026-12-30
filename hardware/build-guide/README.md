@@ -70,9 +70,9 @@ Still need the parts? See [parts, tools and printing](../README.md).
 
 ![Press on the screen](04-press-on-the-screen.gif)
 
-1. Screw the four black posts onto the back of the screen by hand. Peel off the small orange dots first, if there are any.
+1. The back of the screen has four metal rings. Peel off the small orange dots that cover them, if there are any, and screw a black post into each ring by hand.
 2. Push the extra header all the way into the socket on the back.
-3. Lead the camera cable out over the edge with the power socket. Bend it loosely, with no crease, and keep it off the fan.
+3. Lead the camera cable out over the middle of the edge with the power socket, between two posts. It must not cross a corner hole: a screw goes through there later. Bend it loosely, with no crease, and keep it off the fan.
 4. Line up all 40 pins, with the posts over the four corner holes. Hold the screen by its edges and press it on gently and straight.
 5. Look from the side. All four posts must touch the Pi, and the cooler must touch nothing. Daylight under a post? Press the pins fully in. Never close the gap with screws.
 6. Measure from the front of the glass to the back of the Pi's board. That picks your [Pi feet](../README.md#pi-feet): 25.5 mm means two grooves.
