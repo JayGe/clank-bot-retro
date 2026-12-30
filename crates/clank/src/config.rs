@@ -170,6 +170,7 @@ pub struct Config {
     pub wake: bool,
     pub chat: bool,
     pub follow: bool,
+    pub finds_talker: bool,
     pub notice: bool,
     pub lively: bool,
     pub quiet: Option<(Time, Time)>,
@@ -239,6 +240,7 @@ impl Config {
             wake: on("CLANK_WAKE", true),
             chat: on("CLANK_CHAT", true),
             follow: on("CLANK_FOLLOW", on_the_robot),
+            finds_talker: on("CLANK_FIND_TALKER", false),
             notice: on("CLANK_NOTICE", on_the_robot),
             lively: on("CLANK_LIVELY", true),
             quiet: settings.get("CLANK_QUIET").and_then(hours),
@@ -310,6 +312,7 @@ mod tests {
         let set = config("CLANK_PAN_ZERO=-3.5\nCLANK_TILT_BACKWARDS=ON\nCLANK_CHAT=Off\n");
         assert_eq!(set.neck, Fit { pan_zero: -3.5, tilt_backwards: true, ..Fit::default() });
         assert!(!set.chat && config("").chat);
+        assert!(config("CLANK_FIND_TALKER=on").finds_talker && !config("").finds_talker);
     }
 
     #[test]

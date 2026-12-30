@@ -4,6 +4,8 @@ use std::f32::consts::PI;
 
 const WIDE: f32 = 100.0;
 const EASE: f32 = 0.22;
+const PER_DEGREE: f32 = 2.4;
+const FARTHEST: (f32, f32) = (84.0, 44.0);
 const GLANCE_SECONDS: f32 = 2.7;
 const BUSY_GLANCE_SECONDS: f32 = 0.9;
 
@@ -84,6 +86,12 @@ fn glance(view: &View, now: f32) -> (f32, f32) {
     }
 }
 
+fn at_the_talker(view: &View) -> Option<(f32, f32)> {
+    let (left, up) = view.toward.filter(|_| matches!(view.phase, Phase::Listening | Phase::Speaking))?;
+    let far = |angle: f32, most: f32| (angle * PER_DEGREE).clamp(-most, most);
+    Some((far(left, FARTHEST.0), far(-up, FARTHEST.1)))
+}
+
 pub(super) struct Place {
     pub x: f32,
     pub y: f32,
@@ -122,7 +130,7 @@ impl Eyes {
             from.map(|mark| index.next().map_or(mark, |index: usize| mark.toward(goal[index], EASE)))
         });
         self.marks = Some(marks);
-        let toward = place.toward.unwrap_or_else(|| glance(view, now));
+        let toward = place.toward.or_else(|| at_the_talker(view)).unwrap_or_else(|| glance(view, now));
         self.gaze.0 += (toward.0 - self.gaze.0) * EASE;
         self.gaze.1 += (toward.1 - self.gaze.1) * EASE;
         let open = self.open(now);
@@ -177,6 +185,25 @@ mod tests {
     fn his_eyes_move_with_his_voice() {
         let top = |loudness: f32| lit(Phase::Speaking, loudness).iter().map(|(_, y)| *y).min().unwrap();
         assert!(top(1.0) + 30 < top(0.0));
+    }
+
+    #[test]
+    fn his_eyes_go_to_the_talker_while_he_listens_and_speaks() {
+        let gaze = |phase: Phase, toward: Option<(f32, f32)>| {
+            let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
+            let mut eyes = Eyes::new(WHITE);
+            let (view, place) =
+                (View { phase, toward, ..View::default() }, Place { x: 360.0, y: 360.0, scale: 1.0, toward: None });
+            (0..30).for_each(|_| eyes.draw(&mut canvas, &view, 0.3, &place));
+            eyes.gaze
+        };
+        for phase in [Phase::Listening, Phase::Speaking] {
+            let (left, right) = (gaze(phase, Some((25.0, 8.0))), gaze(phase, Some((-25.0, 8.0))));
+            assert!(left.0 > 50.0 && right.0 < -50.0 && left.1 < -10.0, "{left:?} and {right:?}");
+        }
+        for phase in [Phase::Idle, Phase::Thinking] {
+            assert_eq!(gaze(phase, Some((25.0, 8.0))), gaze(phase, None));
+        }
     }
 
     #[test]

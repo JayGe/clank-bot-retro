@@ -80,7 +80,7 @@ impl Senses {
         self.shared.change(|view| {
             view.watching = on;
             if !on {
-                view.company = Company::Unknown;
+                (view.company, view.toward) = (Company::Unknown, None);
             }
         });
     }
@@ -279,6 +279,7 @@ impl Witness for Senses {
     fn saw(&self, sight: Sight) {
         match sight {
             Sight::Face(place) => self.face(place),
+            Sight::Talker(place) => self.shared.change(|view| view.toward = place),
             Sight::Who(name) => self.who(name),
             Sight::Met(met) => self.met(met),
             Sight::Hand(_) => {}
@@ -292,6 +293,10 @@ impl Witness for Senses {
 
     fn talking(&self) -> bool {
         self.shared.phase() != Phase::Idle
+    }
+
+    fn hears_a_voice(&self) -> bool {
+        self.shared.phase() == Phase::Listening && self.shared.meter.hears_a_voice()
     }
 
     fn facing(&self) -> f32 {
@@ -338,6 +343,22 @@ mod tests {
         senses.shared.change(|view| (view.muted, view.phase) = (false, Phase::Speaking));
         wave();
         assert!(events.try_recv().is_err());
+    }
+
+    #[test]
+    fn he_hears_a_voice_only_while_he_listens_and_forgets_the_talker_when_he_stops_watching() {
+        let folder = tempfile::tempdir().unwrap();
+        let (senses, _events) = senses(&folder);
+        senses.shared.meter.hear(0.5, true);
+        assert!(!senses.hears_a_voice());
+        senses.shared.change(|view| view.phase = Phase::Listening);
+        assert!(senses.hears_a_voice());
+        senses.shared.meter.set(0.5);
+        assert!(!senses.hears_a_voice(), "he took his own voice for a person");
+        senses.saw(Sight::Talker(Some((20.0, 5.0))));
+        assert_eq!(senses.shared.view().toward, Some((20.0, 5.0)));
+        senses.watching(false);
+        assert_eq!(senses.shared.view().toward, None);
     }
 
     #[test]

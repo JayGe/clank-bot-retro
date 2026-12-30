@@ -68,13 +68,18 @@ fn vision(config: &Config) -> Result<String> {
     Ok(format!("a look for faces takes {face} ms, for hands {hand} ms and for things {things} ms"))
 }
 
-struct Aloud;
+struct Aloud {
+    talker: bool,
+}
 
 impl Witness for Aloud {
     fn saw(&self, sight: Sight) {
         match sight {
             Sight::Face(Some((left, up))) => println!("a face, {left:.0} degrees left and {up:.0} up"),
             Sight::Face(None) => println!("no face"),
+            Sight::Talker(Some((left, _))) => println!("talking: the face {left:.0} degrees left"),
+            Sight::Talker(None) if self.talker => println!("talking: nobody he is sure of"),
+            Sight::Talker(None) => {}
             Sight::Who(name) => println!("this is {}", name.as_deref().unwrap_or("nobody he knows")),
             Sight::Hand(hand) => {
                 let shape = hand.shown.map_or("no sign he knows".into(), |shown| format!("{shown:?}"));
@@ -90,7 +95,11 @@ impl Witness for Aloud {
     }
 
     fn talking(&self) -> bool {
-        false
+        self.talker
+    }
+
+    fn hears_a_voice(&self) -> bool {
+        self.talker
     }
 
     fn facing(&self) -> f32 {
@@ -101,11 +110,11 @@ impl Witness for Aloud {
     }
 }
 
-pub fn see(config: &Config) -> Result<()> {
+pub fn see(config: &Config, talker: bool) -> Result<()> {
     println!("The first time takes a minute, to fetch what he needs to recognize things.");
     let knowledge = Arc::new(OnceLock::from(Knowledge::load(&config.data("models/vision"))?));
     let people = Arc::new(Mutex::new(People::open(config.data("people.json"))?));
-    let mut watcher = Watcher::new(knowledge, people, Arc::new(Aloud))?;
+    let mut watcher = Watcher::new(knowledge, people, Arc::new(Aloud { talker }), talker)?;
     for picture in (Lens { flipped: config.camera_flipped }).watch()? {
         watcher.look(&picture, Instant::now())?;
     }

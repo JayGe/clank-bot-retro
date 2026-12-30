@@ -13,15 +13,27 @@ const TAIL_SECONDS: f32 = 0.2;
 const ROOMY: u32 = 4096;
 
 #[derive(Default)]
-pub struct Meter(AtomicU32);
+pub struct Meter {
+    level: AtomicU32,
+    voice: AtomicBool,
+}
 
 impl Meter {
     pub fn set(&self, level: f32) {
-        self.0.store(level.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
+        self.hear(level, false);
+    }
+
+    pub fn hear(&self, level: f32, voice: bool) {
+        self.level.store(level.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
+        self.voice.store(voice, Ordering::Relaxed);
+    }
+
+    pub fn hears_a_voice(&self) -> bool {
+        self.voice.load(Ordering::Relaxed)
     }
 
     pub fn get(&self) -> f32 {
-        f32::from_bits(self.0.load(Ordering::Relaxed))
+        f32::from_bits(self.level.load(Ordering::Relaxed))
     }
 }
 

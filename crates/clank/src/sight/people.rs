@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-const SIDE: u32 = 112;
-const PLACES: [Point; 5] =
+pub const SIDE: u32 = 112;
+pub const PLACES: [Point; 5] =
     [(38.2946, 51.6963), (73.5318, 51.5014), (56.0252, 71.7366), (41.5493, 92.3655), (70.7299, 92.2041)];
 const ALIKE: f32 = 0.4;
 const NEAR_ENOUGH: f32 = 45.0;

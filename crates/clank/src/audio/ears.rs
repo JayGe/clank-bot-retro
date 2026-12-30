@@ -230,7 +230,7 @@ impl Ears for Listener {
                 while sound.len() - judged >= tick {
                     let now = &sound[judged..judged + tick];
                     let (level, voice) = (loudness(now), detector.hears_voice(&shrink(now, rate, RATE)));
-                    meter.set(level * 12.0);
+                    meter.hear(level * 12.0, voice);
                     let said = guess.said.as_deref().map(|said| without_name(said, name));
                     finished |= end.finished(level, voice, said);
                     judged += tick;

@@ -31,6 +31,7 @@ clank ask WORDS                 ask one question in text
 clank notify TITLE TEXT [loud]  show a card on a running Clank
 clank check                     test every part, one by one
 clank see                       print what he sees, until you press Control-C
+clank see talker                print whose mouth is moving, to try CLANK_FIND_TALKER
 clank motors try                move the head a little each way and watch the button
 clank motors update             get the motor board ready for a new program
 clank connect NAME              connect one of your Grok Bots, step by step
@@ -94,7 +95,8 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
     }
     let doors = link::serve(doors)?;
     show_phone(&doors, &shared, &character.name);
-    let eyes = Eyes::new(Box::new(lens(config)), shared.clone(), &config.data(""))?;
+    let mut eyes = Eyes::new(Box::new(lens(config)), shared.clone(), &config.data(""))?;
+    eyes.finds_talker = config.finds_talker;
     if config.notice {
         eyes.learn(config.data("models/vision"));
     }
@@ -235,7 +237,8 @@ fn main() -> Result<()> {
             checkup::run(&config);
             Ok(())
         }
-        ["see"] => checkup::see(&config),
+        ["see"] => checkup::see(&config, false),
+        ["see", "talker"] => checkup::see(&config, true),
         ["motors", "try"] => motors::exercise(config.motors_port.as_deref(), config.neck),
         ["motors", "update"] => motors::prepare_update(config.motors_port.as_deref()),
         ["bots"] => show_bots(&config),

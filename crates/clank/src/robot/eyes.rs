@@ -13,6 +13,7 @@ const TRY_AGAIN: Duration = Duration::from_secs(60);
 pub struct Eyes {
     camera: Box<dyn Camera>,
     pub senses: Arc<Senses>,
+    pub finds_talker: bool,
     knowledge: Arc<OnceLock<Knowledge>>,
     watching: Option<Watching>,
     blind: Option<Instant>,
@@ -21,7 +22,7 @@ pub struct Eyes {
 impl Eyes {
     pub fn new(camera: Box<dyn Camera>, shared: Arc<Shared>, data: &Path) -> Result<Self> {
         let senses = Arc::new(Senses::new(shared, data)?);
-        Ok(Self { camera, senses, knowledge: Arc::default(), watching: None, blind: None })
+        Ok(Self { camera, senses, finds_talker: false, knowledge: Arc::default(), watching: None, blind: None })
     }
 
     pub fn learn(&self, folder: PathBuf) {
@@ -56,7 +57,8 @@ impl Eyes {
             return;
         }
         self.senses.watching(true);
-        let watcher = Watcher::new(self.knowledge.clone(), self.senses.people.clone(), self.senses.clone());
+        let (knowledge, people) = (self.knowledge.clone(), self.senses.people.clone());
+        let watcher = Watcher::new(knowledge, people, self.senses.clone(), self.finds_talker);
         match watcher.and_then(|watcher| Ok(Watching::start(self.camera.watch()?, watcher))) {
             Ok(watching) => (self.watching, self.blind) = (Some(watching), None),
             Err(problem) => {

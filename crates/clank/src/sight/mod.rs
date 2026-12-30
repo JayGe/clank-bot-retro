@@ -8,5 +8,6 @@ pub mod net;
 pub mod people;
 pub mod presence;
 pub mod prints;
+pub mod talker;
 pub mod things;
 pub mod watch;

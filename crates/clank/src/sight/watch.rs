@@ -6,6 +6,7 @@ use crate::sight::lookout::{Motion, News};
 use crate::sight::net::Point;
 use crate::sight::people::{Met, People, Recognizer};
 use crate::sight::prints::Prints;
+use crate::sight::talker::Talker;
 use crate::sight::things::{Thing, Things};
 use anyhow::Result;
 use image::RgbImage;
@@ -37,6 +38,7 @@ impl Knowledge {
 
 pub enum Sight {
     Face(Option<Point>),
+    Talker(Option<Point>),
     Who(Option<String>),
     Met(Met),
     Hand(Hand),
@@ -48,6 +50,7 @@ pub enum Sight {
 pub trait Witness: Send + Sync + 'static {
     fn saw(&self, sight: Sight);
     fn talking(&self) -> bool;
+    fn hears_a_voice(&self) -> bool;
     fn facing(&self) -> f32;
     fn watches_a_print(&self) -> bool;
 }
@@ -80,6 +83,7 @@ pub struct Watcher {
     prints: Option<Prints>,
     named: Option<Option<String>>,
     sure: bool,
+    talker: Option<Talker>,
 }
 
 impl Watcher {
@@ -87,6 +91,7 @@ impl Watcher {
         knowledge: Arc<OnceLock<Knowledge>>,
         people: Arc<Mutex<People>>,
         witness: Arc<dyn Witness>,
+        finds_talker: bool,
     ) -> Result<Self> {
         Ok(Self {
             faces: Faces::new()?,
@@ -100,6 +105,7 @@ impl Watcher {
             prints: None,
             named: None,
             sure: false,
+            talker: finds_talker.then(Talker::default),
         })
     }
 
@@ -108,8 +114,10 @@ impl Watcher {
         if time_for(&mut self.rhythm.face, pace, now) {
             let faces = self.faces.find(picture)?;
             self.nearest = faces.first().copied();
-            let place = self.nearest.map(|face| direction(face.frame.middle(), picture.dimensions()));
-            self.witness.saw(Sight::Face(place));
+            let place = |face: Face| direction(face.frame.middle(), picture.dimensions());
+            let talker = self.find_talker(picture, &faces, now).map(place);
+            self.witness.saw(Sight::Talker(talker));
+            self.witness.saw(Sight::Face(talker.or(self.nearest.map(place))));
             if let Some(news) = self.motion.look(picture, self.witness.facing(), now) {
                 self.witness.saw(Sight::News(news));
             }
@@ -134,6 +142,15 @@ impl Watcher {
             self.witness.saw(Sight::Things(known.things.find(picture)?, picture.dimensions()));
         }
         Ok(())
+    }
+
+    fn find_talker(&mut self, picture: &RgbImage, faces: &[Face], now: Instant) -> Option<Face> {
+        let talker = self.talker.as_mut()?;
+        if !self.witness.talking() {
+            *talker = Talker::default();
+            return None;
+        }
+        talker.look(picture, faces, self.witness.hears_a_voice(), now)
     }
 
     fn check_the_print(&mut self, picture: &RgbImage, now: Instant) -> Result<()> {
@@ -227,6 +244,7 @@ impl Drop for Watching {
 mod tests {
     use super::*;
     use crate::sight::faces::tests::scene;
+    use crate::sight::talker::tests::pair;
     use std::sync::mpsc::{Sender, channel};
 
     struct Printing(Mutex<Vec<bool>>, AtomicBool);
@@ -238,6 +256,9 @@ mod tests {
             }
         }
         fn talking(&self) -> bool {
+            false
+        }
+        fn hears_a_voice(&self) -> bool {
             false
         }
         fn facing(&self) -> f32 {
@@ -253,7 +274,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let people = People::open(folder.path().join("people.json")).unwrap();
         let printer = Arc::new(Printing(Mutex::default(), AtomicBool::new(false)));
-        let mut watcher = Watcher::new(Arc::default(), Arc::new(Mutex::new(people)), printer.clone()).unwrap();
+        let mut watcher = Watcher::new(Arc::default(), Arc::new(Mutex::new(people)), printer.clone(), false).unwrap();
         let picture = image::load_from_memory(include_bytes!("../../tests/pictures/failed.jpg")).unwrap().to_rgb8();
         let start = Instant::now();
         let mut look = |second| watcher.look(&picture, start + Duration::from_secs(second)).unwrap();
@@ -275,6 +296,9 @@ mod tests {
         fn talking(&self) -> bool {
             false
         }
+        fn hears_a_voice(&self) -> bool {
+            false
+        }
         fn facing(&self) -> f32 {
             0.0
         }
@@ -285,7 +309,7 @@ mod tests {
 
     fn watcher(folder: &tempfile::TempDir, note: Sender<bool>) -> Watcher {
         let people = People::open(folder.path().join("people.json")).unwrap();
-        Watcher::new(Arc::default(), Arc::new(Mutex::new(people)), Arc::new(Note(Mutex::new(note)))).unwrap()
+        Watcher::new(Arc::default(), Arc::new(Mutex::new(people)), Arc::new(Note(Mutex::new(note))), false).unwrap()
     }
 
     #[test]
@@ -312,5 +336,52 @@ mod tests {
         assert!(seen.recv_timeout(Duration::from_secs(20)).unwrap());
         drop(watching);
         assert!(camera.recv().is_err(), "the camera was left on");
+    }
+
+    struct Talk {
+        seen: Mutex<Vec<(Option<Point>, Option<Point>)>>,
+        over: AtomicBool,
+    }
+
+    impl Witness for Talk {
+        fn saw(&self, sight: Sight) {
+            match sight {
+                Sight::Talker(talker) => lock(&self.seen).push((talker, None)),
+                Sight::Face(place) => lock(&self.seen).last_mut().unwrap().1 = place,
+                _ => {}
+            }
+        }
+        fn talking(&self) -> bool {
+            !self.over.load(Ordering::Relaxed)
+        }
+        fn hears_a_voice(&self) -> bool {
+            true
+        }
+        fn facing(&self) -> f32 {
+            0.0
+        }
+        fn watches_a_print(&self) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn he_turns_to_the_talker_only_during_a_talk_and_only_when_switched_on() {
+        for on in [true, false] {
+            let folder = tempfile::tempdir().unwrap();
+            let people = People::open(folder.path().join("people.json")).unwrap();
+            let talk = Arc::new(Talk { seen: Mutex::default(), over: AtomicBool::new(false) });
+            let people = Arc::new(Mutex::new(people));
+            let mut watcher = Watcher::new(Arc::default(), people, talk.clone(), on).unwrap();
+            let start = Instant::now();
+            let mut look = |look: usize| watcher.look(&pair(look, [false, true]), start + QUICK * look as u32).unwrap();
+            (0..10).for_each(&mut look);
+            let (talker, place) = *lock(&talk.seen).last().unwrap();
+            assert_eq!(talker.is_some_and(|(left, _)| left < 0.0), on);
+            assert!(place.is_some() && (!on || place == talker));
+            talk.over.store(true, Ordering::Relaxed);
+            look(20);
+            assert_eq!(lock(&talk.seen).last().unwrap().0, None);
+        }
     }
 }
