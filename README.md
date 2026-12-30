@@ -57,6 +57,31 @@ Mention another assistant and he takes it personally.
 | **Size** | 124 mm wide and 185 mm tall |
 | **AI** | A key for Grok, ChatGPT or Claude. Their makers charge you for what you use |
 
+### Specs
+
+| | Minimum: he talks and shows his face | Recommended: everything |
+|---|---|---|
+| **Computer** | Raspberry Pi 5, 2 GB | Raspberry Pi 5, 4 GB |
+| **Cooling and power** | Active Cooler, 27 W supply | Same |
+| **Memory card** | 32 GB | 64 GB |
+| **Screen** | HyperPixel 4.0 Square Touch | Same |
+| **Microphone and speaker** | Any USB ones | reSpeaker Lite and a small speaker |
+| **Camera** | None, but he can't see you | Camera Module 3 Wide |
+| **Movement** | None | Two servos, a motor board and a 6 V supply |
+| **Body** | None | 3D printed, about 350 g of PETG |
+| **Internet** | Needed for the AI and his voice | Same |
+| **Electronics cost** | About $225, plus a microphone and speaker | About $340 |
+
+Measured on a 4 GB Pi 5 with the camera, microphone and screen on, before the motors were connected:
+
+| | Processor | Memory, whole system |
+|---|---|---|
+| **Waiting** | About 21% | 0.7 to 0.8 GB |
+| **Turning speech into text**, about 0.4 seconds a sentence | Up to 90% | Up to 0.95 GB |
+
+The 2 GB minimum is an estimate from these numbers. Nobody has tried 1 or 2 GB yet, and 1 GB would be tight. A Pi 4
+doesn't fit the head.
+
 ## Build your own
 
 1. Press **Use this template** on GitHub to get your own copy.
