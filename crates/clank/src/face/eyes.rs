@@ -7,7 +7,9 @@ const EASE: f32 = 0.22;
 const PER_DEGREE: f32 = 2.4;
 const FARTHEST: (f32, f32) = (84.0, 32.0);
 const GLANCE_SECONDS: f32 = 2.7;
-const BUSY_GLANCE_SECONDS: f32 = 0.9;
+const HOP_SECONDS: f32 = 0.42;
+const HOPS: f32 = 5.0;
+const LINES: f32 = 4.0;
 
 #[derive(Clone, Copy)]
 struct Mark {
@@ -58,7 +60,13 @@ fn is_busy(view: &View) -> bool {
 
 fn pose(view: &View) -> Marks {
     if is_busy(view) {
-        return [-1.0, 1.0].map(|side| Mark { down: -52.0, ..mood(Mood::Neutral, side) });
+        return [-1.0, 1.0].map(|side| Mark {
+            x: side * 62.0,
+            across: 32.0,
+            down: -6.0,
+            thick: 46.0,
+            ..mood(Mood::Neutral, side)
+        });
     }
     if view.phase == Phase::Listening {
         return [-1.0, 1.0].map(|side| Mark { x: side * 86.0, across: 0.0, thick: 100.0, ..mood(Mood::Neutral, side) });
@@ -72,11 +80,21 @@ fn pose(view: &View) -> Marks {
     [self::mood(mood, -1.0), self::mood(mood, 1.0)]
 }
 
-fn glance(view: &View, now: f32) -> (f32, f32) {
-    if is_busy(view) {
-        let turn = (now / BUSY_GLANCE_SECONDS).floor();
-        return ((turn * 2.4).sin() * 84.0, (turn * 1.7).cos() * 30.0 - 44.0);
+fn reading(now: f32) -> (f32, f32) {
+    let hop = (now / HOP_SECONDS).floor();
+    let line = (hop / HOPS).floor() % LINES;
+    ((hop % HOPS) * 50.0 - 100.0, line * 20.0)
+}
+
+fn page(view: &View, place: &Place) -> f32 {
+    match (place.toward, view.caption.is_empty()) {
+        (Some(_), _) => -60.0,
+        (None, true) => 80.0,
+        (None, false) => 10.0,
     }
+}
+
+fn glance(view: &View, now: f32) -> (f32, f32) {
     let turn = (now / GLANCE_SECONDS).floor();
     match view.phase {
         Phase::Idle => ((turn * 2.4).sin() * 62.0, (turn * 1.7).cos() * 26.0),
@@ -130,7 +148,12 @@ impl Eyes {
             from.map(|mark| index.next().map_or(mark, |index: usize| mark.toward(goal[index], EASE)))
         });
         self.marks = Some(marks);
-        let toward = place.toward.or_else(|| at_the_talker(view)).unwrap_or_else(|| glance(view, now));
+        let toward = if is_busy(view) {
+            let (across, line) = reading(now);
+            (across, line + page(view, place))
+        } else {
+            place.toward.or_else(|| at_the_talker(view)).unwrap_or_else(|| glance(view, now))
+        };
         self.gaze.0 += (toward.0 - self.gaze.0) * EASE;
         self.gaze.1 += (toward.1 - self.gaze.1) * EASE;
         let open = self.open(now);
@@ -179,6 +202,31 @@ mod tests {
     #[test]
     fn he_always_has_two_plain_eyes() {
         assert_eq!((columns(&lit(Phase::Idle, 0.0)), columns(&lit(Phase::Thinking, 0.0))), (2, 2));
+    }
+
+    #[test]
+    fn he_reads_line_after_line_while_he_works() {
+        let hops: Vec<_> = (0..20).map(|hop| reading((hop as f32 + 0.5) * HOP_SECONDS)).collect();
+        for line in hops.chunks(5) {
+            assert!(line.windows(2).all(|two| two[0].0 < two[1].0 && two[0].1 == two[1].1), "{line:?}");
+        }
+        let starts: Vec<_> = hops.iter().step_by(5).collect();
+        assert!(starts.windows(2).all(|two| two[0].0 == two[1].0 && two[0].1 < two[1].1), "{starts:?}");
+    }
+
+    #[test]
+    fn his_eyes_are_smaller_and_lower_while_he_reads() {
+        let seen = |view: View| {
+            let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
+            let (mut eyes, place) = (Eyes::new(WHITE), Place { x: 360.0, y: 290.0, scale: 1.3, toward: None });
+            (0..30).for_each(|_| eyes.draw(&mut canvas, &view, 0.3, &place));
+            (eyes.marks.unwrap()[1].thick, eyes.gaze.1)
+        };
+        let awake = seen(View::default());
+        for view in [View { phase: Phase::Thinking, ..View::default() }, View { busy: true, ..View::default() }] {
+            let reads = seen(view);
+            assert!(reads.0 < awake.0 * 0.75 && reads.1 > awake.1 + 40.0, "{reads:?} after {awake:?}");
+        }
     }
 
     #[test]

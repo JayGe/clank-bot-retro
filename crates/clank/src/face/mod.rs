@@ -53,9 +53,9 @@ impl Face {
         };
         self.0.draw(canvas, view, now, &place);
         if view.card.is_none() {
-            says(canvas, view, self.0.accent, now);
+            says(canvas, view, self.0.accent);
         }
-        status(canvas, view, now);
+        status(canvas, view);
     }
 }
 
@@ -123,7 +123,7 @@ fn is_calm(view: &View) -> bool {
     view.phase == Phase::Idle && view.caption.is_empty() && view.card.is_none() && view.photo.is_none()
 }
 
-fn says(canvas: &mut Canvas, view: &View, accent: Rgb, now: f32) {
+fn says(canvas: &mut Canvas, view: &View, accent: Rgb) {
     let across = if view.photo.is_some() { 400.0 } else { ACROSS };
     let on_a_call = view.phase == Phase::Listening && view.line.is_some();
     if !on_a_call && !view.caption.is_empty() {
@@ -131,13 +131,8 @@ fn says(canvas: &mut Canvas, view: &View, accent: Rgb, now: f32) {
         let area = Area { x: EDGE, y: 478.0, width: across, height: 150.0 };
         return canvas.message(&caption, &area, &[SMALL, 36.0, 30.0]);
     }
-    let staff = canvas.shortened(&view.staff, across - 40.0, SMALL);
-    let staff = if view.busy { running(&staff, now) } else { staff };
+    let staff = canvas.shortened(&view.staff, across, SMALL);
     canvas.text(&staff, EDGE, 570.0, SMALL, accent);
-}
-
-fn running(what: &str, now: f32) -> String {
-    format!("{}{}", what.trim_end_matches('…'), ".".repeat((now * 2.0) as usize % 4))
 }
 
 fn muted(canvas: &mut Canvas, view: &View) {
@@ -160,7 +155,7 @@ fn camera(canvas: &mut Canvas, view: &View) {
     }
 }
 
-fn status(canvas: &mut Canvas, view: &View, now: f32) {
+fn status(canvas: &mut Canvas, view: &View) {
     let calm = is_calm(view);
     let alone = calm && view.staff.is_empty();
     if alone {
@@ -172,7 +167,6 @@ fn status(canvas: &mut Canvas, view: &View, now: f32) {
             canvas.circle(EDGE + 11.0, BOTTOM + 25.0, 11.0 + 5.0 * view.loudness, GREEN, None);
             canvas.text("Listening", EDGE + 40.0, BOTTOM, SMALL, GREEN);
         }
-        Phase::Thinking => canvas.text(&running("Thinking", now), EDGE, BOTTOM, SMALL, GREY),
         _ if alone => canvas.text(&view.weather, EDGE, BOTTOM, SMALL, GREY),
         _ if calm => canvas.text(&view.clock, EDGE, BOTTOM, SMALL, GREY),
         _ => {}

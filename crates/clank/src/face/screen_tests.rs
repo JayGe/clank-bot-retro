@@ -176,18 +176,35 @@ fn his_eyes_alone_tell_listening_thinking_and_muted_from_waiting() {
     };
     let wide = states.each_ref().map(upright);
     assert!(wide[1].abs_diff(wide[0]) > 10, "listening looks like waiting: {wide:?}");
-    let tall = states.each_ref().map(|view| {
+    let rows = states.each_ref().map(|view| {
         let pixels = eyes_only(view);
-        pixels.chunks(720).filter(|row| row.contains(&0x00f0_ece2)).count()
+        let lit: Vec<_> = (0..500).filter(|y| pixels[y * 720..(y + 1) * 720].contains(&0x00f0_ece2)).collect();
+        (lit.len(), lit[0])
     });
-    assert!(tall[2] + 40 < tall[0] && tall[3] + 40 < tall[2], "they are too alike: {tall:?}");
+    let [waiting, _, thinking, muted] = rows;
+    assert!(
+        thinking.0 + 40 < waiting.0 && muted.0 + 40 < waiting.0,
+        "his eyes stay as open as while waiting: {rows:?}"
+    );
+    assert!(thinking.1 > muted.1 + 60, "thinking looks like muted: {rows:?}");
 }
 
 #[test]
-fn a_long_line_ends_in_one_ellipsis_while_its_dots_move() {
-    let line = |text: &str| running(text, 1.6);
-    assert_eq!(
-        (line("Finance: reading…"), line("Finance is working")),
-        ("Finance: reading...".into(), "Finance is working...".into())
-    );
+fn only_his_eyes_move_while_he_works() {
+    let below = |view: &View, now: f32| {
+        let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
+        let mut face = Face::default();
+        (0..30).for_each(|_| face.draw(&mut canvas, view, now));
+        canvas.pixels().collect::<Vec<u32>>()
+    };
+    let bot = View { busy: true, staff: "Finance is working".into(), ..View::default() };
+    let thinking = View { phase: Phase::Thinking, ..View::default() };
+    let photo = View { photo: Some(Arc::new(Pixmap::new(640, 480).unwrap())), ..thinking.clone() };
+    for view in [&bot, &thinking, &photo] {
+        assert!(changed(&below(view, 0.1), &below(view, 0.8)).len() > 200, "his eyes stand still");
+    }
+    for view in [&bot, &thinking] {
+        assert_eq!(below(view, 0.1)[478 * 720..], below(view, 0.8)[478 * 720..], "something else moves");
+    }
+    assert!(below(&thinking, 0.1)[478 * 720..].iter().all(|pixel| *pixel == NOTHING), "he writes that he thinks");
 }
