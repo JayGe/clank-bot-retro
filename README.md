@@ -42,13 +42,14 @@ Mention another assistant and he takes it personally.
   voice, his memories and his attitude.
 - **Keeps an eye out.** "Watch my print." He says when it is done, or when it turns to spaghetti. "Where did I leave my phone?" He remembers.
 - **Reads your hands.** Wave and he listens. Hold up a palm and he hushes. Thumbs up means yes.
-- **Has a life of his own.** He looks around, gets sleepy when left alone, and has a comment when you come back.
+- **Has a life of his own.** He looks around, nods off when left alone, plays Pong with his own eyes, and has a
+  comment when you come back.
 - **Remembers.** What you tell him stays, whichever AI he uses.
 - **Shows what matters.** Messages from your Bots, your iPhone and your own programs appear on his face.
 - **Has a personality.** It's one text file. Turn his humor up to 100, or write someone new. Milo, for one, is a
   tutor who never just gives the answer.
 
-![Twelve faces: Clank offended, asking, talking, waiting, thinking and smug, Juno with a message, Pip surprised and in love, and Clank listening, busy with a Bot and asleep with his microphone off](hardware/pictures/faces.png)
+![Sixteen faces: Clank offended, asking, talking, waiting, thinking and smug, Juno with a message, Pip surprised and in love, and Clank listening, busy with a Bot, asleep with his microphone off, doubtful, winking, laughing and relieved](hardware/pictures/faces.png)
 
 ## What you need
 

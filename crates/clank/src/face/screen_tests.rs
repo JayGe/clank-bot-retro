@@ -192,7 +192,7 @@ fn his_eyes_alone_tell_listening_thinking_and_muted_from_waiting() {
 
 #[test]
 fn only_his_eyes_move_while_he_works() {
-    let below = |view: &View, now: f32| {
+    let below = |view: &View, now: f64| {
         let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
         let mut face = Face::default();
         (0..30).for_each(|_| face.draw(&mut canvas, view, now));
@@ -255,10 +255,55 @@ fn no_game_covers_the_time_the_weather_or_the_camera_sign() {
     let words: Vec<u32> = canvas.pixels().skip(131 * 180).collect();
     for (act, pick) in ACTS.iter().filter(|act| act.kind == Kind::Bored).flat_map(|act| [(act, 0.0), (act, 0.7)]) {
         let mut face = Face::default();
-        face.play(act, pick, 1.0);
+        face.play_by_hand(Some((act, pick)), 1.0);
         for frame in (0..600).take_while(|frame| act.runs(*frame as f32 / 30.0, pick)) {
-            face.draw(&mut canvas, &view, 1.0 + frame as f32 / 30.0);
+            face.draw(&mut canvas, &view, 1.0 + frame as f64 / 30.0);
             assert!(canvas.pixels().skip(131 * 180).eq(words.iter().copied()), "{} at frame {frame}", act.name);
+        }
+    }
+}
+
+#[test]
+fn a_poke_in_the_eye_squeezes_that_eye_shut_wherever_it_is() {
+    let height = |pixels: &[u32], left: bool| {
+        let lit = |y: &usize| (0..720).any(|x| (x < 360) == left && pixels[y * 720 + x] == 0x00f0_ece2);
+        (0..500).filter(lit).count()
+    };
+    let poked = |at: Option<(f32, f32)>| {
+        let (mut canvas, mut face) = (Canvas::new(SCREEN, 1.0).unwrap(), Face::default());
+        face.draw(&mut canvas, &View::default(), 1.0);
+        face.touched(at, 1.0);
+        (0..4).for_each(|_| face.draw(&mut canvas, &View::default(), 1.05));
+        let pixels: Vec<u32> = canvas.pixels().collect();
+        [height(&pixels, true), height(&pixels, false)]
+    };
+    let [left, right] = poked(Some((259.0, 290.0)));
+    assert!(left + 60 < right, "{left} and {right}");
+    let [left, right] = poked(Some((461.0, 330.0)));
+    assert!(right + 60 < left, "{left} and {right}");
+    for beside in [None, Some((360.0, 290.0)), Some((259.0, 480.0)), Some((40.0, 40.0))] {
+        let [left, right] = poked(beside);
+        assert!(left.abs_diff(right) < 12 && left > 200, "{beside:?}: {left} and {right}");
+    }
+}
+
+#[test]
+fn an_expression_beside_a_caption_never_touches_the_words() {
+    let words = "endless words ".repeat(30);
+    for mood in [Mood::Doubtful, Mood::Playful, Mood::Amused, Mood::Relieved] {
+        let speaks = View { phase: Phase::Speaking, mood, loudness: 1.0, ..View::default() };
+        let play = |view: &View| {
+            let (mut canvas, mut face) = (Canvas::new(SCREEN, 0.25).unwrap(), Face::default());
+            let frames = (0..90).map(|frame| {
+                face.draw(&mut canvas, view, 1.0 + f64::from(frame) / 30.0);
+                canvas.pixels().collect::<Vec<u32>>()
+            });
+            frames.collect::<Vec<_>>()
+        };
+        let silent = play(&View { caption: " ".into(), ..speaks.clone() });
+        for (frame, (eyes, all)) in silent.iter().zip(play(&View { caption: words.clone(), ..speaks })).enumerate() {
+            assert!(eyes[118 * 180..].iter().all(|pixel| *pixel == NOTHING), "{mood:?} at frame {frame}");
+            assert!(all[..118 * 180] == eyes[..118 * 180], "the words reach {mood:?} at frame {frame}");
         }
     }
 }

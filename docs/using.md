@@ -27,6 +27,8 @@ After that, say "Hey Clank" and carry on. He listens a few seconds more after ea
 | "Tell me when Sam comes in." | Or when anyone comes or goes, or when a cup or a cat appears or disappears |
 | "Stop watching me." | He stops noticing people, until you ask him to watch again |
 | "I'm stuck." | He asks you one question at a time until you find the answer. That is [a skill](skills.md), and you can add more |
+| "Flip a coin." | Heads or tails, by a real random number and not by the AI. His eyes land the way he says |
+| "What do you do when you're bored?" | He shows you |
 | "Good night." | He sleeps, shows the time and keeps your messages until you talk to him |
 | "Turn yourself off", then "yes" | He shuts down |
 
@@ -36,7 +38,10 @@ Your Grok Bots work the same way: [connect one](grok-bots.md). So do your lamps:
 ## When nobody is talking
 
 He looks around now and then. When you sit down he turns to you, and if you were gone for half an hour he has something
-to say about it. The first time each morning he says good morning, by name if he knows your face, with the weather. Left alone for a while, he gets sleepy. A greeting never switches the microphone on, except the first time: he introduces himself, and listens to your answers.
+to say about it. The first time each morning he says good morning, by name if he knows your face, with the weather. After 15 minutes without anyone he nods off, and
+every few minutes he plays a short game with his own eyes. Come back quietly and you may catch him. He stops at once for his
+name, a face, a touch, a message, a timer or a fault. He plays only while his camera is watching: without it, he can't know
+that you are gone. He also has a few secrets. A greeting never switches the microphone on, except the first time: he introduces himself, and listens to your answers.
 
 ## With your hands
 
@@ -63,7 +68,7 @@ To try the noticing on a Mac, start him with its camera:
 CLANK_NOTICE=on cargo run --release
 ```
 
-`CLANK_LIVELY=off` keeps his head still between talks.
+`CLANK_LIVELY=off` keeps his head still between talks, and he plays no games on his own.
 
 ## When several people talk to him
 

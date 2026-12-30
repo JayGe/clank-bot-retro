@@ -5,12 +5,14 @@ mod eyes;
 mod games;
 mod marks;
 pub mod remote;
+mod stage;
 pub mod window;
 
 pub use crate::face::acts::{ACTS, Act, Kind};
 use crate::face::canvas::{Area, BLACK, Bent, CORAL, GREEN, GREY, RED, Rgb, SOFT, WHITE, Word};
 pub use crate::face::canvas::{Canvas, SCREEN};
 use crate::face::eyes::{Eyes, Place, is_guilty};
+use crate::face::stage::Stage;
 use crate::state::{Card, Phase, Rest, Sender, View};
 
 const COLORS: [Rgb; 6] = [CORAL, [95, 168, 211], [108, 194, 74], [236, 180, 72], [169, 132, 220], [224, 122, 160]];
@@ -25,31 +27,37 @@ fn words(text: &str, color: Rgb) -> impl Iterator<Item = Word> {
     text.split_whitespace().map(move |word| (word.to_owned(), color))
 }
 
-pub struct Face(Eyes);
+const LARGE: Place = Place { x: 360.0, y: EYES, scale: 1.3, toward: None };
+
+pub struct Face {
+    eyes: Eyes,
+    stage: Stage,
+}
 
 impl Default for Face {
     fn default() -> Self {
-        Self::new(CORAL)
+        Self::new(CORAL, true)
     }
 }
 
 impl Face {
-    pub fn new(accent: Rgb) -> Self {
-        Self(Eyes::new(accent))
+    pub fn new(accent: Rgb, lively: bool) -> Self {
+        Self { eyes: Eyes::new(accent), stage: Stage::new(lively) }
     }
 
-    pub fn play(&mut self, act: &'static Act, pick: f32, now: f32) {
-        self.0.play(act, pick, now);
+    pub fn play_by_hand(&mut self, act: Option<(&'static Act, f32)>, now: f64) {
+        self.stage.play_by_hand(act, now);
     }
 
-    pub fn stop(&mut self) {
-        self.0.stop();
+    pub fn touched(&mut self, at: Option<(f32, f32)>, now: f64) {
+        self.stage.touched(at.and_then(|(x, y)| self.eyes.touched(x, y, &LARGE)), now);
     }
 
-    pub fn draw(&mut self, canvas: &mut Canvas, view: &View, now: f32) {
+    pub fn draw(&mut self, canvas: &mut Canvas, view: &View, now: f64) {
+        let (look, now) = (self.stage.look(view, now), now as f32);
         canvas.clear(BLACK);
         if view.rest != Rest::Awake {
-            self.0.sleep();
+            self.eyes.sleep();
             return asleep(canvas, view);
         }
         let corner = Place { x: 590.0, y: 578.0, scale: 0.34, toward: Some((-60.0, -40.0)) };
@@ -62,11 +70,11 @@ impl Face {
             card(canvas, shown, now);
             corner
         } else {
-            Place { x: 360.0, y: EYES, scale: 1.3, toward: None }
+            LARGE
         };
-        self.0.draw(canvas, view, now, &place);
+        self.eyes.draw(canvas, view, now, &place, look);
         if view.card.is_none() {
-            says(canvas, view, self.0.accent);
+            says(canvas, view, self.eyes.accent);
         }
         status(canvas, view);
     }
@@ -206,8 +214,8 @@ mod tests {
         let mut faces: Vec<Vec<u32>> = Vec::new();
         for (name, mood) in Mood::ALL {
             let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
-            let view = View { mood, ..View::default() };
-            Face::default().draw(&mut canvas, &view, 1.0);
+            let (view, mut face) = (View { mood, phase: Phase::Speaking, ..View::default() }, Face::default());
+            (0..18).for_each(|frame| face.draw(&mut canvas, &view, 1.0 + f64::from(frame) / 30.0));
             let pixels: Vec<u32> = canvas.pixels().collect();
             assert!(name == "neutral" || !faces.contains(&pixels), "{name} looks like another mood");
             faces.push(pixels);
@@ -219,7 +227,7 @@ mod tests {
         let view = View { staff: "Inbox is working".into(), ..View::default() };
         let drawn = |color: Rgb| {
             let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
-            Face::new(color).draw(&mut canvas, &view, 1.0);
+            Face::new(color, true).draw(&mut canvas, &view, 1.0);
             canvas.pixels().filter(|pixel| pixel.to_be_bytes()[1..] == color).count()
         };
         assert!(drawn([95, 168, 211]) > 50 && drawn(CORAL) > 50);

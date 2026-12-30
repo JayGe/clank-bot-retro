@@ -8,7 +8,7 @@ use clank::brain::Brain;
 use clank::brain::ai::Ais;
 use clank::character::Character;
 use clank::config::{Config, HOME};
-use clank::face::{remote, window};
+use clank::face::{Face, remote, window};
 use clank::friends::Friends;
 use clank::gadgets::Gadgets;
 use clank::house::House;
@@ -88,7 +88,7 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
         Door::private(config.link_port, link::for_bots(shared.clone(), &key)),
     ];
     if config.phone_screen {
-        let routes = remote::routes(shared.clone(), character.color, &screen_key(config)?)?;
+        let routes = remote::routes(shared.clone(), Face::new(character.color, config.lively), &screen_key(config)?)?;
         doors.push(Door::for_the_home(config.phone_port, routes));
     }
     if config.visitors {

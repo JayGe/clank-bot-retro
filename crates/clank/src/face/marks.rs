@@ -44,11 +44,11 @@ fn feels(mood: Mood, side: f32) -> Mark {
     let pill = Mark { x: side * PILL.x, ..PILL };
     let wide = Mark { x: side * WIDE, ..pill };
     match mood {
-        Mood::Neutral => pill,
+        Mood::Neutral | Mood::Doubtful | Mood::Playful | Mood::Relieved => pill,
         Mood::Curious if side > 0.0 => Mark { y: -20.0, down: -150.0, ..pill },
         Mood::Curious => Mark { down: -76.0, ..pill },
         Mood::Surprised => Mark { x: side * 106.0, across: 0.0, down: -16.0, thick: 150.0, ..pill },
-        Mood::Happy => Mark { across: 112.0, down: 0.0, bend: -70.0, thick: 44.0, ..wide },
+        Mood::Happy | Mood::Amused => Mark { across: 112.0, down: 0.0, bend: -70.0, thick: 44.0, ..wide },
         Mood::Love => Mark { across: 116.0, down: 0.0, bend: -92.0, thick: 60.0, ..wide },
         Mood::Sad => Mark { y: 26.0, across: 84.0, down: side * 50.0, bend: -14.0, thick: 54.0, ..wide },
         Mood::Offended => Mark { across: 92.0, down: side * -56.0, thick: 62.0, ..wide },

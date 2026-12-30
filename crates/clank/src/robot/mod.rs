@@ -6,13 +6,14 @@ mod phrases;
 mod senses;
 pub mod shared;
 mod speaking;
+mod tricks;
 mod welcome;
 
 use crate::audio::ears::Ears;
 use crate::audio::name::without_name;
 use crate::audio::voice::Voice;
 use crate::brain::Brain;
-use crate::brain::topics::{asks_for_a_tour, is_yes};
+use crate::brain::topics::{asks_for_a_tour, is_yes, trick_in};
 use crate::faults::{STEADY, Step};
 use crate::lock;
 pub use crate::robot::eyes::Eyes;
@@ -176,6 +177,9 @@ impl Robot {
         if self.mind.mood_passed() {
             self.shared.change(|view| view.mood = Mood::Neutral);
         }
+        if self.mind.trick_passed() {
+            self.shared.change(|view| view.trick = None);
+        }
         match rest {
             Rest::Awake if night && self.mind.should_sleep(rest, showing) => {
                 self.shared.change(|view| view.rest = Rest::Night)
@@ -200,7 +204,7 @@ impl Robot {
 
     pub fn handle(&mut self, event: Event) {
         self.shared.stop.store(self.shared.leaving(), Ordering::Relaxed);
-        self.shared.change(|view| view.guilt = None);
+        self.shared.change(|view| (view.guilt, view.trick) = (None, None));
         let stranger = self.put_private_things_away();
         let rest = lock(&self.shared.view).rest;
         let resting = rest != Rest::Awake;
@@ -396,7 +400,10 @@ impl Robot {
                 self.speak(&words, &words);
             }
             _ if asks_for_a_tour(said) && !self.shared.bots.owners.is_stranger() => self.welcome()?,
-            _ => return self.respond(said),
+            _ => match trick_in(said) {
+                Some(trick) => return self.perform(trick, said).map(|()| true),
+                None => return self.respond(said),
+            },
         }
         Ok(false)
     }
@@ -459,5 +466,7 @@ mod guilt_tests;
 mod stranger_tests;
 #[cfg(test)]
 pub mod tests;
+#[cfg(test)]
+mod trick_tests;
 #[cfg(test)]
 mod welcome_tests;

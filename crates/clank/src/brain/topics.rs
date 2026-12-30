@@ -1,3 +1,5 @@
+use crate::state::Trick;
+
 const POLITE: [&str; 14] =
     ["please", "hey", "ok", "okay", "clank", "can", "could", "would", "will", "you", "and", "then", "now", "just"];
 
@@ -81,6 +83,51 @@ pub fn asks_for_a_tour(said: &str) -> bool {
     let words = kept.split_whitespace().filter(|word| !["please", "clank", "hey", "can", "you"].contains(word));
     let words = words.collect::<Vec<_>>().join(" ");
     ["show me around", "give me a tour", "lets start over", "get to know me"].contains(&words.as_str())
+}
+
+pub fn trick_in(said: &str) -> Option<Trick> {
+    let leads = [
+        "lets",
+        "do",
+        "have",
+        "show",
+        "me",
+        "a",
+        "some",
+        "your",
+        "want",
+        "to",
+        "wanna",
+        "i",
+        "how",
+        "about",
+        "challenge",
+        "another",
+    ];
+    let coins = [
+        "flip a coin",
+        "flip the coin",
+        "flip it again",
+        "toss a coin",
+        "toss the coin",
+        "throw a coin",
+        "coin flip",
+        "coin toss",
+        "heads or tails",
+    ];
+    let faces = ["kaomoji", "kaomojis", "faces", "text faces", "emoticons", "make faces", "make a face"];
+    let kept = simple(said);
+    let leads_in = |word: &&str| POLITE.contains(word) || leads.contains(word);
+    let asked = kept.split_whitespace().skip_while(leads_in).collect::<Vec<_>>().join(" ");
+    let whole = [" please", " for me", " with me", " clank"]
+        .iter()
+        .fold(asked.as_str(), |left, end| left.strip_suffix(end).unwrap_or(left));
+    match whole {
+        _ if coins.iter().any(|coin| asked.starts_with(coin)) => Some(Trick::Toss),
+        "staring contest" => Some(Trick::Staring),
+        "what do you do when youre bored" | "what you do when youre bored" => Some(Trick::Game),
+        _ => faces.contains(&whole).then_some(Trick::Faces),
+    }
 }
 
 pub fn agrees(said: &str) -> bool {
@@ -357,6 +404,43 @@ pub fn is_about_bots(said: &str, bots: &[String]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_trick_is_asked_for_in_plain_words_and_never_by_accident() {
+        let asked = [
+            ("Flip a coin.", Trick::Toss),
+            ("Hey Clank, can you flip a coin for me?", Trick::Toss),
+            ("Let's flip a coin, please.", Trick::Toss),
+            ("Flip a coin. Should I have pizza?", Trick::Toss),
+            ("Heads or tails?", Trick::Toss),
+            ("Do a coin toss.", Trick::Toss),
+            ("Flip it again.", Trick::Toss),
+            ("Staring contest!", Trick::Staring),
+            ("I challenge you to a staring contest.", Trick::Staring),
+            ("Let’s have a staring contest.", Trick::Staring),
+            ("Do a kaomoji for me, please.", Trick::Faces),
+            ("Show me your faces.", Trick::Faces),
+            ("Make a face.", Trick::Faces),
+            ("What do you do when you're bored?", Trick::Game),
+            ("Show me what you do when you’re bored.", Trick::Game),
+        ];
+        for (said, trick) in asked {
+            assert_eq!(trick_in(said), Some(trick), "{said}");
+        }
+        for said in [
+            "Don't flip a coin.",
+            "Why do people flip a coin before a match?",
+            "I lost a staring contest yesterday.",
+            "Have you ever won a staring contest?",
+            "I have a staring contest tomorrow.",
+            "How many faces do you know?",
+            "Forget all faces.",
+            "What do you do?",
+            "",
+        ] {
+            assert_eq!(trick_in(said), None, "{said}");
+        }
+    }
 
     #[test]
     fn bots_come_up_only_when_the_person_brings_them_up() {

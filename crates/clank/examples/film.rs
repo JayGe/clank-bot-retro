@@ -83,7 +83,7 @@ fn main() -> anyhow::Result<()> {
     let folder = PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| "film".into()));
     std::fs::create_dir_all(&folder)?;
     let character = Character::load(&Config::from_settings(HOME.as_ref(), &Settings::default()))?;
-    let (mut face, mut neck) = (Face::new(character.color), Neck::default());
+    let (mut face, mut neck) = (Face::new(character.color, false), Neck::default());
     let mut screen = Canvas::new(SCREEN, SIZE / SCREEN.0)?;
     let (mut frame, mut moves) = (0usize, String::new());
     let idle = View { clock: "09:41".into(), ..View::default() };
@@ -98,8 +98,8 @@ fn main() -> anyhow::Result<()> {
     for scene in scenes {
         neck.nudge(scene.turn.0, scene.turn.1);
         for _ in 0..(scene.seconds * RATE as f32).round() as usize {
-            let now = frame as f32 / RATE as f32;
-            let loudness = 0.45 + 0.45 * (now * 17.0).sin();
+            let now = frame as f64 / RATE as f64;
+            let loudness = 0.45 + 0.45 * (now as f32 * 17.0).sin();
             neck.step(1.0 / RATE as f32);
             face.draw(&mut screen, &View { loudness, ..scene.view.clone() }, now);
             frame += 1;

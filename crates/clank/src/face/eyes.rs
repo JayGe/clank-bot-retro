@@ -1,4 +1,3 @@
-use crate::face::acts::Act;
 use crate::face::canvas::{Bent, Canvas, Rgb, WHITE};
 use crate::face::marks::{ASLEEP, EASE, GUILTY, LISTENING, Look, Mark, Marks, PILL, both, brow, mood};
 use crate::state::{Company, Mood, Phase, View};
@@ -11,6 +10,7 @@ const GLANCE_SECONDS: f32 = 2.7;
 const HOP_SECONDS: f32 = 0.42;
 const HOPS: f32 = 5.0;
 const LINES: f32 = 4.0;
+const FINGER: f32 = 24.0;
 
 pub(super) fn is_guilty(view: &View) -> bool {
     view.phase == Phase::Idle && !view.muted && view.card.is_none() && view.guilt.is_some()
@@ -89,26 +89,11 @@ pub(super) struct Eyes {
     guilt: f32,
     next_blink: f32,
     blink_from: f32,
-    act: Option<Playing>,
-}
-
-struct Playing {
-    act: &'static Act,
-    from: f32,
-    pick: f32,
 }
 
 impl Eyes {
     pub fn new(accent: Rgb) -> Self {
-        Self { accent, marks: None, gaze: (0.0, 0.0), guilt: 0.0, next_blink: 0.0, blink_from: f32::MIN, act: None }
-    }
-
-    pub fn play(&mut self, act: &'static Act, pick: f32, now: f32) {
-        self.act = Some(Playing { act, from: now, pick });
-    }
-
-    pub fn stop(&mut self) {
-        self.act = None;
+        Self { accent, marks: None, gaze: (0.0, 0.0), guilt: 0.0, next_blink: 0.0, blink_from: f32::MIN }
     }
 
     pub fn sleep(&mut self) {
@@ -116,12 +101,14 @@ impl Eyes {
         self.gaze = (0.0, 0.0);
     }
 
-    fn look(&mut self, now: f32) -> Option<Look> {
-        let look = self.act.as_ref().and_then(|playing| (playing.act.look)(now - playing.from, playing.pick));
-        if look.is_none() {
-            self.stop();
-        }
-        look
+    pub fn touched(&self, x: f32, y: f32, place: &Place) -> Option<f32> {
+        let marks = self.marks?;
+        let covers = |mark: Mark| {
+            let eye = self.shape(mark, place, 0.0);
+            let near = |at: f32, long: f32| at.abs() <= (long.abs() + eye.thick) / 2.0 + FINGER;
+            near(x - eye.x, eye.across) && near(y - eye.y - eye.bend / 2.0, eye.down)
+        };
+        marks.iter().position(|mark| covers(*mark)).map(|side| side as f32)
     }
 
     fn open(&mut self, now: f32) -> f32 {
@@ -135,8 +122,7 @@ impl Eyes {
         if (0.0..=1.0).contains(&progress) { 1.0 - 0.94 * (progress * PI).sin() } else { 1.0 }
     }
 
-    pub fn draw(&mut self, canvas: &mut Canvas, view: &View, now: f32, place: &Place) {
-        let look = self.look(now);
+    pub fn draw(&mut self, canvas: &mut Canvas, view: &View, now: f32, place: &Place, look: Option<Look>) {
         let goal = look.as_ref().map_or_else(|| pose(view), |look| look.marks);
         let ease = look.as_ref().map_or(EASE, |look| look.ease);
         let marks = self.marks.map_or(goal, |from| {
@@ -195,14 +181,14 @@ impl Eyes {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::face::acts::{ACTS, Kind};
+    use crate::face::acts::{ACTS, Act, Kind};
     use crate::face::canvas::SCREEN;
 
     fn lit(phase: Phase, loudness: f32) -> Vec<(usize, usize)> {
         let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
         let view = View { phase, loudness, ..View::default() };
         let place = Place { x: 360.0, y: 360.0, scale: 1.0, toward: Some((0.0, 0.0)) };
-        Eyes::new(WHITE).draw(&mut canvas, &view, 0.3, &place);
+        Eyes::new(WHITE).draw(&mut canvas, &view, 0.3, &place, None);
         let pixels: Vec<u32> = canvas.pixels().collect();
         (0..pixels.len()).filter(|at| pixels[*at] == 0x00f0_ece2).map(|at| (at % 720, at / 720)).collect()
     }
@@ -232,7 +218,7 @@ mod tests {
         let seen = |view: View| {
             let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
             let (mut eyes, place) = (Eyes::new(WHITE), Place { x: 360.0, y: 290.0, scale: 1.3, toward: None });
-            (0..30).for_each(|_| eyes.draw(&mut canvas, &view, 0.3, &place));
+            (0..30).for_each(|_| eyes.draw(&mut canvas, &view, 0.3, &place, None));
             (eyes.marks.unwrap()[1].thick, eyes.gaze.1)
         };
         let awake = seen(View::default());
@@ -255,7 +241,7 @@ mod tests {
             let mut eyes = Eyes::new(WHITE);
             let (view, place) =
                 (View { phase, toward, ..View::default() }, Place { x: 360.0, y: 360.0, scale: 1.0, toward: None });
-            (0..30).for_each(|_| eyes.draw(&mut canvas, &view, 0.3, &place));
+            (0..30).for_each(|_| eyes.draw(&mut canvas, &view, 0.3, &place, None));
             eyes.gaze
         };
         for phase in [Phase::Listening, Phase::Speaking] {
@@ -273,9 +259,9 @@ mod tests {
         let mut eyes = Eyes::new(WHITE);
         let place = Place { x: 360.0, y: 360.0, scale: 1.0, toward: None };
         let mut last = None::<Marks>;
-        for frame in 0..90 {
+        for frame in 0..10 * Mood::ALL.len() {
             let mood = Mood::ALL[frame / 10].1;
-            eyes.draw(&mut canvas, &View { mood, ..View::default() }, frame as f32 / 30.0, &place);
+            eyes.draw(&mut canvas, &View { mood, ..View::default() }, frame as f32 / 30.0, &place, None);
             let now = eyes.marks.unwrap();
             let moved = last.map_or(0.0, |last| (last[0].down - now[0].down).abs());
             assert!(moved < 50.0, "jumped {moved} at frame {frame}");
@@ -297,11 +283,10 @@ mod tests {
         let mut eyes = Eyes::new(WHITE);
         let place = Place { x: 360.0, y: 290.0, scale: 1.3, toward: None };
         let view = View { phase, loudness: 0.5, ..View::default() };
-        eyes.draw(&mut canvas, &view, 1.0, &place);
-        eyes.play(act, pick, 1.0);
+        eyes.draw(&mut canvas, &view, 1.0, &place, None);
         for frame in 0..800 {
             let t = frame as f32 / 30.0;
-            eyes.draw(&mut canvas, &view, 1.0 + t, &place);
+            eyes.draw(&mut canvas, &view, 1.0 + t, &place, (act.look)(t, pick));
             check(t, &eyes, (act.look)(t, pick));
         }
     }
@@ -348,22 +333,5 @@ mod tests {
             });
         }
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-    }
-
-    #[test]
-    fn a_stopped_act_is_gone_in_the_same_frame() {
-        let drawn = |stop: bool| {
-            let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
-            let mut eyes = Eyes::new(WHITE);
-            let place = Place { x: 360.0, y: 290.0, scale: 1.3, toward: None };
-            eyes.play(ACTS.iter().find(|act| act.name == "Keep-up").unwrap(), 0.0, 1.0);
-            if stop {
-                eyes.stop();
-            }
-            eyes.draw(&mut canvas, &View::default(), 2.4, &place);
-            let pixels: Vec<u32> = canvas.pixels().collect();
-            pixels[..150 * 720].iter().filter(|pixel| **pixel != 0).count()
-        };
-        assert!(drawn(false) > 100 && drawn(true) == 0);
     }
 }

@@ -11,6 +11,7 @@ const A_QUIET_CARD_STAYS: Duration = Duration::from_secs(4);
 const WORDS_STAY: Duration = Duration::from_secs(5);
 const TO_READ_A_LETTER: Duration = Duration::from_millis(80);
 const GUILT_LASTS: Duration = Duration::from_secs(8);
+const A_TRICK_LASTS: Duration = Duration::from_secs(20);
 const A_MOOD_LASTS: Duration = Duration::from_secs(900);
 const A_WELCOME_LASTS: Duration = Duration::from_secs(120);
 const A_CARD_KEEPS_HIM_UP: Duration = Duration::from_secs(120);
@@ -101,6 +102,10 @@ impl Mind {
 
     pub(super) fn mood_passed(&mut self) -> bool {
         self.felt.take_if(|felt| felt.elapsed() >= A_MOOD_LASTS).is_some()
+    }
+
+    pub(super) fn trick_passed(&self) -> bool {
+        !within(self.rested, A_TRICK_LASTS)
     }
 
     pub(super) fn guilt_passed(&self) -> bool {

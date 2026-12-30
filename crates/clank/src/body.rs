@@ -43,22 +43,22 @@ impl Body {
         }
     }
 
-    pub fn step(&mut self, robot: &Shared) -> (View, f32) {
+    pub fn step(&mut self, robot: &Shared) -> (View, f64) {
         let view = robot.view();
         if view.phase != std::mem::replace(&mut self.phase, view.phase) {
             self.neck.pose(self.phase);
         }
-        let (at, now) = (self.neck.at(), self.started.elapsed().as_secs_f32());
+        let (at, now) = (self.neck.at(), self.started.elapsed().as_secs_f64());
         robot.face_toward(if CAMERA_TURNS { at.0 } else { 0.0 });
         if let Some((left, up)) = robot.person() {
             let place = if CAMERA_TURNS { (at.0 + left, at.1 + up) } else { (left, up) };
-            self.idle.saw(place, now);
+            self.idle.saw(place, now as f32);
             if matches!(self.phase, Phase::Listening | Phase::Speaking) {
                 self.neck.follow((place.0 - at.0, place.1 - at.1));
             }
         }
         if self.lively
-            && let Some((pan, tilt)) = self.idle.next(&view, at, now)
+            && let Some((pan, tilt)) = self.idle.next(&view, at, now as f32)
         {
             self.neck.face(pan, tilt);
         }

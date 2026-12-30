@@ -1,7 +1,6 @@
 use crate::body::Body;
 use crate::character::Character;
 use crate::config::Config;
-use crate::face::canvas::Rgb;
 use crate::face::{Canvas, Face, SCREEN};
 use crate::lock;
 use crate::robot::Shared;
@@ -40,7 +39,7 @@ impl Picture {
         {
             return Ok(jpeg.clone());
         }
-        self.face.draw(&mut self.canvas, &robot.view(), self.started.elapsed().as_secs_f32());
+        self.face.draw(&mut self.canvas, &robot.view(), self.started.elapsed().as_secs_f64());
         let colors: Vec<u8> = self.canvas.pixels().flat_map(|pixel| pixel.to_be_bytes().into_iter().skip(1)).collect();
         let (width, height) = self.canvas.size();
         let mut jpeg = Vec::new();
@@ -78,9 +77,9 @@ async fn touch(State(screen): State<Screen>, _: Path<String>) -> StatusCode {
     StatusCode::NO_CONTENT
 }
 
-pub fn routes(robot: Arc<Shared>, color: Rgb, key: &str) -> Result<Router> {
+pub fn routes(robot: Arc<Shared>, shown: Face, key: &str) -> Result<Router> {
     let canvas = Canvas::new(SCREEN, 1.0)?;
-    let picture = Picture { face: Face::new(color), canvas, started: Instant::now(), last: None };
+    let picture = Picture { face: shown, canvas, started: Instant::now(), last: None };
     let page = || async { ([(header::REFERRER_POLICY, "no-referrer")], Html(PAGE)) };
     Ok(Router::new()
         .route("/{key}/", get(page))
@@ -131,7 +130,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let (clank, events, _, _) = robot(&folder, "");
         let port = free_port();
-        let routes = routes(clank.shared.clone(), [226, 112, 72], "secret").unwrap();
+        let routes = routes(clank.shared.clone(), Face::default(), "secret").unwrap();
         let _server = serve(vec![Door::private(port, routes)]).unwrap();
         let url = |path: &str| format!("http://127.0.0.1:{port}/{path}");
         for path in ["", "wrong/", "wrong/face.jpg", "secret2/face.jpg", "secre/"] {

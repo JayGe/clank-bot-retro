@@ -1,0 +1,130 @@
+use super::tests::{Said, robot};
+use super::*;
+use crate::audio::sound::Meter;
+use crate::brain::ai::{Ai, Ais, Choice};
+use crate::brain::memory::Turn;
+use crate::face::{Canvas, Face, SCREEN};
+use crate::state::Trick;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Mutex, mpsc::Sender as Tell, mpsc::channel};
+
+struct Watched(Arc<Shared>, Tell<(String, Option<Trick>, String)>);
+
+impl Voice for Watched {
+    fn say(&mut self, spoken: &str, _: f32, _: &AtomicBool, _: &Arc<Meter>) -> Result<()> {
+        let view = self.0.view();
+        Ok(self.1.send((spoken.into(), view.trick, view.caption))?)
+    }
+}
+
+fn asked(said: &'static str) -> (Robot, Vec<(String, Option<Trick>, String)>) {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _, _, _) = robot(&folder, said);
+    let (tell, told) = channel();
+    clank.voice = Box::new(Watched(clank.shared.clone(), tell));
+    clank.chat = true;
+    clank.handle(Event::Talk);
+    (clank, told.try_iter().collect())
+}
+
+#[test]
+fn the_coin_he_says_is_the_coin_he_shows_and_falls_on_both_sides() {
+    let mut heads_seen = [0; 2];
+    for _ in 0..40 {
+        let (clank, told) = asked("Hey, flip a coin.");
+        let Some(Trick::Landed { heads }) = clank.shared.view().trick else { panic!("no coin: {told:?}") };
+        let result = if heads { "Heads." } else { "Tails." };
+        let up = ("Up it goes.".to_owned(), Some(Trick::Toss), "Up it goes.".to_owned());
+        assert_eq!(told, [up, (result.into(), Some(Trick::Landed { heads }), result.into())]);
+        let turns = clank.brain.memory.turns();
+        assert!(turns.len() == 2 && turns[1].content.ends_with(result), "he forgets how it fell");
+        heads_seen[usize::from(heads)] += 1;
+    }
+    assert!(heads_seen.iter().all(|seen| *seen > 3), "{heads_seen:?} is no fair coin");
+}
+
+#[test]
+fn his_other_tricks_start_after_one_word_and_the_next_event_ends_them() {
+    for (said, trick, word) in [
+        ("Do your faces.", Trick::Faces, "Watch."),
+        ("Staring contest!", Trick::Staring, "Go."),
+        ("What do you do when you're bored?", Trick::Game, "This."),
+    ] {
+        let (mut clank, told) = asked(said);
+        assert_eq!(told, [(word.to_owned(), None, String::new())]);
+        let view = clank.shared.view();
+        assert_eq!((view.trick, view.phase), (Some(trick), Phase::Idle));
+        clank.ears = Box::new(Said("hello"));
+        clank.handle(Event::Called);
+        assert_eq!(clank.shared.view().trick, None);
+    }
+}
+
+#[test]
+fn a_trick_is_forgotten_after_a_while() {
+    let (mut clank, _) = asked("Staring contest!");
+    clank.keep_time();
+    assert!(clank.shared.view().trick.is_some());
+    clank.mind.rested = Instant::now().checked_sub(Duration::from_secs(21));
+    clank.keep_time();
+    assert_eq!(clank.shared.view().trick, None);
+}
+
+#[test]
+fn asked_aloud_a_trick_reaches_his_face_through_a_real_talk() {
+    let view = asked("Do a kaomoji.").0.shared.view();
+    let eyes = |view: &View| {
+        let (mut canvas, mut face) = (Canvas::new(SCREEN, 0.25).unwrap(), Face::default());
+        (0..60).for_each(|frame| face.draw(&mut canvas, view, 1.0 + f64::from(frame) / 30.0));
+        canvas.pixels().take(118 * 180).collect::<Vec<u32>>()
+    };
+    assert!(eyes(&view) != eyes(&View { trick: None, ..view.clone() }), "his face does nothing");
+}
+
+struct Asked(Mutex<Tell<()>>);
+
+impl Ai for Asked {
+    fn model(&self) -> &str {
+        "asked"
+    }
+    fn ask(&self, _: &str, _: &[Turn], _: Option<&[u8]>) -> Result<String> {
+        lock(&self.0).send(())?;
+        Ok("[happy] Tails.".into())
+    }
+}
+
+#[test]
+fn no_ai_hears_about_the_coin_not_even_while_he_listens() {
+    for (said, asks) in [("Flip a coin.", false), ("How are you?", true)] {
+        let folder = tempfile::tempdir().unwrap();
+        let (mut clank, _, _, _) = robot(&folder, "");
+        let (tell, told) = channel();
+        let ai = Choice { name: "Asked".into(), ai: Arc::new(Asked(Mutex::new(tell))) };
+        clank.brain.ais = Ais::open(vec![ai], folder.path().join("ai.json")).unwrap();
+        clank.ears = Box::new(Hasty(said));
+        clank.handle(Event::Talk);
+        assert_eq!(told.recv_timeout(Duration::from_millis(200)).is_ok(), asks, "{said}");
+    }
+}
+
+struct Hasty(&'static str);
+
+impl Ears for Hasty {
+    fn load(&mut self) -> Result<()> {
+        Ok(())
+    }
+    fn hears_name(&mut self) -> Result<bool> {
+        Ok(false)
+    }
+    fn rest(&mut self) {}
+    fn record(&mut self, _: f32, _: &AtomicBool, _: &Meter) -> Result<Vec<f32>> {
+        Ok(vec![0.1; 16000])
+    }
+    fn record_and_tell(&mut self, _: f32, _: &AtomicBool, _: &Meter, tell: &mut dyn FnMut(&str)) -> Result<Vec<f32>> {
+        tell(self.0);
+        Ok(vec![0.1; 16000])
+    }
+    fn transcribe(&mut self, _: &[f32]) -> Result<String> {
+        Ok(self.0.into())
+    }
+}

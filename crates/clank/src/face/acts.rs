@@ -14,10 +14,12 @@ pub enum Kind {
 pub struct Act {
     pub name: &'static str,
     pub kind: Kind,
-    pub(super) look: fn(f32, f32) -> Option<Look>,
+    pub(super) look: Drawing,
 }
 
-const fn act(name: &'static str, kind: Kind, look: fn(f32, f32) -> Option<Look>) -> Act {
+type Drawing = fn(f32, f32) -> Option<Look>;
+
+const fn act(name: &'static str, kind: Kind, look: Drawing) -> Act {
     Act { name, kind, look }
 }
 
@@ -27,27 +29,50 @@ impl Act {
     }
 }
 
-pub const ACTS: [Act; 20] = [
-    act("Doubtful", Kind::Expression, |t, _| Some(doubtful(t))),
-    act("Wink", Kind::Expression, |t, _| wink(t)),
-    act("Laugh", Kind::Expression, |t, _| Some(laugh(t))),
-    act("Phew", Kind::Expression, |t, _| Some(phew(t))),
-    act("Got it", Kind::Reaction, |t, _| got_it(t)),
-    act("Double take", Kind::Reaction, |t, _| double_take(t)),
-    act("Caught playing", Kind::Reaction, |t, _| caught_playing(t)),
-    act("Morning stretch", Kind::Reaction, |t, _| morning_stretch(t)),
-    act("Nodding off", Kind::Bored, |t, _| nodding_off(t)),
-    act("Keep-up", Kind::Bored, keep_up),
-    act("Pong", Kind::Bored, pong),
-    act("Corner", Kind::Bored, corner),
-    act("The fly", Kind::Bored, the_fly),
-    act("Pushing the wall", Kind::Bored, |t, _| pushing_the_wall(t)),
-    act("Pebbles", Kind::Bored, |t, _| pebbles(t)),
-    act("Eleven eleven", Kind::Egg, |t, _| eleven_eleven(t)),
-    act("Kaomoji", Kind::Egg, |t, _| kaomoji(t)),
-    act("Heads or tails", Kind::Egg, heads_or_tails),
-    act("Staring contest", Kind::Egg, staring_contest),
-    act("Boop", Kind::Egg, boop),
+pub(super) static DOUBTFUL: Act = act("Doubtful", Kind::Expression, |t, _| Some(doubtful(t)));
+pub(super) static WINK: Act = act("Wink", Kind::Expression, |t, _| wink(t));
+pub(super) static LAUGH: Act = act("Laugh", Kind::Expression, |t, _| Some(laugh(t)));
+pub(super) static PHEW: Act = act("Phew", Kind::Expression, |t, _| Some(phew(t)));
+pub(super) static GOT_IT: Act = act("Got it", Kind::Reaction, |t, _| got_it(t));
+pub(super) static DOUBLE_TAKE: Act = act("Double take", Kind::Reaction, |t, _| double_take(t));
+pub(super) static CAUGHT_PLAYING: Act = act("Caught playing", Kind::Reaction, |t, _| caught_playing(t));
+pub(super) static MORNING_STRETCH: Act = act("Morning stretch", Kind::Reaction, |t, _| morning_stretch(t));
+pub(super) static NODDING_OFF: Act = act("Nodding off", Kind::Bored, |t, _| nodding_off(t));
+pub(super) static KEEP_UP: Act = act("Keep-up", Kind::Bored, keep_up);
+static PONG: Act = act("Pong", Kind::Bored, pong);
+static CORNER: Act = act("Corner", Kind::Bored, corner);
+static THE_FLY: Act = act("The fly", Kind::Bored, the_fly);
+static PUSHING_THE_WALL: Act = act("Pushing the wall", Kind::Bored, |t, _| pushing_the_wall(t));
+static PEBBLES: Act = act("Pebbles", Kind::Bored, |t, _| pebbles(t));
+pub(super) static ELEVEN_ELEVEN: Act = act("Eleven eleven", Kind::Egg, |t, _| eleven_eleven(t));
+pub(super) static KAOMOJI: Act = act("Kaomoji", Kind::Egg, |t, _| kaomoji(t));
+pub(super) static HEADS_OR_TAILS: Act = act("Heads or tails", Kind::Egg, heads_or_tails);
+pub(super) static STARING_CONTEST: Act = act("Staring contest", Kind::Egg, staring_contest);
+pub(super) static BOOP: Act = act("Boop", Kind::Egg, boop);
+
+pub(super) static GAMES: [&Act; 6] = [&KEEP_UP, &PONG, &CORNER, &THE_FLY, &PUSHING_THE_WALL, &PEBBLES];
+
+pub static ACTS: [&Act; 20] = [
+    &DOUBTFUL,
+    &WINK,
+    &LAUGH,
+    &PHEW,
+    &GOT_IT,
+    &DOUBLE_TAKE,
+    &CAUGHT_PLAYING,
+    &MORNING_STRETCH,
+    &NODDING_OFF,
+    &KEEP_UP,
+    &PONG,
+    &CORNER,
+    &THE_FLY,
+    &PUSHING_THE_WALL,
+    &PEBBLES,
+    &ELEVEN_ELEVEN,
+    &KAOMOJI,
+    &HEADS_OR_TAILS,
+    &STARING_CONTEST,
+    &BOOP,
 ];
 
 const BAR: Mark = Mark { x: 100.0, across: 100.0, down: 0.0, thick: 22.0, ..PILL };
@@ -332,8 +357,9 @@ fn kaomoji(t: f32) -> Option<Look> {
     }
 }
 
+pub(super) const LANDS: f32 = 1.8;
+
 fn heads_or_tails(t: f32, pick: f32) -> Option<Look> {
-    const LANDS: f32 = 1.8;
     let edge = both(Mark { x: 90.0, across: 84.0, thick: 14.0, ..BAR });
     let round = both(Mark { x: 90.0, across: 0.0, down: -1.0, thick: 130.0, ..PILL });
     let heads = both(Mark { x: 100.0, across: 0.0, down: -1.0, thick: 140.0, ..PILL });

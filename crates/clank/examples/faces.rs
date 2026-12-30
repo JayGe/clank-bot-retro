@@ -4,11 +4,12 @@ use clank::face::{Canvas, Face, SCREEN};
 use clank::state::{Card, Mood, Phase, Rest, Sender, View};
 use std::io::Cursor;
 
-const ACROSS: u32 = 3;
+const ACROSS: u32 = 4;
 const SIZE: u32 = 480;
 const GAP: u32 = 16;
 
-fn views() -> [(&'static str, View); 12] {
+fn views() -> [(&'static str, View); 16] {
+    let speaks = |mood: Mood| View { phase: Phase::Speaking, mood, loudness: 0.3, ..View::default() };
     let card = |title: &str, text: &str, from| Some(Card { title: title.into(), text: text.into(), from });
     [
         ("clank", View { mood: Mood::Offended, caption: "A HomePod. On MY desk.".into(), ..View::default() }),
@@ -55,7 +56,20 @@ fn views() -> [(&'static str, View); 12] {
                 ..View::default()
             },
         ),
+        ("clank", speaks(Mood::Doubtful)),
+        ("clank", speaks(Mood::Playful)),
+        ("clank", speaks(Mood::Amused)),
+        ("clank", speaks(Mood::Relieved)),
     ]
+}
+
+fn frames_until_it_shows(mood: Mood) -> u32 {
+    match mood {
+        Mood::Doubtful | Mood::Playful => 15,
+        Mood::Amused => 22,
+        Mood::Relieved => 60,
+        _ => 0,
+    }
 }
 
 fn main() -> anyhow::Result<()> {
@@ -68,7 +82,10 @@ fn main() -> anyhow::Result<()> {
     for (index, (character, view)) in views.iter().enumerate() {
         let chosen = Settings::parse(&format!("CLANK_CHARACTER={character}"));
         let character = Character::load(&Config::from_settings(HOME.as_ref(), &chosen))?;
-        Face::new(character.color).draw(&mut screen, view, 9.0);
+        let mut face = Face::new(character.color, false);
+        (0..=frames_until_it_shows(view.mood)).for_each(|frame| {
+            face.draw(&mut screen, view, 9.0 + f64::from(frame) / 30.0);
+        });
         let (left, top) = (index as u32 % ACROSS * (SIZE + GAP), index as u32 / ACROSS * (SIZE + GAP));
         for (place, pixel) in screen.pixels().enumerate() {
             let [_, red, green, blue] = pixel.to_be_bytes();

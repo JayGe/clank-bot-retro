@@ -1,7 +1,7 @@
 use crate::audio::ears::Ears;
 use crate::audio::name::without_name;
 use crate::audio::voice::Voice;
-use crate::brain::topics::asks_where;
+use crate::brain::topics::{asks_where, trick_in};
 use crate::brain::{Reply, excuse};
 use crate::faults::Step;
 use crate::lock;
@@ -78,7 +78,7 @@ impl Robot {
         let name = brain.character.name.clone();
         let mut think_ahead = |heard: &str| {
             let said = if called { without_name(heard, &name) } else { heard };
-            if may_think && !is_enough(said) && !shared.stop.load(Ordering::Relaxed) {
+            if may_think && trick_in(said).is_none() && !is_enough(said) && !shared.stop.load(Ordering::Relaxed) {
                 brain.sees = eyes.senses.report(asks_where(said));
                 brain.think_ahead(said);
             }

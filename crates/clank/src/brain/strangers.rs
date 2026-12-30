@@ -92,6 +92,11 @@ impl Brain {
         self.save(turns, reply.facts.clone())
     }
 
+    pub fn keep_words(&mut self, said: &str, answer: &str) -> Result<()> {
+        self.see_who_it_is();
+        self.keep(said, &Reply { text: answer.into(), ..Reply::default() })
+    }
+
     pub fn save(
         &mut self,
         turns: impl IntoIterator<Item = Turn>,

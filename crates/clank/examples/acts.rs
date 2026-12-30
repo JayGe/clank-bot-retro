@@ -141,7 +141,8 @@ impl Scene {
         mut show: impl FnMut(&Canvas, f32) -> Result<()>,
     ) -> Result<f32> {
         let (mut face, mut screen) = (Face::default(), Canvas::new(SCREEN, 1.0)?);
-        let keep_up = ACTS.iter().find(|act| act.name == "Keep-up").context("no Keep-up")?;
+        face.play_by_hand(None, 0.0);
+        let keep_up = ACTS.into_iter().find(|act| act.name == "Keep-up").context("no Keep-up")?;
         let steps = |seconds: f32| (seconds * RATE) as usize;
         let settle = 30;
         let start = steps(self.before.0);
@@ -149,16 +150,16 @@ impl Scene {
         let ends = start + acts;
         let frames = ends + steps(self.after.0);
         for frame in 0..frames + settle {
-            let now = 1.0 + frame as f32 / RATE;
+            let now = 1.0 + frame as f64 / f64::from(RATE);
             let time = frame.checked_sub(settle);
             if self.act.name == "Caught playing" && frame == 0 {
-                face.play(keep_up, 0.0, now);
+                face.play_by_hand(Some((keep_up, 0.0)), now);
             }
             if time == Some(start) {
-                face.play(self.act, pick, now);
+                face.play_by_hand(Some((self.act, pick)), now);
             }
             if time == Some(ends) {
-                face.stop();
+                face.play_by_hand(None, now);
             }
             let view = match time {
                 Some(time) if time >= ends => &self.after.1,
@@ -167,7 +168,7 @@ impl Scene {
                 }
                 _ => &self.before.1,
             };
-            let loudness = if view.phase == Phase::Speaking { 0.25 + 0.25 * (now * 17.0).sin() } else { 0.0 };
+            let loudness = if view.phase == Phase::Speaking { 0.25 + 0.25 * (now as f32 * 17.0).sin() } else { 0.0 };
             face.draw(&mut screen, &View { loudness, ..view.clone() }, now);
             if let Some(time) = time {
                 show(&screen, time as f32 / RATE)?;
@@ -224,7 +225,7 @@ fn main() -> Result<()> {
     let singles = folder.join("singles");
     std::fs::create_dir_all(&singles)?;
     let wanted: Vec<String> = std::env::args().skip(2).collect();
-    let acts = ACTS.iter().filter(|act| wanted.is_empty() || wanted.iter().any(|name| name == act.name));
+    let acts = ACTS.into_iter().filter(|act| wanted.is_empty() || wanted.iter().any(|name| name == act.name));
     let acts: Vec<&'static Act> = acts.collect();
     let rows = acts.len().div_ceil(2);
     let mut sheet = Canvas::new((COLUMN * 2.0 + 20.0, ROW * rows as f32 + 20.0), 1.0)?;

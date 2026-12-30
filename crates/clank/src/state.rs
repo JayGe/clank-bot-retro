@@ -36,10 +36,14 @@ pub enum Mood {
     Love,
     Smug,
     Offended,
+    Doubtful,
+    Playful,
+    Amused,
+    Relieved,
 }
 
 impl Mood {
-    pub const ALL: [(&'static str, Mood); 9] = [
+    pub const ALL: [(&'static str, Mood); 13] = [
         ("neutral", Mood::Neutral),
         ("happy", Mood::Happy),
         ("curious", Mood::Curious),
@@ -49,6 +53,10 @@ impl Mood {
         ("love", Mood::Love),
         ("smug", Mood::Smug),
         ("offended", Mood::Offended),
+        ("doubtful", Mood::Doubtful),
+        ("playful", Mood::Playful),
+        ("amused", Mood::Amused),
+        ("relieved", Mood::Relieved),
     ];
 
     pub fn named(word: &str) -> Option<Self> {
@@ -78,6 +86,15 @@ pub enum Company {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Trick {
+    Faces,
+    Staring,
+    Game,
+    Toss,
+    Landed { heads: bool },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sender {
     Bot,
     App,
@@ -96,6 +113,7 @@ pub struct View {
     pub phase: Phase,
     pub mood: Mood,
     pub guilt: Option<Step>,
+    pub trick: Option<Trick>,
     pub caption: String,
     pub loudness: f32,
     pub photo: Option<Arc<Pixmap>>,

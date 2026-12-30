@@ -65,6 +65,11 @@ pub fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
     Ok(std::fs::rename(fresh, path)?)
 }
 
+pub fn random() -> Result<f32> {
+    let bits = getrandom::u32().map_err(|problem| anyhow::anyhow!("no random numbers: {problem}"))?;
+    Ok((bits >> 8) as f32 / (1u32 << 24) as f32)
+}
+
 pub fn random_hex(bytes: usize) -> Result<String> {
     let mut random = vec![0u8; bytes];
     getrandom::fill(&mut random).map_err(|problem| anyhow::anyhow!("no random numbers: {problem}"))?;
