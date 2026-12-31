@@ -19,7 +19,7 @@ After that, say "Hey Clank" and carry on. He listens a few seconds more after ea
 | "Switch to Claude." | Or to Grok or ChatGPT. He stays himself, with the same voice and memories |
 | "Ask ChatGPT if tea is better than coffee." | He passes on its answer |
 | "Put me through to Claude." | You talk to that AI itself, until you say "goodbye" |
-| "Remember my face, I'm Sam." | Without a name, he asks for one. Look at him for about five seconds and turn your head a little. From then on he greets you by name, and tells strangers nothing about you. "Forget Sam" undoes it. A name stays with its face, so nobody else can become Sam before that |
+| "Remember my face, I'm Sam." | Without a name, he asks for one. Look at him for about five seconds and turn your head a little. From then on he greets you by name, and tells strangers nothing about you. "Forget Sam" undoes it. A name stays with its face, so nobody else can become Sam before that. "Forget all faces" needs your yes first |
 | "This is Alex. Remember this face as Alex." | Ask while he sees you, then let Alex sit in front of him alone. Strangers can't introduce themselves |
 | "Where did I leave my phone?" | He says where he last saw it, and when |
 | "Tell me when my print is done." | He watches until the machine has stopped moving for a minute, then says so. Point his camera at it |

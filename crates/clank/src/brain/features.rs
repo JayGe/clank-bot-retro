@@ -1,7 +1,9 @@
 use super::{Brain, Reply, excuse};
 use crate::bots::coding::{BUSY, READ_BACK_FIRST};
 use crate::brain::memory::Turn;
-use crate::brain::topics::{POLITE, asks_to_remember, has_a_word, is_question, names, simple};
+use crate::brain::topics::{
+    POLITE, asks_for_everyone, asks_to_forget, asks_to_remember, has_a_word, is_question, names, simple,
+};
 use crate::config::CODER;
 use anyhow::Result;
 use std::time::{Duration, Instant};
@@ -119,7 +121,8 @@ impl Brain {
     pub(super) fn weighs_his_words(&self, said: &str) -> bool {
         let may_be_an_answer =
             || self.bots.coder_just_asked().is_some() || self.bots.coders_question().is_some() && !is_question(said);
-        self.is_on_a_feature() || self.bots.coder_may_work().is_ok() && may_be_an_answer()
+        let asks_for_all_faces = asks_to_forget(said) && asks_for_everyone(said);
+        asks_for_all_faces || self.is_on_a_feature() || self.bots.coder_may_work().is_ok() && may_be_an_answer()
     }
 
     pub(super) fn feature_rule(&self) -> &'static str {

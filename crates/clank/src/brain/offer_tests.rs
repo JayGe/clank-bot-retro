@@ -128,7 +128,8 @@ fn forgetting_my_face_never_forgets_everyone() {
     let (mut clank, _) = brain(&folder, &[raw, raw, raw]);
     clank.sees = "You see Sam in front of you. Faces you know: Sam, Kim.".into();
     assert_eq!(clank.answer("forget my face", no_photo).unwrap().forgets.unwrap(), "Sam");
-    assert_eq!(clank.answer("forget everyone", no_photo).unwrap().forgets.unwrap(), "all");
+    let reply = clank.answer("forget everyone", no_photo).unwrap();
+    assert!(reply.forgets.is_none() && reply.text == "Shall I really forget every face I know?");
     clank.sees = "You see nobody in front of you.".into();
     let reply = clank.answer("forget my face", no_photo).unwrap();
     assert!(reply.forgets.is_none() && reply.text.ends_with("Tell me which name to forget."));

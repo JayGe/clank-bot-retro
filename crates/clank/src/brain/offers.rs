@@ -13,7 +13,10 @@ with your talk, ask you something, or answer you, answer as always.";
 const AN_OFFER_LASTS: Duration = Duration::from_secs(60);
 const LONGEST_TASK: usize = 160;
 
+const REALLY_EVERYONE: &str = "Shall I really forget every face I know?";
+
 pub(super) struct Offer {
+    everyone: bool,
     facts: Vec<String>,
     job: Option<(String, String)>,
     made: Instant,
@@ -26,7 +29,7 @@ fn words(text: &str) -> Vec<String> {
 
 impl Brain {
     pub fn needs_a_spoken_yes(&self) -> bool {
-        self.reads_a_task_back() || self.offer.as_ref().is_some_and(|offer| offer.job.is_some())
+        self.reads_a_task_back() || self.offer.as_ref().is_some_and(|offer| offer.everyone || offer.job.is_some())
     }
 
     pub fn drop_offer(&mut self) {
@@ -47,6 +50,10 @@ impl Brain {
         }
         let mut reply = Reply { facts: offer.facts, job: offer.job, ..Reply::default() };
         reply.say("Good.");
+        if offer.everyone {
+            reply.forgets = Some("all".into());
+            reply.say("I'll forget every face.");
+        }
         if !reply.facts.is_empty() {
             reply.say("I'll remember that.");
         }
@@ -96,19 +103,23 @@ impl Brain {
     fn offer_what_nobody_asked_for(&mut self, said: &str, reply: &mut Reply) {
         let known: Vec<_> = self.memory.facts().iter().map(|fact| words(fact)).collect();
         reply.facts.retain(|fact| !known.iter().any(|old| words(fact).iter().all(|word| old.contains(word))));
-        let mut offer = Offer { facts: Vec::new(), job: None, made: Instant::now() };
+        let mut offer = Offer { everyone: false, facts: Vec::new(), job: None, made: Instant::now() };
         if !reply.facts.is_empty() && !asks_to_remember(said) {
             offer.facts = std::mem::take(&mut reply.facts);
         }
         let money = |(_, task): &(String, String)| is_about_money(said) || is_about_money(task);
         let asked = asks_for_a_job(said, &self.bots.names());
         offer.job = reply.job.take_if(|job| self.bots.known(&job.0).is_ok() && (!asked || money(job)));
-        if let Some((bot, task)) = &offer.job {
+        offer.everyone = reply.forgets.take_if(|name| name.trim().eq_ignore_ascii_case("all")).is_some();
+        if offer.everyone {
+            (offer.job, offer.facts) = (None, Vec::new());
+            reply.say_instead(REALLY_EVERYONE);
+        } else if let Some((bot, task)) = &offer.job {
             let task: String = task.trim_end_matches('.').chars().take(LONGEST_TASK).collect();
             reply.say(&format!("Shall I pass this to {bot}: {task}?"));
         } else if !offer.facts.is_empty() {
             reply.say("Want me to remember that?");
         }
-        self.offer = (offer.job.is_some() || !offer.facts.is_empty()).then_some(offer);
+        self.offer = (offer.everyone || offer.job.is_some() || !offer.facts.is_empty()).then_some(offer);
     }
 }
