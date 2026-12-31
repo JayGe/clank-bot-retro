@@ -33,12 +33,19 @@ start him:
 cargo run --release
 ```
 
-Press the space bar to talk, or say "Hey Clank". [An old phone can be his face](docs/using.md#a-phone-as-his-face) too.
+Press the space bar to talk, or say "Hey Clank".
+
+## An old phone can be his face
+
+No robot yet? Stand an old phone or tablet on your desk and his face moves in. Touch it to talk. He still hears and speaks
+through your computer. [Set it up](docs/using.md#a-phone-as-his-face)
+
+<p align="center"><img src="hardware/pictures/demo-phoneface.gif" width="480" alt="An old phone stands on a desk and shows Clank’s face. Someone asks: Is that my old phone? He answers: It was. Now it’s my face."></p>
 
 ## Talk to him like a person
 
 Say his name once, then just carry on. Say it again to interrupt him, or hold up your palm and he hushes. Wave and he listens,
-thumbs up means yes. Ask what's on your desk and he takes a look, or ask for a timer: those ring without internet too. He even flips a coin.
+thumbs up means yes. Ask what's on your desk and he takes a look, or ask for a timer: those ring without internet too.
 [Everything you can say](docs/using.md)
 
 <p align="center"><img src="hardware/pictures/demo-talk.gif" width="480" alt="Clank is telling a story about a stapler. A palm goes up, and he stops in the middle of a sentence"></p>
@@ -57,10 +64,15 @@ tell him stays, and strangers learn nothing about you. He keeps numbers that des
 the answer comes. Or say "put me through to my chief of staff" and talk to your Bot yourself. Everyone at home can have
 their own. [Connect a Bot](docs/grok-bots.md)
 
-Do you write code? Say "I have a feature request." He reads it back, hands it to
-[your coding agent](docs/coding-agent.md) and tells you when it's done.
-
 <p align="center"><img src="hardware/pictures/demo-grok-bots.gif" width="480" alt="Someone asks for a dentist. Passing it on, says Clank. He squints and reads while his chief of staff works, then shows the answer: Dentist booked. Tuesday at 10."></p>
+
+## He takes your feature requests
+
+Do you write code? Say "I have a feature request." He asks what it should do, reads it back, and after your yes he hands it
+to your coding agent. Later he tells you what came of it. The work waits on a branch of its own, and nothing is merged.
+[Connect your coding agent](docs/coding-agent.md)
+
+<p align="center"><img src="hardware/pictures/demo-feature.gif" width="480" alt="Someone has a feature request. What should it do? asks Clank. The website needs a dark mode. He reads it back, hears yes and says: Sent. Later he shows the answer: Your website has a dark mode now."></p>
 
 ## He helps when you're stuck
 
@@ -72,18 +84,31 @@ file, which changes what he says, never what he does. Anyone can write one and s
 ## He keeps an eye on things
 
 "Watch my print." He tells you when it's done, or when it turns to spaghetti. "Where did I leave my phone?" He says where he
-last saw it, and when. [Messages from your iPhone](docs/using.md#notifications) show up on his face.
+last saw it, and when.
 [What he recognizes](docs/using.md#what-he-can-and-cant-recognize)
 
 <p align="center"><img src="hardware/pictures/demo-print.gif" width="480" alt="A 3D print in front of Clank turns into a tangle a few minutes later, and he says: Your print looks like spaghetti. Go look."></p>
 
+## He shows your messages
+
+What arrives on your iPhone shows up on his face, and he keeps quiet about it. It comes over Bluetooth, with no app and no
+cloud. [Connect your iPhone](docs/using.md#notifications)
+
+<p align="center"><img src="hardware/pictures/demo-iphone.gif" width="480" alt="An iPhone lights up beside Clank, and the message appears on his face: Sam: Dinner at seven? I made too much lasagna."></p>
+
 ## He runs the lights, and your gadgets
 
 "Turn the desk lamp off." He works through [Home Assistant](docs/smart-home.md), and with
-[any gadget that has an MCP server](docs/gadgets.md). He touches only what you put on his list. Have two Clanks? Say "talk to
-Pip about coffee" and they chat aloud.
+[any gadget that has an MCP server](docs/gadgets.md). He touches only what you put on his list.
 
 <p align="center"><img src="hardware/pictures/demo-lights.gif" width="480" alt="Someone asks for the desk lamp to go off. The room goes dark and Clank says: Darkness. My best side."></p>
+
+## Two Clanks chat
+
+Have two? Say "talk to Pip about coffee" and they chat aloud, four turns each. Say his name to end it sooner.
+[Introduce them](docs/gadgets.md#another-clank)
+
+<p align="center"><img src="hardware/pictures/demo-friends.gif" width="480" alt="Two Clanks talk about coffee. Hot brown water, says Clank, and they line up for it. Have you ever tried it? asks Pip. I have no mouth, Pip. Me neither! We should start a club."></p>
 
 ## Use the AI you like
 
@@ -95,10 +120,16 @@ attitude. [Settings](docs/using.md#settings)
 ## Make him someone else
 
 His personality is [one text file](docs/personality.md). Turn his humor up to 100, or write someone new. Milo, for one, is a
-tutor who never just gives the answer. Leave any of them alone and they look around, nod off or play Pong with their own
-eyes, and have something to say when you come back.
+tutor who never just gives the answer.
 
 <p align="center"><img src="hardware/pictures/demo-milo.gif" width="480" alt="Someone asks Milo what seven times eight is, and he asks a smaller question back: What is seven times seven? Then add one more seven."></p>
+
+## He plays when you're away
+
+Leave him alone and he looks around, nods off or plays Pong with his own eyes. Come back quietly and you may catch him. Or
+say "flip a coin", and his eyes land heads or tails. [What he does when nobody is talking](docs/using.md#when-nobody-is-talking)
+
+<p align="center"><img src="hardware/pictures/demo-pong.gif" width="480" alt="Left alone, Clank plays Pong with his eyes as the paddles. Someone comes back. He looks away, then smiles and says: There you are. I kept your desk alive."></p>
 
 ## Build your own
 
