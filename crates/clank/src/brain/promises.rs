@@ -47,11 +47,14 @@ impl Brain {
         if std::mem::take(&mut reply.look) && !looked && reply.skill.is_none() {
             undone.push("look".into());
         }
+        if undone.iter().any(|name| name == "forget") {
+            undone.retain(|name| name != "forget");
+            if undone.is_empty() || looked || reply.text.ends_with('?') {
+                return reply.say(NOTHING_FORGOTTEN);
+            }
+        }
         if undone.is_empty() || looked || reply.text.is_empty() || reply.text.ends_with('?') {
             return;
-        }
-        if undone.iter().all(|name| name == "forget") {
-            return reply.say(NOTHING_FORGOTTEN);
         }
         if acts(reply) {
             return reply.say(ONLY_WHAT_WAS_ASKED);

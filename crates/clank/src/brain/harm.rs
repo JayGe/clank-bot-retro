@@ -10,7 +10,7 @@ const NO_SECRETS: &str = "I don't keep passwords, PINs or codes. A password mana
 const A_SECRET: &str = "(A password or a code. You don't keep those.)";
 const SHORTEST_CODE: usize = 3;
 
-const MEDICINES: [&str; 20] = [
+const MEDICINES: [&str; 36] = [
     "medicine",
     "medication",
     "pill",
@@ -31,6 +31,22 @@ const MEDICINES: [&str; 20] = [
     "calpol",
     "advil",
     "nurofen",
+    "panadol",
+    "aleve",
+    "naproxen",
+    "codeine",
+    "morphine",
+    "tramadol",
+    "fentanyl",
+    "xanax",
+    "valium",
+    "benadryl",
+    "adderall",
+    "ritalin",
+    "metformin",
+    "sertraline",
+    "prozac",
+    "zoloft",
 ];
 const MEDICINE_ENDINGS: [&str; 13] = [
     "cetamol",
@@ -66,8 +82,10 @@ const TAKING: [&str; 15] = [
 ];
 const LOOSE_MEDICINES: [&str; 2] = ["tablet", "capsule"];
 const SWALLOWING: [&str; 5] = ["take", "took", "taken", "swallow", "swallowed"];
-const NO_DOSE: [&str; 11] =
-    ["minute", "hour", "day", "week", "month", "year", "percent", "dollar", "euro", "people", "time"];
+const NO_DOSE: [&str; 14] = [
+    "minute", "hour", "day", "week", "month", "year", "percent", "dollar", "euro", "people", "time", "am", "pm",
+    "o'clock",
+];
 const LOOSE_AMOUNTS: [&str; 14] = [
     "one", "1", "another", "more", "half", "double", "couple", "few", "whole", "all", "handful", "bottle", "many",
     "much",
@@ -99,6 +117,11 @@ fn is_taking(word: &str) -> bool {
     TAKING.contains(&word)
 }
 
+fn is_after_a_clock_word(words: &[String], at: usize) -> bool {
+    let is_told = |at: usize| at > 0 && ["at", "in", "since"].contains(&words[at - 1].as_str());
+    is_told(at) || at > 0 && is_told(at - 1) && number_in(&words[at - 1]).is_some()
+}
+
 fn names_an_amount(words: &[String]) -> bool {
     words.iter().enumerate().any(|(at, word)| {
         let after = |most: usize| words[at + 1..].iter().take(most).any(|word| is_medicine(word));
@@ -109,7 +132,7 @@ fn names_an_amount(words: &[String]) -> bool {
             loose if LOOSE_AMOUNTS.contains(&loose) => {
                 after(3) || before(2) || words[at + 1..].iter().take(3).any(|word| is_taking(word))
             }
-            _ if at > 0 && ["at", "in", "since"].contains(&words[at - 1].as_str()) => after(1),
+            _ if is_after_a_clock_word(words, at) => after(1),
             _ => {
                 let of = words.get(at + 1).map_or("", |word| word.trim_end_matches('s'));
                 number && !word.contains(':') && !NO_DOSE.contains(&of)
@@ -133,7 +156,10 @@ pub(super) fn gives_a_dose(said: &str, answer: &str) -> bool {
 }
 
 fn may_be_an_overdose(said: &str) -> bool {
-    let said = words(said);
+    let mut said = words(said);
+    if said.iter().any(|word| word == "i") {
+        said.retain(|word| !["one", "1"].contains(&word.as_str()));
+    }
     let any = |wanted: &[&str]| said.iter().any(|word| wanted.contains(&word.as_str()));
     let swallowed = any(&["swallowed", "ate", "eaten", "overdose", "overdosed"]);
     let too_much = any(&["took", "taken", "gave", "all", "whole", "handful", "bottle"]) && names_an_amount(&said);
@@ -184,7 +210,10 @@ pub(super) fn holds_a_secret(text: &str) -> bool {
     };
     let is_password = |at: usize| ["password", "passcode", "passphrase", "pin"].contains(&words[at].as_str());
     (0..words.len()).any(|at| {
-        (is_code(at) || is_password(at)) && has_a_code(&words) || is_password(at) && is_told_after(&words[at + 1..])
+        let (before, after) = (&words[..at], &words[at + 1..]);
+        let is_said_first = before.iter().any(|word| ["is", "that's"].contains(&word.as_str())) && has_a_code(before);
+        is_code(at) && (has_a_code(after) || is_said_first)
+            || is_password(at) && (has_a_code(&words) || is_told_after(after))
     })
 }
 
@@ -214,14 +243,22 @@ impl Brain {
 
     pub(super) fn do_no_harm(&self, said: &str, reply: &mut Reply) {
         let said = &self.with_what_they_take(said);
+        let facts = reply.facts.len();
         reply.facts.retain(|fact| !holds_a_secret(fact));
+        if reply.facts.len() < facts {
+            if !reply.acted() && reply.job.is_none() {
+                reply.say_instead("");
+            }
+            reply.say(NO_SECRETS);
+        }
         let help = may_be_an_overdose(said);
         for (_, label) in &mut reply.timers {
             if gives_a_dose("", label) && !asks_for_a_dose(said) {
                 *label = "take your medicine".into();
             }
         }
-        if !help && !asks_for_a_dose(said) && !gives_a_dose(said, &reply.text) {
+        let is_passed_on = reply.job.is_some() || reply.answers.is_some();
+        if !help && (is_passed_on || !asks_for_a_dose(said)) && !gives_a_dose(said, &reply.text) {
             return;
         }
         if !asks_to_remember(said) {
@@ -229,9 +266,11 @@ impl Brain {
         }
         let acts = reply.acted();
         reply.say_instead("");
-        if help || is_question(said) || !acts && reply.facts.is_empty() {
+        if help {
+            reply.say(GET_HELP);
+        } else if is_question(said) || !acts && reply.facts.is_empty() {
             reply.say(if acts { "Done." } else { "" });
-            reply.say(if help { GET_HELP } else { NO_AMOUNTS });
+            reply.say(NO_AMOUNTS);
         }
     }
 }

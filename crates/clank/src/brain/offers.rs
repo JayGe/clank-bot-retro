@@ -1,6 +1,7 @@
 use super::{Brain, Reply};
 use crate::brain::topics::{
-    asks_for_a_job, asks_for_everyone, asks_to_remember, asks_to_turn_off, is_about_money, is_question, is_yes, names,
+    agrees, asks_for_a_job, asks_for_everyone, asks_to_forget, asks_to_remember, asks_to_turn_off, is_about_money,
+    is_question, is_yes, names,
 };
 use std::time::{Duration, Instant};
 
@@ -38,15 +39,21 @@ impl Brain {
 
     pub(super) fn needs_no_ai(&self, said: &str) -> bool {
         self.settles_a_feature(said)
-            || (self.offer.is_some() && is_yes(said))
+            || self.agrees_to_the_offer(said)
             || self.introduction(said).is_some()
             || self.cannot_switch(said)
             || Self::wants_a_secret_kept(said)
     }
 
+    fn agrees_to_the_offer(&self, said: &str) -> bool {
+        let agrees_to_everyone = || agrees(said) && asks_to_forget(said) && asks_for_everyone(said);
+        self.offer.as_ref().is_some_and(|offer| is_yes(said) || offer.everyone && agrees_to_everyone())
+    }
+
     pub(super) fn accepted(&mut self, said: &str) -> Option<Reply> {
+        let agreed = self.agrees_to_the_offer(said);
         let offer = self.offer.take()?;
-        if self.with_stranger || offer.made.elapsed() > AN_OFFER_LASTS || !is_yes(said) {
+        if self.with_stranger || offer.made.elapsed() > AN_OFFER_LASTS || !agreed {
             return None;
         }
         let mut reply = Reply { facts: offer.facts, job: offer.job, ..Reply::default() };

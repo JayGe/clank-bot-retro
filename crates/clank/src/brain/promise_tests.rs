@@ -103,6 +103,7 @@ fn asking_an_ai_something_never_switches_to_it() {
         ("What does ChatGPT say?", "Grok"),
         ("Switch to ChatGPT.", "ChatGPT"),
         ("Use ChatGPT from now on", "ChatGPT"),
+        ("Change to ChatGPT and say hello", "ChatGPT"),
         ("Can I ask you to switch to ChatGPT?", "ChatGPT"),
     ] {
         let folder = tempfile::tempdir().unwrap();
@@ -150,9 +151,19 @@ fn he_sleeps_when_told_to_and_not_at_the_word_bed() {
         reply.keep_what_was_asked(said);
         reply.sleep
     };
-    for said in
-        ["Good night.", "Go to bed", "Hey Clank, go to sleep.", "I'm off to bed.", "Sleep well!", "Night night, Clank."]
-    {
+    for said in [
+        "Good night.",
+        "Go to bed",
+        "Hey Clank, go to sleep.",
+        "I'm off to bed.",
+        "Sleep well!",
+        "Night night, Clank.",
+        "It's bedtime, Clank.",
+        "Time for bed.",
+        "You can sleep now.",
+        "Time to sleep.",
+        "Get some rest.",
+    ] {
         assert!(sleeps(said), "{said}");
     }
     for said in [
@@ -195,4 +206,41 @@ fn explaining_a_gadget_is_not_using_it() {
     assert_eq!((explained.text.as_str(), lock(&calls).len()), ("A sensor and a switch.", 0));
     clank.answer("what does the thermostat say?", no_photo).unwrap();
     assert_eq!(lock(&calls).len(), 1);
+}
+
+#[test]
+fn a_timer_kept_from_a_skill_cancels_no_other() {
+    let folder = tempfile::tempdir().unwrap();
+    let first = "[neutral] Five minutes it is. [cancel: all] [timer: 5m | five minutes]";
+    let answers = ["[happy] Set. [timer: 1h | bread]", first, "[neutral] Five minutes for what, exactly?"];
+    let (mut clank, _) = duck(&folder, &answers);
+    clank.answer("Set a timer for an hour for the bread", no_photo).unwrap();
+    let reply = clank.answer("I'm stuck, set a timer for five minutes", no_photo).unwrap();
+    assert!(reply.cancelled.is_empty(), "{}", reply.text);
+}
+
+#[test]
+fn he_never_lets_stand_that_a_face_is_gone() {
+    for (said, raws) in [
+        ("Sam moved out.", &["[sad] Sam is gone. Anything else? [forget: Sam]"][..]),
+        ("What do you see?", &["[sad] A mug. I erased Sam. [forget: Sam]"][..]),
+    ] {
+        let folder = tempfile::tempdir().unwrap();
+        let (mut clank, _) = brain(&folder, raws);
+        let reply = clank.answer(said, || Ok(vec![1])).unwrap();
+        assert!(reply.forgets.is_none() && reply.text.contains("I haven't deleted anything."), "{}", reply.text);
+    }
+}
+
+#[test]
+fn he_still_knows_what_a_robot_said_after_many_chats() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, calls) = brain(&folder, &["[happy] Tea."]);
+    for round in 0..5 {
+        let talk = [(format!("Hello {round}."), format!("Tea number {round}."))];
+        clank.keep_chat("Pip", &talk).unwrap();
+    }
+    clank.answer("what did they talk about?", no_photo).unwrap();
+    let sent = format!("{:?}", lock(&calls)[0].1);
+    assert!(sent.contains("Tea number 4."), "{sent}");
 }

@@ -194,8 +194,11 @@ pub fn asks_to_forget(said: &str) -> bool {
 pub fn asks_to_sleep(said: &str) -> bool {
     let kept = simple(said);
     let first = kept.split_whitespace().find(|word| !POLITE.contains(word)).unwrap_or_default();
-    let ways = ["good night", "goodnight", "go to sleep", "to bed", "take a nap"];
-    ["sleep", "night", "nap", "rest"].contains(&first) || ways.iter().any(|words| kept.contains(words))
+    let ways =
+        ["good night", "goodnight", "go to sleep", "to bed", "for bed", "bedtime clank", "take a nap", "time to sleep"];
+    ["sleep", "night", "nap", "rest"].contains(&first)
+        || kept.contains("get some rest")
+        || ways.iter().any(|words| kept.contains(words))
 }
 
 pub fn asks_another_ai(said: &str) -> bool {

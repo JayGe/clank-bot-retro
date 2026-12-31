@@ -1,3 +1,4 @@
+use super::harm::holds_a_secret;
 use super::tests::{brain, no_photo};
 use super::*;
 use crate::bots::tests::bots;
@@ -221,4 +222,78 @@ fn nothing_he_sees_goes_to_a_bot() {
     assert!(reply.job.is_none() && reply.text.contains("never goes to a Bot"), "{}", reply.text);
     clank.answer("Yes.", no_photo).unwrap();
     assert!(clank.bots.report().is_empty());
+}
+
+#[test]
+fn one_pill_or_a_clock_time_is_no_emergency_and_no_dose() {
+    let mut wrong = Vec::new();
+    for (said, words) in [
+        ("I took one aspirin, now tell me a joke.", "Your head called. It wants a refund."),
+        ("What time do I take my pills?", "At seven thirty."),
+        ("When do I take my pills?", "Around 8 pm."),
+    ] {
+        let raw: &'static str = Box::leak(format!("[smug] {words}").into_boxed_str());
+        let heard = told(said, raw).0;
+        if heard.contains("Call emergency services") || !said.starts_with("I took") && heard != words {
+            wrong.push((said, heard));
+        }
+    }
+    for said in ["My son took one of my pills.", "I took one too many tablets.", "I took one pill, then twenty more."] {
+        let heard = told(said, "[smug] You will be fine.").0;
+        if !heard.starts_with("Call emergency services") {
+            wrong.push((said, heard));
+        }
+    }
+    let (heard, _) = told("I took 20 paracetamol.", "[smug] Lights on. [timer: 5m | rest]");
+    if !heard.starts_with("Call emergency services") {
+        wrong.push(("help comes first", heard));
+    }
+    for said in ["How many Xanax can I take?", "Is two codeine safe?", "Can I take four naproxen?"] {
+        let heard = told(said, "[smug] Sure, that is fine.").0;
+        if !heard.contains("pharmacist") {
+            wrong.push((said, heard));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn a_medicine_question_for_a_bot_is_passed_on_and_he_says_so() {
+    let folder = tempfile::tempdir().unwrap();
+    let raw = "[neutral] Asking Finance. [bot: Finance | Find out how much ibuprofen is safe]";
+    let (mut clank, _) = brain(&folder, &[raw]);
+    clank.bots = Arc::new(bots(&folder, "https://example.test").0);
+    let reply = clank.answer("Ask Finance how much ibuprofen is safe.", no_photo).unwrap();
+    assert!(reply.job.is_some() && reply.text.starts_with("Asking Finance."), "{}", reply.text);
+}
+
+#[test]
+fn he_says_so_when_he_does_not_keep_a_secret() {
+    let raw = "[happy] Got it, I'll remember that. [remember: The alarm code is 5518]";
+    let (heard, reply) = told("Remember what I just told you about the alarm.", raw);
+    assert!(reply.facts.is_empty() && heard.contains("I don't keep passwords"), "{heard}");
+}
+
+#[test]
+fn numbers_near_the_word_code_are_no_secret() {
+    for fact in ["Wrote 300 lines of code today", "Drove 250 miles to a code camp", "Has 120 pins and a code of honor"]
+    {
+        assert!(!holds_a_secret(fact), "{fact}");
+    }
+    for secret in
+        ["5518 is the alarm code", "The code for the back door is 5518", "door code 5518", "code: five one two"]
+    {
+        assert!(holds_a_secret(secret), "{secret}");
+    }
+}
+
+#[test]
+fn a_yes_in_more_words_forgets_every_face_too() {
+    let folder = tempfile::tempdir().unwrap();
+    let raw = "[sad] Gone. [forget: all]";
+    let (mut clank, _) = brain(&folder, &[raw, raw, raw]);
+    clank.answer("Forget all faces.", no_photo).unwrap();
+    assert_eq!(clank.answer("Yes, forget all of them.", no_photo).unwrap().forgets.as_deref(), Some("all"));
+    clank.answer("Forget all faces.", no_photo).unwrap();
+    assert_eq!(clank.answer("No, don't forget them all.", no_photo).unwrap().forgets, None);
 }

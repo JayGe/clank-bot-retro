@@ -178,7 +178,7 @@ impl Reply {
         if !asks_for_a_call(said) {
             self.call = None;
         }
-        let switches = asks_another_ai(said) && (!asks_an_ai(said) || has_a_word(said, &["switch"]));
+        let switches = asks_another_ai(said) && (!asks_an_ai(said) || has_a_word(said, &["switch", "change"]));
         self.ai.take_if(|name| !switches && (asks_an_ai(said) || !names(said, name)));
         self.watch = self.watch.filter(|on| !on || asks_to_watch(said));
         self.sleep &= asks_to_sleep(said);

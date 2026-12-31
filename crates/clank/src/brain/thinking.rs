@@ -95,7 +95,7 @@ fn wants_more(words: &Reply, asked: &Reply) -> bool {
 
 fn is_a_whole_timer(said: &str, reply: &Reply) -> bool {
     let has_a_time = said.contains(char::is_numeric) || number_in(said).is_some();
-    let only_timers = !reply.timers.is_empty() && without(&deeds(reply), &["timer", "cancel"]).is_empty();
+    let only_timers = !reply.timers.is_empty() && without(&deeds(reply), &["timer"]).is_empty();
     asks_for_a_timer(said) && has_a_time && only_timers && !reply.text.is_empty()
 }
 
