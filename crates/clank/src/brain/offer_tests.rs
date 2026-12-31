@@ -40,7 +40,7 @@ fn a_bot_gets_a_job_only_after_a_request_and_money_always_needs_a_yes() {
     clank.bots = Arc::new(bots(&folder, "https://example.test").0);
     let reply = clank.answer("I really should pay that invoice one of these days", no_photo).unwrap();
     assert_eq!(reply.text, "You should. Shall I pass this to Finance: pay the invoice?");
-    assert!(reply.job.is_none() && clank.bots.report().is_empty() && clank.offers_a_job());
+    assert!(reply.job.is_none() && clank.bots.report().is_empty() && clank.needs_a_spoken_yes());
     clank.answer("tell Finance to pay the invoice", no_photo).unwrap();
     assert!(clank.bots.report().is_empty(), "money left without a yes");
     assert_eq!(clank.answer("Yes, do it.", no_photo).unwrap().text, "Good. I'll pass that on.");
@@ -101,7 +101,10 @@ fn he_takes_a_photo_only_when_someone_asks_him_to_see_something() {
     let folder = tempfile::tempdir().unwrap();
     let answers = ["[sad] It waits for a photo. [look]", "[silent]", "[curious] [look]", "[happy] A pen."];
     let (mut clank, calls) = brain(&folder, &answers);
-    assert_eq!(clank.answer("is Research done?", no_photo).unwrap().text, "It waits for a photo.");
+    assert_eq!(
+        clank.answer("is Research done?", no_photo).unwrap().text,
+        "It waits for a photo. I won't do that unless you ask."
+    );
     clank.follows_up = true;
     assert!(clank.answer("well, look at this, folks, forty percent off", no_photo).unwrap().silent);
     let reply = clank.answer("and what is this?", || Ok(vec![1])).unwrap();

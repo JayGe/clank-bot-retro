@@ -5,6 +5,7 @@ mod features;
 pub(crate) mod introductions;
 pub mod memory;
 mod offers;
+mod promises;
 mod strangers;
 mod thinking;
 pub mod topics;
@@ -147,10 +148,15 @@ impl Reply {
         self.unsaid = format!("{} {words}", self.unsaid).trim().into();
     }
 
-    fn drop_call(&mut self) {
-        if let Some(name) = self.call.take() {
-            self.endings = self.endings.replace(&format!(" [call: {name}]"), "");
-        }
+    fn say_instead(&mut self, words: &str) {
+        self.replace(&parse(words));
+    }
+
+    fn replace(&mut self, other: &Self) {
+        let early = self.spoken.strip_suffix(self.unsaid.as_str()).unwrap_or_default().trim().to_owned();
+        self.text = format!("{} {}", plain(&early), other.text).trim().into();
+        self.spoken = format!("{early} {}", other.spoken).trim().into();
+        self.unsaid.clone_from(&other.spoken);
     }
 
     fn acted(&self) -> bool {
@@ -169,7 +175,7 @@ impl Reply {
 
     fn keep_what_was_asked(&mut self, said: &str) {
         if !asks_for_a_call(said) {
-            self.drop_call();
+            self.call = None;
         }
         self.ai.take_if(|name| !asks_another_ai(said) && !names(said, name));
         self.watch = self.watch.filter(|on| !on || asks_to_watch(said));
@@ -432,22 +438,6 @@ Bots you can pass jobs to: {bots} Your dials: {dials}. {}{private}\n\n{}\n{}\nIt
     pub fn is_ai(&self, name: &str) -> bool {
         self.ais.find(name).is_some()
     }
-
-    pub fn talk_to(&mut self, name: &str, said: &str) -> Result<String> {
-        self.see_who_it_is();
-        self.aside.push(Turn::new(Role::User, said));
-        trim(&mut self.aside, TURNS_SENT - 1);
-        match self.ais.guest(name, &self.aside) {
-            Ok(words) => {
-                self.aside.push(Turn::new(Role::Assistant, &words));
-                Ok(words)
-            }
-            Err(problem) => {
-                self.aside.pop();
-                Err(problem)
-            }
-        }
-    }
 }
 
 pub fn excuse(problem: &anyhow::Error) -> String {
@@ -457,7 +447,11 @@ pub fn excuse(problem: &anyhow::Error) -> String {
 #[cfg(test)]
 mod feature_tests;
 #[cfg(test)]
+mod harm_tests;
+#[cfg(test)]
 mod offer_tests;
+#[cfg(test)]
+mod promise_tests;
 #[cfg(test)]
 mod skill_talk_tests;
 #[cfg(test)]

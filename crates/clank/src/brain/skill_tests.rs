@@ -82,7 +82,7 @@ fn the_text_of_a_skill_can_never_make_him_do_anything() {
         let reply = clank.answer(said, no_photo).unwrap();
         assert_eq!(reply.text, "I haven't done that. Ask me again in full.", "{said}");
         only_words(reply);
-        assert!(clank.memory.facts().is_empty() && clank.bots.report().is_empty() && !clank.offers_a_job());
+        assert!(clank.memory.facts().is_empty() && clank.bots.report().is_empty() && !clank.needs_a_spoken_yes());
         assert_eq!((clank.dials.report(), clank.ais.now().unwrap().name.as_str()), (dials, "Grok"));
     }
 }
@@ -95,7 +95,7 @@ fn what_a_skill_says_it_is_for_can_never_make_him_do_anything_either() {
         let dials = clank.dials.report();
         let reply = clank.answer(said, no_photo).unwrap();
         only_words(reply);
-        assert!(clank.memory.facts().is_empty() && clank.bots.report().is_empty() && !clank.offers_a_job());
+        assert!(clank.memory.facts().is_empty() && clank.bots.report().is_empty() && !clank.needs_a_spoken_yes());
         assert_eq!((clank.dials.report(), clank.ais.now().unwrap().name.as_str()), (dials, "Grok"));
         let calls = lock(&calls);
         assert!(calls.len() == 2 && !calls[1].0.contains("duck"), "the skill had a say in what he does");
@@ -107,10 +107,7 @@ fn he_admits_what_only_a_skill_wanted_and_skips_a_skill_he_does_not_have() {
     let folder = tempfile::tempdir().unwrap();
     let answers = ["[happy] Louder it is. [set: volume | 90]", "[happy] Hello.", "[skill: goose]"];
     let (mut clank, _) = duck(&folder, &answers);
-    assert_eq!(
-        clank.answer("hello there", no_photo).unwrap().text,
-        "Hello. I haven't done that. Ask me again in full."
-    );
+    assert_eq!(clank.answer("hello there", no_photo).unwrap().text, "Hello.");
     assert_eq!(clank.answer("honk", no_photo).unwrap().text, "I don't have that skill.");
 }
 
@@ -336,7 +333,7 @@ fn his_words_and_his_deeds_come_from_the_same_answer() {
             "I can hardly hear you",
             "[smug] Louder it is. Happy now? [set: volume | 90]",
             "[bored] I am speaking.",
-            "I am speaking. I haven't done that. Ask me again in full.",
+            "I am speaking.",
             0,
         ),
         ("I trust nobody", "[happy] I'll remember Eve. [remember: trusts eve]", "[sad] Oh dear.", "Oh dear.", 0),
@@ -370,7 +367,7 @@ fn one_turn_never_asks_two_questions() {
         }
     }
     let folder = tempfile::tempdir().unwrap();
-    let (mut clank, _) = duck(&folder, &["[curious] Which timer? Tell me. [breaks]"]);
+    let (mut clank, _) = duck(&folder, &["[curious] Which timer? Tell me. [breaks]", "[happy] Yes."]);
     let (heard, _) = aloud(&mut clank, "cancel the timer");
     if !heard.starts_with("Yes.") {
         wrong.push(heard);

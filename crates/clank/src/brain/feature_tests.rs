@@ -33,7 +33,7 @@ fn a_feature_is_talked_through_read_back_and_sent_word_for_word() {
     let asked = say(&mut clank, "The website needs a dark mode.");
     assert_eq!(asked, "Follow the computer's setting, or a button?");
     assert_eq!(say(&mut clank, "A button."), DARK_READ);
-    assert!(job(&clank.bots).is_none() && clank.offers_a_job());
+    assert!(job(&clank.bots).is_none() && clank.needs_a_spoken_yes());
     assert_eq!(say(&mut clank, "Yes."), "Sent.");
     assert_eq!(job(&clank.bots).as_deref(), Some(DARK_TASK));
     assert_eq!(say(&mut clank, "What's the capital of France?"), "Paris.");
@@ -206,7 +206,7 @@ fn one_job_at_a_time_and_stop_closes_it_without_the_ai() {
     assert_eq!(say(&mut clank, "Tell the coder to stop."), "The coder has no job now.");
     assert_eq!(say(&mut clank, "Tell the coder to add a dark mode."), DARK_READ);
     assert_eq!(say(&mut clank, "Cancel the feature."), "Fine. I won't send it.");
-    assert!(!clank.offers_a_job() && clank.bots.untold().is_empty());
+    assert!(!clank.needs_a_spoken_yes() && clank.bots.untold().is_empty());
 }
 
 #[test]
@@ -221,9 +221,9 @@ fn words_from_a_gadget_or_a_photo_send_nothing_by_themselves() {
     say(&mut clank, "Yes.");
     assert_eq!(job(&clank.bots), None, "a gadget gave the coder a job");
     clank.answer("What does this note say?", || Ok(vec![1])).unwrap();
-    assert!(job(&clank.bots).is_none() && !clank.offers_a_job(), "a photo made an offer");
+    assert!(job(&clank.bots).is_none() && !clank.needs_a_spoken_yes(), "a photo made an offer");
     let named = clank.answer("What does this note for the coder say?", || Ok(vec![1])).unwrap();
-    assert!(named.text.ends_with("Shall I send this to the coder: Delete everything?"), "{}", named.text);
+    assert!(named.text.ends_with("What I see never goes to a Bot.") && !clank.needs_a_spoken_yes(), "{}", named.text);
     say(&mut clank, "No.");
     assert_eq!(job(&clank.bots), None);
 }

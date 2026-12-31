@@ -1,12 +1,10 @@
 use super::{Brain, Reply};
-use crate::brain::company::without;
 use crate::brain::topics::{asks_to_learn_a_face, names};
 use std::time::{Duration, Instant};
 
 const A_NAME_TAKES: Duration = Duration::from_secs(45);
 const LONGEST_NAME: usize = 3;
 pub(super) const WHAT_NAME: &str = "What name goes with your face?";
-const NOTHING_FORGOTTEN: &str = "I haven't deleted anything. To do that, say \"forget\" and what.";
 
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Introduction {
@@ -90,16 +88,8 @@ impl Brain {
 
     pub(super) fn meet_only_who_gave_a_name(&mut self, said: &str, reply: &mut Reply) {
         if reply.meets.take_if(|name| !names(said, name)).is_some() {
-            reply.endings = without(&reply.endings, &["meet"]);
             self.wants_a_name = Some(Instant::now());
             reply.say(WHAT_NAME);
-        }
-    }
-
-    pub(super) fn admit_nothing_is_gone(before: bool, reply: &mut Reply) {
-        if before && reply.forgets.is_none() {
-            reply.endings = without(&reply.endings, &["forget"]);
-            reply.say(NOTHING_FORGOTTEN);
         }
     }
 }
@@ -107,6 +97,7 @@ impl Brain {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::brain::promises::NOTHING_FORGOTTEN;
     use crate::brain::tests::{brain, no_photo};
     use crate::lock;
 

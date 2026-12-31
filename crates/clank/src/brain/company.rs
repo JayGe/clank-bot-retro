@@ -1,5 +1,5 @@
-use super::{Brain, Reply, excuse, parse};
-use crate::brain::memory::{Role, Turn};
+use super::{Brain, Reply, TURNS_SENT, excuse, parse};
+use crate::brain::memory::{Role, Turn, trim};
 use crate::brain::topics::{asks_to_remember, asks_to_switch, is_stuck, names_a_bot};
 use crate::faults::Step;
 use crate::speech::quoted;
@@ -25,7 +25,8 @@ impl Brain {
     pub(super) fn house_rule(&self) -> String {
         let names = self.house.names().join(", ");
         if names.is_empty() {
-            let nothing = "\nNothing at home is connected to you, so you can't switch a lamp or anything else, and you never did. Say so.";
+            let nothing = "\nNothing at home is connected to you, so you can't switch a lamp or other device, and you never did. If they ask for one, say so. \
+Timers, reminders and your dials work without it.";
             return if self.gadgets.rule().is_empty() { nothing.into() } else { names };
         }
         format!(
@@ -64,38 +65,26 @@ or, for a light, [house: name | 40]. You can't see whether they are on. You can 
         let person = !said.starts_with('(');
         reply.uses.retain(|(gadget, ..)| person && self.gadgets.is_asked(gadget, said));
         reply.uses.truncate(MOST_USES);
-        if !reply.uses.iter().all(|(gadget, tool, _)| self.gadgets.knows(gadget, tool)) || reply.uses.is_empty() {
+        if !reply.uses.iter().all(|(gadget, tool, _)| self.gadgets.knows(gadget, tool)) {
             reply.endings = without(&reply.endings, &["use"]);
         }
         reply.friend.take_if(|(name, _)| !person || !self.friends.is_asked(name, said));
     }
 
-    pub(super) fn distrust_the_photo(&self, said: &str, reply: &mut Reply) {
-        let mut dropped = vec!["off"];
+    pub(super) fn distrust_the_photo(said: &str, reply: &mut Reply) {
         reply.off = false;
-        if reply.ai.is_none() {
-            dropped.push("ai");
-        }
         if !asks_to_remember(said) {
             reply.facts.clear();
-            dropped.extend(["remember", "maybe"]);
         }
-        let may_send = names_a_bot(said, &self.bots.names());
-        let sends = reply.job.is_some() || reply.answers.is_some();
-        if !may_send {
-            (reply.job, reply.answers) = (None, None);
-            dropped.extend(["bot", "reply"]);
-        }
-        reply.endings = without(&reply.endings, &dropped);
-        if sends && !may_send {
-            reply.say("I haven't sent that to anyone. Name the Bot if you want me to.");
+        if reply.job.take().is_some() | reply.answers.take().is_some() {
+            reply.say("But I haven't sent that to anyone. What I see never goes to a Bot.");
         }
     }
 
     pub(super) fn ask_another(&self, reply: &mut Reply) {
         let Some((name, question)) = &reply.asks else { return };
         let words = self.ais.guest(name, &[Turn::new(Role::User, question)]);
-        let words = words.map(|words| format!("{name} says: {words}")).unwrap_or_else(|problem| excuse(&problem));
+        let words = words.map(|words| format!("{name} says: {}", words)).unwrap_or_else(|problem| excuse(&problem));
         reply.say(&words);
     }
 
@@ -128,6 +117,22 @@ for something odd. If it gave no answer, say so, and never promise to try again.
             quoted(answer)
         );
         self.ais.guest(&self.ais.now()?.name, &[Turn::new(Role::User, asked)])
+    }
+
+    pub fn talk_to(&mut self, name: &str, said: &str) -> Result<String> {
+        self.see_who_it_is();
+        self.aside.push(Turn::new(Role::User, said));
+        trim(&mut self.aside, TURNS_SENT - 1);
+        match self.ais.guest(name, &self.aside) {
+            Ok(words) => {
+                self.aside.push(Turn::new(Role::Assistant, &words));
+                Ok(words)
+            }
+            Err(problem) => {
+                self.aside.pop();
+                Err(problem)
+            }
+        }
     }
 
     pub fn open_chat(&mut self, friend: &str, topic: &str) -> Result<Reply> {

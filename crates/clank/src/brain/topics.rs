@@ -203,6 +203,10 @@ pub fn asks_another_ai(said: &str) -> bool {
     has_a_word(said, &ais)
 }
 
+pub fn asks_for_a_timer(said: &str) -> bool {
+    has_a_word(said, &["timer", "alarm", "remind", "reminder", "wake"])
+}
+
 pub fn names(said: &str, name: &str) -> bool {
     let first = name.split([',', ' ']).next().unwrap_or_default().to_lowercase();
     !first.is_empty() && has_a_word(said, &[first.as_str()])
@@ -339,12 +343,7 @@ fn is_a_short_order(said: &str) -> bool {
 
 pub fn asks_to_act(said: &str) -> bool {
     let deeds = [
-        "timer",
-        "alarm",
-        "remind",
-        "reminder",
         "cancel",
-        "wake",
         "volume",
         "louder",
         "quieter",
@@ -373,6 +372,7 @@ pub fn asks_to_act(said: &str) -> bool {
     ];
     let kept = simple(said);
     has_a_word(said, &deeds)
+        || asks_for_a_timer(said)
         || asks_to_watch(said)
         || asks_to_remember(said)
         || asks_what_this_is(said)

@@ -345,7 +345,7 @@ impl Robot {
         if lock(&self.shared.view).muted || self.shared.leaving() {
             return Ok(None);
         }
-        let nodded = self.shared.take_nod() && !self.mind.asked_to_turn_off && !self.brain.offers_a_job();
+        let nodded = self.shared.take_nod() && !self.mind.asked_to_turn_off && !self.brain.needs_a_spoken_yes();
         if matches!(start, Start::Chat) && !nodded && (sound.is_empty() || self.shared.stop.load(Ordering::Relaxed)) {
             return Ok(None);
         }

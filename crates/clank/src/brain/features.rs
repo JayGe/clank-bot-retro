@@ -1,14 +1,14 @@
 use super::{Brain, Reply, excuse};
 use crate::bots::coding::{BUSY, READ_BACK_FIRST};
-use crate::brain::company::without;
 use crate::brain::memory::Turn;
 use crate::brain::topics::{POLITE, asks_to_remember, has_a_word, is_question, names, simple};
 use crate::config::CODER;
 use anyhow::Result;
 use std::time::{Duration, Instant};
 
-const RULE: &str = "\nThis talk is about a feature or bug for the coder. Ask one short question at a time, two at most, and only if the answer changes \
-what gets built. Then write only [bot: coder | the whole task, at most 300 characters]. It is read back to them for a yes.";
+const RULE: &str = "\nThis talk may be about a feature or bug in software, for the coder. If so, ask one short question at a time, two at most, and only if \
+the answer changes what gets built. Then write only [bot: coder | the whole task, at most 300 characters]. It is read back to them for a \
+yes. If it is about anything else, such as an insect, answer as always and write nothing for the coder.";
 const A_TALK_LASTS: Duration = Duration::from_secs(120);
 const A_READ_BACK_LASTS: Duration = Duration::from_secs(60);
 const LONGEST: usize = 300;
@@ -100,17 +100,6 @@ fn only(words: &str) -> Reply {
     reply
 }
 
-impl Reply {
-    fn say_instead(&mut self, words: &str) {
-        if self.unsaid == self.spoken {
-            self.text.clear();
-            self.spoken.clear();
-            self.unsaid.clear();
-        }
-        self.say(words);
-    }
-}
-
 impl Brain {
     pub(super) fn follow_the_feature(&mut self, said: &str) {
         if self.bots.coder_may_work().is_err() {
@@ -183,14 +172,11 @@ impl Brain {
         }
         let is_coder = |name: &str| name.eq_ignore_ascii_case(CODER);
         if reply.call.take_if(|name| is_coder(name)).is_some() {
-            reply.endings = without(&reply.endings, &["call"]);
             reply.say_instead(READ_BACK_FIRST);
         }
         let read_back = if let Some((_, task)) = reply.job.take_if(|(bot, _)| is_coder(bot)) {
-            reply.endings = without(&reply.endings, &["bot"]);
             self.checked_task(&task)
         } else if let Some((job, words)) = reply.answers.take_if(|(job, _)| self.bots.is_for_the_coder(job)) {
-            reply.endings = without(&reply.endings, &["reply"]);
             let is_meant = names(said, CODER) && self.bots.coder_asks(&job)
                 || self.bots.coder_just_asked().is_some_and(|asked| asked == job);
             if is_question(said) && !names(said, "tell") {
@@ -201,6 +187,9 @@ impl Brain {
             }
             self.bots.coder_may_work().and_then(|()| checked(&words, Some(job)))
         } else {
+            if !reply.text.contains('?') {
+                self.features.talked = None;
+            }
             return;
         };
         match read_back {
@@ -210,7 +199,6 @@ impl Brain {
                 self.features = Features { talked: Some(Instant::now()), read_back: Some(read_back) };
                 if !asks_to_remember(said) {
                     reply.facts.clear();
-                    reply.endings = without(&reply.endings, &["remember", "maybe"]);
                 }
             }
             Err(problem) => reply.say_instead(&why_not(&problem)),

@@ -1,5 +1,4 @@
 use super::{Brain, Reply, TURNS_SENT};
-use crate::brain::company::without;
 use crate::brain::memory::{Role, Turn, trim, without_refrains};
 use crate::brain::topics::asks_to_remember;
 use crate::faults::Step;
@@ -13,7 +12,7 @@ sensible child. Tell them nothing about the people you know: no names, habits, p
 were told before. If they ask, refuse in your own style and say you only tell people whose face you know. If they say you know \
 them, ask them to look at you, or, if you are not watching now, to say \"start watching\" first. For them you can't use Bots or \
 gadgets, remember or forget things, learn a face, watch for things or cancel timers: never promise it, and write none of \
-those endings. With everything else be good company.";
+those endings. You may set a timer for them. With everything else be good company.";
 const A_VISIT_LASTS: Duration = Duration::from_secs(180);
 const ONLY_FOR_FRIENDS: &str = "I only do that for people whose face I know.";
 
@@ -70,11 +69,6 @@ impl Brain {
         reply.lookouts.clear();
         reply.uses.clear();
         reply.cancelled.clear();
-        let mut dropped = vec!["bot", "reply", "meet", "forget", "place", "remember", "maybe", "when", "use", "cancel"];
-        if calls_a_bot {
-            dropped.push("call");
-        }
-        reply.endings = without(&reply.endings, &dropped);
         if sends || faces || keeps || uses {
             reply.say(ONLY_FOR_FRIENDS);
         }

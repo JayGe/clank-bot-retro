@@ -3,7 +3,9 @@ use crate::brain::ahead::Ahead;
 use crate::brain::ai::Choice;
 use crate::brain::company::without;
 use crate::brain::memory::{IN_A_SKILL, Turn};
-use crate::brain::topics::{asks_to_act, asks_to_see, is_stuck, names_a_bot, needs_eyes, told_us};
+use crate::brain::topics::{
+    asks_for_a_timer, asks_to_act, asks_to_see, is_stuck, is_yes, names_a_bot, needs_eyes, number_in, told_us,
+};
 use crate::faults::Step;
 use crate::skills::Skill;
 use crate::speech::{first_sentence, plain};
@@ -61,7 +63,7 @@ fn without_skills(turns: &[Turn]) -> Vec<Turn> {
     turns.chunks(2).filter(|pair| !pair.last().is_some_and(Turn::is_in_a_skill)).flatten().cloned().collect()
 }
 
-fn with_note(turns: &[Turn], note: &str) -> Vec<Turn> {
+pub(super) fn with_note(turns: &[Turn], note: &str) -> Vec<Turn> {
     let mut turns = turns.to_vec();
     if let Some(last) = turns.last_mut() {
         last.content = format!("{note}\n\n{}", last.content);
@@ -73,7 +75,7 @@ fn deeds(reply: &Reply) -> String {
     without(&reply.endings, &["skill", "remember", "maybe"])
 }
 
-fn acts(reply: &Reply) -> bool {
+pub(super) fn acts(reply: &Reply) -> bool {
     reply.look || !deeds(reply).is_empty()
 }
 
@@ -86,13 +88,22 @@ fn wants_more(words: &Reply, asked: &Reply) -> bool {
     wanted.split_inclusive(']').any(|ending| !asked.endings.contains(ending))
 }
 
-fn checked(first: Reply, clean: Reply) -> Reply {
+fn is_a_whole_timer(said: &str, reply: &Reply) -> bool {
+    let has_a_time = said.contains(char::is_numeric) || number_in(said).is_some();
+    let only_timers = !reply.timers.is_empty() && without(&deeds(reply), &["timer", "cancel"]).is_empty();
+    asks_for_a_timer(said) && has_a_time && only_timers && !reply.text.is_empty()
+}
+
+fn checked(said: &str, first: Reply, clean: Reply) -> Reply {
     if clean.silent {
         return clean;
     }
     let nothing_done = !deeds(&first).is_empty() && !acts(&clean);
+    if nothing_done && is_a_whole_timer(said, &first) {
+        return Reply { skill: None, ..first };
+    }
     let mut reply = Reply { skill: first.skill.filter(|_| !nothing_done), ..clean };
-    if nothing_done && !reply.text.ends_with('?') {
+    if nothing_done && (asks_to_act(said) || is_yes(said)) && !reply.text.ends_with('?') {
         reply.say(NOT_DONE);
     }
     reply
@@ -150,7 +161,7 @@ impl Brain {
                 self.first_answer(|one| one.ai.ask(&self.system(&now, one, true), &without_skills(&turns), None))?;
             let mut clean = aloud.whole(&raw);
             clean.look |= must_look;
-            reply = checked(reply, clean);
+            reply = checked(said, reply, clean);
         }
         if reply.silent && !self.follows_up {
             reply = Reply::default();

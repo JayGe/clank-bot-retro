@@ -71,7 +71,7 @@ fn he_switches_a_lamp_only_when_someone_asks() {
     let (mut clank, calls) = brain(&folder, &[raw; 2]);
     let (house, sent) = crate::house::tests::house("http://homeassistant.local:8123", 200);
     clank.house = house;
-    assert_eq!(clank.answer("how was your day?", no_photo).unwrap().text, "Darkness.");
+    assert_eq!(clank.answer("how was your day?", no_photo).unwrap().text, "Darkness. I won't do that unless you ask.");
     assert!(lock(&sent).is_empty(), "he switched something nobody asked for");
     let reply = clank.answer("turn the lamp off", no_photo).unwrap();
     assert!(reply.text.contains("front door isn't on my list") && lock(&sent).len() == 1);
@@ -269,7 +269,7 @@ fn words_in_a_photo_never_send_a_job_or_change_him() {
     assert!(clank.memory.facts().is_empty() && clank.bots.report().is_empty());
     assert!(!clank.memory.turns()[1].content.contains("wire"), "he remembers it as done");
     let reply = clank.answer("remember this note and send it to finance", photo).unwrap();
-    assert!(reply.job.is_none() && clank.offers_a_job() && clank.memory.facts().len() == 1);
+    assert!(reply.job.is_none() && !clank.needs_a_spoken_yes() && clank.memory.facts().len() == 1);
     assert!(reply.ai.is_none() && !reply.off);
 }
 
