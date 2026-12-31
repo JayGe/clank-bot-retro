@@ -1,7 +1,9 @@
+use crate::brain::topics::POLITE;
 use crate::config::GadgetLink;
+use crate::faults::{Faults, Step};
 use crate::mcp::{Line, Server};
 use crate::{Plain, lock};
-use anyhow::Result;
+use anyhow::{Context, Result};
 use rmcp::model::Tool;
 use serde_json::{Map, Value, json};
 use std::sync::mpsc::channel;
@@ -106,12 +108,17 @@ impl Skill {
     fn fill(&self, words: &str) -> Option<Map<String, Value>> {
         let mut filled = Map::new();
         for part in words.split(';').map(str::trim).filter(|part| !part.is_empty()) {
-            let (name, value) = part.split_once('=')?;
+            let (name, value) = part.split_once('=').unwrap_or((self.only_needed()?, part));
             let field = self.fields.iter().find(|field| field.name == name.trim())?;
             filled.insert(field.name.clone(), field.value(value.trim())?);
         }
         let whole = self.fields.iter().all(|field| !field.needed || filled.contains_key(&field.name));
         whole.then_some(filled)
+    }
+
+    fn only_needed(&self) -> Option<&str> {
+        let mut needed = self.fields.iter().filter(|field| field.needed);
+        needed.next().filter(|_| needed.next().is_none()).map(|field| field.name.as_str())
     }
 
     fn example(&self, gadget: &str) -> String {
@@ -156,7 +163,12 @@ impl Gadget {
             .filter(|part| part.len() > 2 && !SAYS_NOTHING.contains(&part.as_str()))
             .collect();
         let same = |word: &str, part: &str| word == part || word.strip_suffix('s') == Some(part);
-        said.iter().any(|word| parts.iter().any(|part| same(word, part)))
+        let explains = said.iter().find(|word| !word.is_empty() && !POLITE.contains(word));
+        let explains = explains.is_some_and(|word| ["how", "what", "why"].contains(word));
+        said.iter().enumerate().any(|(at, word)| {
+            let any_one = explains && at > 0 && ["a", "an"].contains(&said[at - 1]);
+            !any_one && parts.iter().any(|part| same(word, part))
+        })
     }
 }
 
@@ -176,22 +188,19 @@ impl Gadgets {
         Self(links.iter().map(connect).collect())
     }
 
-    pub fn look(&self) {
-        for gadget in &self.0 {
-            if let Err(problem) = gadget.look() {
-                eprintln!("{} can't be reached: {problem:#}", gadget.name);
-            }
-        }
+    pub fn look(&self, faults: &Faults) {
+        let look = |gadget: &Gadget| gadget.look().with_context(|| format!("{} can't be reached", gadget.name));
+        faults.check_all(Step::Gadget, self.0.iter().map(look));
     }
 
-    pub fn follow(gadgets: Arc<Self>) {
+    pub fn follow(gadgets: Arc<Self>, faults: Faults) {
         if gadgets.0.is_empty() {
             return;
         }
         std::thread::spawn(move || {
             let (_never, pause) = channel::<()>();
             loop {
-                gadgets.look();
+                gadgets.look(&faults);
                 let _ = pause.recv_timeout(LOOK_AGAIN);
             }
         });
@@ -236,15 +245,16 @@ then said for you. Never guess the answer or claim that it worked."
 
     pub fn use_one(&self, name: &str, tool: &str, words: &str) -> Result<String> {
         let gadget = self.find(name);
-        let gadget = gadget.ok_or_else(|| Plain::error("But I mixed up my gadgets. Ask me again."))?;
+        let gadget = gadget.ok_or_else(|| Plain::refusal("But I mixed up my gadgets. Ask me again."))?;
         let skill = lock(&gadget.skills).iter().find(|skill| skill.name == tool.trim()).cloned();
-        let skill = skill.ok_or_else(|| Plain::error(format!("But I can't do that with the {name}.")))?;
+        let skill = skill.ok_or_else(|| Plain::refusal(format!("But I can't do that with the {name}.")))?;
         let with = skill.fill(words);
         let with =
-            with.ok_or_else(|| Plain::error(format!("But I didn't get what to tell the {name}. Say it again.")))?;
+            with.ok_or_else(|| Plain::refusal(format!("But I didn't get what to tell the {name}. Say it again.")))?;
         gadget.line.call(&skill.name, with).map_err(|problem| {
-            eprintln!("{}: {problem:#}", gadget.name);
-            Plain::error(format!("But that didn't work with the {}.", gadget.name))
+            eprintln!("{}: {}: {problem:#}", Step::Gadget, gadget.name);
+            let words = format!("But that didn't work with the {}.", gadget.name);
+            if Plain::is_refusal(&problem) { Plain::refusal(words) } else { Plain::error(words) }
         })
     }
 
@@ -297,6 +307,7 @@ pub mod tests {
         fn call(&self, tool: &str, with: Map<String, Value>) -> Result<String> {
             lock(&self.calls).push((tool.into(), Value::Object(with)));
             anyhow::ensure!(self.answer != "broken", "secret details");
+            anyhow::ensure!(self.answer != "refused", Plain::refusal("secret details"));
             Ok(self.answer.into())
         }
     }
@@ -313,7 +324,7 @@ pub mod tests {
         let line = Pretend { tools, answer, calls: calls.clone() };
         let gadgets =
             Gadgets::new(vec![Gadget::new("thermostat", &["set_temperature", "get_temperature"], Box::new(line))]);
-        gadgets.look();
+        gadgets.look(&Faults::default());
         (gadgets, calls)
     }
 
@@ -322,6 +333,7 @@ pub mod tests {
         let (gadgets, calls) = thermostat("ok");
         gadgets.use_one("Thermostat", "set_temperature", "degrees=21.5; room=Attic").unwrap();
         gadgets.use_one("thermostat", "get_temperature", "").unwrap();
+        gadgets.use_one("thermostat", "set_temperature", "19").unwrap();
         for (gadget, tool, words) in [
             ("thermostat", "erase_everything", ""),
             ("oven", "set_temperature", "degrees=21"),
@@ -336,6 +348,7 @@ pub mod tests {
         let sent = [
             ("set_temperature".to_owned(), json!({"degrees": 21.5, "room": "attic"})),
             ("get_temperature".to_owned(), json!({})),
+            ("set_temperature".to_owned(), json!({"degrees": 19.0})),
         ];
         assert_eq!(*lock(&calls), sent);
     }
@@ -369,8 +382,25 @@ pub mod tests {
 
     #[test]
     fn a_failure_is_plain_and_keeps_the_details_to_itself() {
-        let problem = thermostat("broken").0.use_one("thermostat", "get_temperature", "").unwrap_err();
-        assert!(problem.is::<Plain>() && !problem.to_string().contains("secret"));
+        for (answer, refusal) in [("broken", false), ("refused", true)] {
+            let problem = thermostat(answer).0.use_one("thermostat", "get_temperature", "").unwrap_err();
+            assert_eq!(Plain::is_refusal(&problem), refusal, "{answer}");
+            assert!(problem.is::<Plain>() && !problem.to_string().contains("secret"));
+        }
+    }
+
+    #[test]
+    fn a_gadget_that_stays_away_is_one_fault_even_while_another_works() {
+        let (mut gadgets, _) = thermostat("ok");
+        let away = Pretend { tools: json!("nothing"), answer: "ok", calls: Calls::default() };
+        gadgets.0.insert(0, Gadget::new("printer", &["print"], Box::new(away)));
+        let faults = Faults::default();
+        let told: Vec<_> = (0..3).filter_map(|_| (gadgets.look(&faults), faults.next()).1).collect();
+        assert_eq!(told, [Step::Gadget]);
+        gadgets.0.remove(0);
+        gadgets.look(&faults);
+        faults.failed(Step::Gadget, &"away");
+        assert_eq!(faults.next(), Some(Step::Gadget), "it worked again, and he did not notice");
     }
 
     #[test]

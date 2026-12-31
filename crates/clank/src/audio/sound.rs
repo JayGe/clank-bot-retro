@@ -1,4 +1,5 @@
 use crate::Plain;
+use crate::faults::Step;
 use anyhow::Result;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{BufferSize, FromSample, SampleFormat, SizedSample, Stream, StreamConfig, SupportedBufferSize};
@@ -13,15 +14,23 @@ const TAIL_SECONDS: f32 = 0.2;
 const ROOMY: u32 = 4096;
 
 #[derive(Default)]
-pub struct Meter(AtomicU32);
+pub struct Meter {
+    level: AtomicU32,
+    voice: AtomicBool,
+}
 
 impl Meter {
-    pub fn set(&self, level: f32) {
-        self.0.store(level.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
+    pub fn set(&self, level: f32, voice: bool) {
+        self.level.store(level.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
+        self.voice.store(voice, Ordering::Relaxed);
+    }
+
+    pub fn hears_a_voice(&self) -> bool {
+        self.voice.load(Ordering::Relaxed)
     }
 
     pub fn get(&self) -> f32 {
-        f32::from_bits(self.0.load(Ordering::Relaxed))
+        f32::from_bits(self.level.load(Ordering::Relaxed))
     }
 }
 
@@ -65,20 +74,20 @@ impl Stretch {
     }
 }
 
-fn blame(problem: &anyhow::Error, part: &str) -> anyhow::Error {
-    eprintln!("sound: {problem:#}");
+fn blame(step: Step, problem: &anyhow::Error, part: &str) -> anyhow::Error {
+    eprintln!("{step}: {problem:#}");
     Plain::error(part)
 }
 
 pub struct Microphone {
-    _stream: Stream,
+    _stream: Option<Stream>,
     blocks: Receiver<Vec<f32>>,
     pub rate: u32,
 }
 
 impl Microphone {
     pub fn open() -> Result<Self> {
-        Self::start().map_err(|problem| blame(&problem, NO_MICROPHONE))
+        Self::start().map_err(|problem| blame(Step::Hearing, &problem, NO_MICROPHONE))
     }
 
     fn start() -> Result<Self> {
@@ -94,7 +103,11 @@ impl Microphone {
             _ => Err(Plain::error(NO_MICROPHONE)),
         }?;
         stream.play()?;
-        Ok(Self { _stream: stream, blocks, rate: usual.sample_rate() })
+        Ok(Self { _stream: Some(stream), blocks, rate: usual.sample_rate() })
+    }
+
+    pub fn pretend(blocks: Receiver<Vec<f32>>, rate: u32) -> Self {
+        Self { _stream: None, blocks, rate }
     }
 
     pub fn next(&self) -> Result<Vec<f32>> {
@@ -118,7 +131,7 @@ where
         let mono = |frame: &[T]| frame.iter().map(|s| s.to_sample::<f32>()).sum::<f32>() / channels as f32;
         drop(to.try_send(data.chunks_exact(channels).map(mono).collect()));
     };
-    Ok(device.build_input_stream(config, hear, |problem| eprintln!("microphone: {problem}"), None)?)
+    Ok(device.build_input_stream(config, hear, |problem| eprintln!("{}: {problem}", Step::Hearing), None)?)
 }
 
 pub struct Playback {
@@ -146,13 +159,13 @@ impl Mouth {
         }
         match self.queue.try_recv() {
             Ok(block) => {
-                self.meter.set(loudness(&block) * 6.0);
+                self.meter.set(loudness(&block) * 6.0, false);
                 self.playing = block.into_iter();
                 self.playing.next().unwrap_or(0.0)
             }
             Err(TryRecvError::Empty) => 0.0,
             Err(TryRecvError::Disconnected) => {
-                self.meter.set(0.0);
+                self.meter.set(0.0, false);
                 self.quiet_left = self.quiet_left.saturating_sub(1);
                 if self.quiet_left == 0 {
                     let _ = self.done.try_send(());
@@ -174,12 +187,12 @@ fn talk<T: SizedSample + FromSample<f32>>(
             frame.fill(T::from_sample(mouth.sample() * mouth.volume));
         }
     };
-    Ok(device.build_output_stream(config, speak, |problem| eprintln!("speaker: {problem}"), None)?)
+    Ok(device.build_output_stream(config, speak, |problem| eprintln!("{}: {problem}", Step::Speaking), None)?)
 }
 
 impl Playback {
     pub fn open(rate: u32, volume: f32, meter: Arc<Meter>) -> Result<Self> {
-        Self::start(rate, volume, meter).map_err(|problem| blame(&problem, NO_SPEAKER))
+        Self::start(rate, volume, meter).map_err(|problem| blame(Step::Speaking, &problem, NO_SPEAKER))
     }
 
     fn start(rate: u32, volume: f32, meter: Arc<Meter>) -> Result<Self> {

@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 
 pub const HOME: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
+pub const CODER: &str = "coder";
+
 #[derive(Clone, PartialEq, Eq)]
 pub struct Key(String);
 
@@ -52,6 +54,16 @@ pub struct BotLink {
     pub owner: Option<String>,
 }
 
+impl BotLink {
+    pub fn coder(owner: &str) -> Self {
+        Self { name: CODER.into(), url: String::new(), key: Key::new(""), owner: Some(owner.into()) }
+    }
+
+    pub fn is_coder(&self) -> bool {
+        self.url.is_empty()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HouseLink {
     pub url: String,
@@ -72,6 +84,13 @@ pub struct FriendLink {
     pub name: String,
     pub url: String,
     pub key: Key,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CoderPlace {
+    pub folder: PathBuf,
+    pub with: String,
+    pub robot: Option<String>,
 }
 
 #[derive(Default)]
@@ -131,6 +150,14 @@ impl Settings {
         found.collect()
     }
 
+    fn coder(&self) -> Option<CoderPlace> {
+        Some(CoderPlace {
+            folder: self.get("CLANK_CODER_FOLDER")?.into(),
+            with: self.get("CLANK_CODER_WITH").unwrap_or("claude").into(),
+            robot: self.get("CLANK_CODER_ROBOT").map(str::to_owned),
+        })
+    }
+
     fn bots(&self) -> Vec<BotLink> {
         let named = self.0.iter().filter_map(|(name, url)| {
             let middle = name.strip_prefix("GROK_BOT_")?.strip_suffix("_URL")?;
@@ -142,7 +169,9 @@ impl Settings {
             };
             (!url.is_empty()).then(|| BotLink { name, url: url.clone(), key: Key::new(key), owner })
         });
-        named.collect()
+        let coder = self.get("CLANK_CODER_OWNER").map(BotLink::coder);
+        let is_kept = |bot: &BotLink| coder.is_none() || !bot.name.eq_ignore_ascii_case(CODER);
+        named.filter(is_kept).chain(coder.clone()).collect()
     }
 }
 
@@ -156,6 +185,7 @@ pub struct Config {
     pub claude_key: Option<Key>,
     pub own: Option<OwnAi>,
     pub bots: Vec<BotLink>,
+    pub coder: Option<CoderPlace>,
     pub house: Option<HouseLink>,
     pub gadgets: Vec<GadgetLink>,
     pub friends: Vec<FriendLink>,
@@ -168,12 +198,12 @@ pub struct Config {
     pub phone_port: u16,
     pub character: String,
     pub voice: Option<String>,
-    pub whisper: String,
     pub port: u16,
     pub link_port: u16,
     pub wake: bool,
     pub chat: bool,
     pub follow: bool,
+    pub finds_talker: bool,
     pub notice: bool,
     pub lively: bool,
     pub quiet: Option<(Time, Time)>,
@@ -229,6 +259,7 @@ impl Config {
             claude_key,
             own,
             bots: settings.bots(),
+            coder: settings.coder(),
             house: settings.house(),
             gadgets: settings.gadgets(),
             friends: settings.friends(),
@@ -241,12 +272,12 @@ impl Config {
             phone_port: port("CLANK_PHONE_PORT", 8767),
             character: owned("CLANK_CHARACTER").unwrap_or_else(|| "clank".into()),
             voice: owned("CLANK_VOICE"),
-            whisper: owned("CLANK_WHISPER").unwrap_or_else(|| "base.en-q8_0".into()),
             port: port("CLANK_PORT", 8765),
             link_port: port("CLANK_LINK_PORT", 8766),
             wake: on("CLANK_WAKE", true),
             chat: on("CLANK_CHAT", true),
             follow: on("CLANK_FOLLOW", on_the_robot),
+            finds_talker: on("CLANK_FIND_TALKER", false),
             notice: on("CLANK_NOTICE", on_the_robot),
             lively: on("CLANK_LIVELY", true),
             quiet: settings.get("CLANK_QUIET").and_then(hours),
@@ -318,6 +349,7 @@ mod tests {
         let set = config("CLANK_PAN_ZERO=-3.5\nCLANK_TILT_BACKWARDS=ON\nCLANK_CHAT=Off\n");
         assert_eq!(set.neck, Fit { pan_zero: -3.5, tilt_backwards: true, ..Fit::default() });
         assert!(!set.chat && config("").chat);
+        assert!(config("CLANK_FIND_TALKER=on").finds_talker && !config("").finds_talker);
     }
 
     #[test]
@@ -348,5 +380,26 @@ CLANK_FRIEND_PIP_URL=v\nCLANK_FRIEND_PIP_KEY=hidden-one\nCLANK_FRIEND_LOST_URL=w
         let names: Vec<_> = found.bots.iter().map(|bot| bot.name.as_str()).collect();
         assert_eq!(names, ["my inbox", "finance"]);
         assert_eq!((&found.bots[0].owner, found.bots[1].owner.as_deref()), (&None, Some("Sam")));
+    }
+
+    #[test]
+    fn the_coder_is_there_only_with_an_owner_and_no_other_bot_takes_its_name() {
+        let grok = "GROK_BOT_CODER_URL=u\nGROK_BOT_CODER_KEY=k\n";
+        let coders = |text: &str| config(text).bots.iter().map(BotLink::is_coder).collect::<Vec<_>>();
+        assert_eq!((coders(""), coders("CLANK_CODER_OWNER=\n")), (vec![], vec![]));
+        assert_eq!(coders(grok), [false], "a Grok Bot of that name goes on as before");
+        let both = config(&format!("{grok}CLANK_CODER_OWNER=Sam\n")).bots;
+        assert_eq!(both, [BotLink::coder("Sam")]);
+    }
+
+    #[test]
+    fn the_helper_needs_a_folder_and_uses_claude_on_the_same_computer_unless_told_otherwise() {
+        assert_eq!(config("CLANK_CODER_WITH=claude\n").coder, None);
+        let place = |with: &str, robot: Option<&str>| {
+            Some(CoderPlace { folder: "/work".into(), with: with.into(), robot: robot.map(str::to_owned) })
+        };
+        assert_eq!(config("CLANK_CODER_FOLDER=/work\n").coder, place("claude", None));
+        let all = "CLANK_CODER_FOLDER=/work\nCLANK_CODER_WITH=/bin/agent {task}\nCLANK_CODER_ROBOT=clank-coder\n";
+        assert_eq!(config(all).coder, place("/bin/agent {task}", Some("clank-coder")));
     }
 }

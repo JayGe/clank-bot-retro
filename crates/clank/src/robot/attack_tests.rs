@@ -385,3 +385,23 @@ fn calling_clank_by_name_during_a_bot_call_reaches_clank() {
     clank.converse(Start::Called).unwrap();
     assert!(lock(&web.1).is_empty() && lock(&heard).len() == 1);
 }
+
+#[test]
+fn the_coders_question_tells_how_to_answer_and_never_opens_the_microphone() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _, heard, _) = robot(&folder, "");
+    let staff = Arc::new(crate::bots::coding::tests::with_a_coder(&folder).0);
+    let (sender, events) = channel();
+    staff.give_the_coder("Add a dark mode").unwrap();
+    clank.shared = Arc::new(Shared::new(staff.clone(), sender));
+    clank.brain.bots = staff.clone();
+    let recorded = hears(&mut clank, &["private words"]);
+    let id = staff.open_jobs()[0].id.clone();
+    for status in [Status::Asking("A button?".into()), Status::Done("It says: It works.".into())] {
+        staff.meet(Some("Sam"));
+        clank.shared.job_changed(&id, status).unwrap();
+        clank.handle(events.try_recv().unwrap());
+    }
+    let told = ["Coder asks. A button? Say: Hey Clank, tell the coder, and your answer.", "Coder. It says: It works."];
+    assert_eq!((lock(&heard).as_slice(), *lock(&recorded)), (told.map(str::to_owned).as_slice(), 0));
+}

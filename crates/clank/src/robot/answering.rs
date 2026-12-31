@@ -1,8 +1,9 @@
 use crate::audio::ears::Ears;
 use crate::audio::name::without_name;
 use crate::audio::voice::Voice;
-use crate::brain::topics::asks_where;
+use crate::brain::topics::{asks_where, trick_in};
 use crate::brain::{Reply, excuse};
+use crate::faults::Step;
 use crate::lock;
 use crate::robot::phrases::is_enough;
 use crate::robot::{Robot, Shared, picture};
@@ -73,21 +74,30 @@ impl Robot {
         self.brain.get_ready();
         self.voice.get_ready();
         let (brain, eyes, shared) = (&mut self.brain, &self.eyes, &self.shared);
-        let may_think = !self.mind.asked_to_turn_off && lock(&shared.view).line.is_none();
+        let may_think = !self.mind.asked_to_turn_off && !self.mind.touring && lock(&shared.view).line.is_none();
         let name = brain.character.name.clone();
         let mut think_ahead = |heard: &str| {
             let said = if called { without_name(heard, &name) } else { heard };
-            if may_think && !is_enough(said) && !shared.stop.load(Ordering::Relaxed) {
+            if may_think && trick_in(said).is_none() && !is_enough(said) && !shared.stop.load(Ordering::Relaxed) {
                 brain.sees = eyes.senses.report(asks_where(said));
                 brain.think_ahead(said);
             }
         };
-        self.ears.record_and_tell(patience, &shared.stop, &shared.meter, &mut think_ahead)
+        let heard = self.ears.record_and_tell(patience, &shared.stop, &shared.meter, &mut think_ahead);
+        shared.faults.check(Step::Hearing, heard)
     }
 
-    pub(super) fn respond(&mut self, said: &str) -> Result<()> {
+    pub(super) fn transcribe(&mut self, sound: &[f32]) -> Result<String> {
+        self.shared.faults.check(Step::Transcribing, self.ears.transcribe(sound))
+    }
+
+    pub(super) fn respond(&mut self, said: &str) -> Result<bool> {
         let began = Instant::now();
         let reply = self.think_and_speak(said)?;
+        if reply.silent {
+            self.shared.change(|view| view.caption.clear());
+            return Ok(true);
+        }
         println!("answered and spoken in {:.1}s", began.elapsed().as_secs_f32());
         if reply.watch == Some(true) && !self.notice {
             self.speak(WATCHING_IS_OFF, WATCHING_IS_OFF);
@@ -102,7 +112,7 @@ impl Robot {
         if reply.sleep {
             self.eyes.close();
             self.shared.change(|view| {
-                *view = View { rest: Rest::Asked, muted: view.muted, wake: view.wake.take(), ..View::default() };
+                *view = View { rest: Rest::Asked, muted: view.muted, ..View::default() };
             });
         }
         // The model sometimes says "hiding" without emitting the tag; if the
@@ -122,7 +132,7 @@ impl Robot {
         if reply.show_screen {
             self.shared.change(|view| view.effect = crate::face::retro::Effect::Show);
         }
-        Ok(())
+        Ok(false)
     }
 
     fn think_and_speak(&mut self, said: &str) -> Result<Reply> {
@@ -147,7 +157,7 @@ impl Robot {
             };
             let photo = || {
                 shared.change(|view| view.phase = Phase::Looking);
-                let photo = eyes.photo()?;
+                let photo = shared.faults.check(Step::Watching, eyes.photo())?;
                 let shown = picture(&photo).map(Arc::new);
                 shared.change(|view| (view.phase, view.photo) = (Phase::Thinking, shown));
                 to_jpeg(&photo)
@@ -157,6 +167,9 @@ impl Robot {
                 say(&first.spoken);
             });
             let reply = reply.map(|mut reply| {
+                if reply.silent {
+                    return reply;
+                }
                 let may_watch = notice && brain.dials.watching() && !lock(&shared.view).muted;
                 act_on_sight(&mut reply, may_watch, eyes);
                 show(&reply);

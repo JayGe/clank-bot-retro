@@ -1,5 +1,6 @@
+use crate::fetch::Remote;
 use crate::sight::faces::{Frame, best};
-use crate::sight::net::{Net, Remote, Shape, colors_first, fitted};
+use crate::sight::net::{Net, Shape, colors_first, fitted};
 use anyhow::Result;
 use image::RgbImage;
 use std::path::Path;
@@ -11,7 +12,7 @@ const SAME: f32 = 0.5;
 const EDGE: u8 = 114;
 pub const PERSON: &str = "person";
 const MODEL: Remote = Remote {
-    page: "object_detection_yolox/resolve/78c368f74ce73ee28fc7a1be418a598c71b58b52",
+    page: "opencv/object_detection_yolox/resolve/78c368f74ce73ee28fc7a1be418a598c71b58b52",
     file: "object_detection_yolox_2022nov.onnx",
     fingerprint: "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063",
 };

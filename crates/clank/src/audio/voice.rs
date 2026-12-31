@@ -2,6 +2,7 @@ use crate::audio::bridge::Bridge;
 use crate::audio::live::{Live, Opening};
 use crate::audio::sound::{Meter, Playback};
 use crate::config::{Config, Key};
+use crate::faults::Step;
 use crate::speech::plain;
 use crate::web;
 use anyhow::Result;
@@ -178,12 +179,16 @@ fn pour(live: &mut Live, first: Vec<f32>, ready: &SyncSender<Sound>) -> Result<(
 
 fn fetch(online: &[Online], opening: Option<Opening>, parts: Parts, stop: &AtomicBool, ready: &SyncSender<Sound>) {
     let opened = opening.filter(Opening::is_finished).and_then(|opened| opened.join().ok());
-    let mut live = opened.and_then(|live| live.inspect_err(|problem| eprintln!("No live voice: {problem}")).ok());
+    let mut live = opened
+        .and_then(|live| live.inspect_err(|problem| eprintln!("{}: no live voice: {problem}", Step::Speaking)).ok());
     for part in parts {
         let asked = Instant::now();
         let begun = live.take().and_then(|mut live| {
             let first = begin(&mut live, &part);
-            Some((first.inspect_err(|problem| eprintln!("The live voice failed: {problem}")).ok()?, live))
+            Some((
+                first.inspect_err(|problem| eprintln!("{}: the live voice failed: {problem}", Step::Speaking)).ok()?,
+                live,
+            ))
         });
         if let Some((first, mut open)) = begun {
             println!("live voice ready in {:.2}s", asked.elapsed().as_secs_f32());
@@ -214,7 +219,9 @@ pub fn best(
     for pieces in preferred {
         match pieces.and_then(started) {
             Ok(pieces) => return Ok((pieces, RATE)),
-            Err(problem) => eprintln!("An online voice isn't available, trying the next one: {problem}"),
+            Err(problem) => {
+                eprintln!("{}: an online voice isn't available, trying the next one: {problem}", Step::Speaking);
+            }
         }
     }
     backup()
@@ -275,7 +282,7 @@ impl Voice for Speaker {
             }
             if let Some(playback) = playback { playback.finish(stop) } else { Ok(()) }
         });
-        meter.set(0.0);
+        meter.set(0.0, false);
         said
     }
 

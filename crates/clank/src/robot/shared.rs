@@ -1,5 +1,7 @@
 use crate::audio::sound::Meter;
-use crate::bots::{Bots, Job, Status};
+use crate::bots::{Bots, Job, Status, now};
+use crate::dials::Clock;
+use crate::faults::Faults;
 use crate::lock;
 use crate::state::{Card, Phase, Rest, Sender, View};
 use crate::weather::Weather;
@@ -11,6 +13,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
 const MOST_WAITING: usize = 20;
+const JUST_GIVEN: u64 = 60;
 
 pub struct Visit {
     pub from: String,
@@ -28,6 +31,7 @@ pub enum Event {
     Ring(String),
     Visit(Visit),
     Card { card: Card, aloud: bool, job: Option<String> },
+    Welcome,
     Quit,
 }
 
@@ -37,6 +41,8 @@ pub struct Shared {
     /// Where Clank's voice and chime also go, when a retro TV is showing him.
     pub tv_audio: Arc<std::sync::Mutex<Option<Arc<crate::audio::bridge::Bridge>>>>,
     pub weather: OnceLock<Arc<Weather>>,
+    pub clock: OnceLock<Clock>,
+    pub faults: Faults,
     events: mpsc::Sender<Event>,
     pub(super) view: Mutex<View>,
     pub(super) stop: AtomicBool,
@@ -64,6 +70,8 @@ impl Shared {
             meter: Arc::default(),
             tv_audio: Arc::default(),
             weather: OnceLock::new(),
+            clock: OnceLock::new(),
+            faults: Faults::default(),
             events,
             view: Mutex::default(),
             stop: AtomicBool::new(false),
@@ -114,12 +122,15 @@ impl Shared {
             view.photo = None;
         }
         view.loudness = self.meter.get();
-        view.clock = ZonedDateTime::now().strftime("%H:%M").to_string();
+        view.clock = ZonedDateTime::now().strftime(self.clock.get_or_init(Clock::default).style()).to_string();
         view.weather = self.weather.get().map(|weather| weather.label()).unwrap_or_default();
         let staff = self.bots.open_to_see();
-        view.staff = match &view.line {
-            Some(bot) if staff.is_empty() => format!("You're talking to {}", title(bot)),
-            _ => staff.iter().map(staff_line).collect::<Vec<_>>().join(", "),
+        let job = staff.iter().find(|job| matches!(job.status, Status::Asking(_))).or(staff.first());
+        view.busy = job.is_some_and(was_just_given);
+        view.staff = match (job, &view.line) {
+            (Some(job), _) => staff_line(job),
+            (None, Some(bot)) => format!("You're talking to {}", title(bot)),
+            _ => String::new(),
         };
         view
     }
@@ -174,13 +185,18 @@ impl Shared {
     }
 
     pub fn clear(&self) {
-        self.change(|view| (view.card, view.photo, view.caption) = (None, None, String::new()));
+        self.change(|view| {
+            (view.card, view.photo, view.guilt) = (None, None, None);
+            view.caption.clear();
+        });
     }
 
     pub fn touch(&self) {
         let covered = {
             let view = lock(&self.view);
-            view.phase == Phase::Idle && view.rest == Rest::Awake && (view.card.is_some() || view.photo.is_some())
+            view.phase == Phase::Idle
+                && view.rest == Rest::Awake
+                && (view.card.is_some() || view.photo.is_some() || view.guilt.is_some())
         };
         if covered { self.clear() } else { self.press_talk() }
     }
@@ -272,6 +288,10 @@ impl Shared {
         self.announce(&job);
         Ok(true)
     }
+}
+
+fn was_just_given(job: &Job) -> bool {
+    matches!(job.status, Status::Working(_)) && now().saturating_sub(job.sent) < JUST_GIVEN
 }
 
 fn staff_line(job: &Job) -> String {

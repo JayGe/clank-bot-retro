@@ -78,7 +78,11 @@ impl Canvas {
         Ok(self.map.save_png(path)?)
     }
 
-    pub(super) fn clear(&mut self, color: Rgb) {
+    pub fn paste(&mut self, other: &Self, x: f32, y: f32, scale: f32) {
+        self.image(&other.map, x, y, scale, scale);
+    }
+
+    pub fn clear(&mut self, color: Rgb) {
         self.map.fill(Color::from_rgba8(color[0], color[1], color[2], 255));
     }
 
@@ -149,7 +153,7 @@ impl Canvas {
         })
     }
 
-    pub(super) fn text_width(&self, text: &str, size: f32) -> f32 {
+    pub fn text_width(&self, text: &str, size: f32) -> f32 {
         let advance = |letter: char| {
             let font = self.font_for(letter).as_scaled(PxScale::from(size));
             font.h_advance(font.glyph_id(letter))
@@ -157,7 +161,7 @@ impl Canvas {
         self.drawable(text).map(advance).sum()
     }
 
-    pub(super) fn text(&mut self, text: &str, x: f32, y: f32, size: f32, color: Rgb) {
+    pub fn text(&mut self, text: &str, x: f32, y: f32, size: f32, color: Rgb) {
         let scale = PxScale::from(size * self.scale);
         let mut pen = point(x * self.scale, y * self.scale + self.font.as_scaled(scale).ascent());
         for letter in self.drawable(text).collect::<Vec<_>>() {

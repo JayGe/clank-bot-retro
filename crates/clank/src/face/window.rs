@@ -6,7 +6,7 @@ use crate::face::{Canvas, Face, SCREEN};
 use crate::neck::Neck;
 use crate::robot::Shared;
 use anyhow::Result;
-use minifb::{Key, KeyRepeat, MouseButton, ScaleMode, Window, WindowOptions};
+use minifb::{Key, KeyRepeat, MouseButton, MouseMode, ScaleMode, Window, WindowOptions};
 use std::sync::Arc;
 
 fn press(key: Key, robot: &Shared, neck: &mut Neck) {
@@ -20,6 +20,10 @@ fn press(key: Key, robot: &Shared, neck: &mut Neck) {
         Key::Down => neck.nudge(0.0, -6.0),
         _ => {}
     }
+}
+
+fn turned((x, y): (f32, f32)) -> (f32, f32) {
+    (SCREEN.0 - x, SCREEN.1 - y)
 }
 
 pub fn show(
@@ -40,18 +44,23 @@ pub fn show(
     window.set_target_fps(30);
     window.set_cursor_visibility(whole_robot);
     let (mut screen, mut desk) = (Canvas::new(SCREEN, scale)?, Canvas::new(size, scale)?);
-    let (mut face, mut body, mut held) = (Face::new(character.color), Body::new(robot, config), false);
+    let (mut face, mut body, mut held) = (Face::new(character.color, config.lively), Body::new(robot, config), false);
     let mut pixels = Vec::new();
     while awake() && window.is_open() && !window.is_key_down(Key::Escape) {
         for key in window.get_keys_pressed(KeyRepeat::No) {
             press(key, robot, &mut body.neck);
         }
         let down = window.get_mouse_down(MouseButton::Left);
-        if down && !std::mem::replace(&mut held, down) {
+        let touched = down && !held;
+        held = down;
+        if touched {
             robot.touch();
         }
-        held = down;
         let (view, now) = body.step(robot);
+        if touched {
+            let at = window.get_mouse_pos(MouseMode::Discard).filter(|_| !whole_robot);
+            face.touched(at.map(|at| if config.screen_flipped { turned(at) } else { at }), now);
+        }
         face.draw(&mut screen, &view, now);
         let shown = if whole_robot {
             draw_desk(&mut desk, &screen, &body.neck);

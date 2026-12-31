@@ -4,7 +4,7 @@ part "Side cap right" {
   color "#2c2d30"
   made by print(walls: 4, infill: 20)
   // Pulls off. Left: room for the USB plugs. Right: memory card, and to match.
-  sketch p on place(origin: [0, -1 mm, 45 mm], z: [0, 1, 0], x: [1, 0, 0]) { o = polygon([[58.9 mm, 0], [61.4 mm, 0], [61.4 mm, 14.5 mm], [61.351 mm, 15.126 mm], [61.204 mm, 15.736 mm], [60.964 mm, 16.316 mm], [60.636 mm, 16.851 mm], [60.228 mm, 17.328 mm], [59.751 mm, 17.736 mm], [59.216 mm, 18.064 mm], [58.636 mm, 18.304 mm], [58.026 mm, 18.451 mm], [57.4 mm, 18.5 mm], [50.4 mm, 18.5 mm], [50.4 mm, 17.4 mm], [48.6 mm, 17.4 mm], [48.6 mm, 16.1 mm], [58.9 mm, 16.1 mm]]) }
+  sketch p on place(origin: [0, -1 mm, 45 mm], z: [0, 1, 0], x: [1, 0, 0]) { o = polygon([[58.9 mm, 0], [61.4 mm, 0], [61.4 mm, 16.157 mm], [60.2 mm, 17.357 mm], [59.751 mm, 17.736 mm], [59.216 mm, 18.064 mm], [58.636 mm, 18.304 mm], [58.026 mm, 18.451 mm], [57.4 mm, 18.5 mm], [50.4 mm, 18.5 mm], [50.4 mm, 17.4 mm], [48.6 mm, 17.4 mm], [48.6 mm, 16.1 mm], [58.9 mm, 16.1 mm]]) }
   o = revolve(p, axis: x)
   sketch hk on place(origin: [0, 1.5 mm, 0], z: [0, -1, 0], x: [1, 0, 0]) { t = polygon([[59.5 mm, 60.35 mm], [59.5 mm, 58.75 mm], [43.3 mm, 58.75 mm], [43.3 mm, 60.3 mm], [44.1 mm, 61.1 mm], [45.35 mm, 61.1 mm], [46.1 mm, 60.35 mm]]) + polygon([[59.5 mm, 31.25 mm], [59.5 mm, 32.85 mm], [43.3 mm, 32.85 mm], [43.3 mm, 31.3 mm], [44.1 mm, 30.5 mm], [45.35 mm, 30.5 mm], [46.1 mm, 31.25 mm]]) }
   hooks = extrude(hk, 5 mm)

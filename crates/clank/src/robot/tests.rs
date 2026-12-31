@@ -78,8 +78,9 @@ impl Ai for Echo {
             ("stop watching for my print", _) => Ok("[sad] Fine. [when: off]".into()),
             ("tell me when my print is done", _) => Ok("[happy] Sure. [when: stops | It's done.]".into()),
             ("off", _) => Ok("[sad] If I must. [off]".into()),
+            ("and now the weather with dana", _) => Ok("[silent] [timer: 10m | x]".into()),
             ("night", _) => Ok("[sleepy] Good night. [sleep]".into()),
-            ("mail", _) => Ok("[smug] My staff will do it. [bot: inbox | check mail]".into()),
+            ("check my mail", _) => Ok("[smug] My staff will do it. [bot: inbox | check mail]".into()),
             _ => Ok("[smug] [sigh] Indeed.".into()),
         }
     }
@@ -113,7 +114,8 @@ x",
     let ais = [("Grok", Arc::new(Echo) as Arc<dyn Ai>), ("ChatGPT", Arc::new(Guest))];
     let ais = ais.into_iter().map(|(name, ai)| Choice { name: name.into(), ai }).collect();
     let ais = Ais::open(ais, folder.path().join("ai.json")).unwrap();
-    let brain = Brain::new(ais, staff, character, folder.path()).unwrap();
+    let mut brain = Brain::new(ais, staff, character, folder.path()).unwrap();
+    brain.faults = shared.faults.clone();
     let heard = Heard::default();
     let voice = Box::new(Loud(heard.clone()));
     (
@@ -121,7 +123,7 @@ x",
             brain,
             ears: Box::new(Said(said)),
             voice,
-            eyes: Eyes::new(Box::<Mug>::default(), shared.clone(), folder.path()).unwrap(),
+            eyes: Eyes::new(Box::<Mug>::default(), shared.clone(), folder.path(), false).unwrap(),
             shared,
             chimes: false,
             follow: false,
@@ -149,6 +151,15 @@ fn a_conversation_speaks_the_sounds_and_shows_the_words() {
 }
 
 #[test]
+fn he_says_nothing_to_the_television_and_stops_listening() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut clank, _, heard, _) = robot(&folder, "and now the weather with dana");
+    clank.brain.follows_up = true;
+    assert!(clank.respond("and now the weather with dana").unwrap(), "he kept listening");
+    assert!(lock(&heard).is_empty() && clank.shared.view().caption.is_empty());
+}
+
+#[test]
 fn a_photo_is_shown_while_it_is_described() {
     let folder = tempfile::tempdir().unwrap();
     let (mut clank, _, heard, _) = robot(&folder, "look");
@@ -160,13 +171,13 @@ fn a_photo_is_shown_while_it_is_described() {
 #[test]
 fn a_bot_job_goes_out_and_its_question_and_answer_come_back() {
     let folder = tempfile::tempdir().unwrap();
-    let (mut clank, events, heard, web) = robot(&folder, "mail");
+    let (mut clank, events, heard, web) = robot(&folder, "check my mail");
     clank.handle(Event::Talk);
     assert_eq!(lock(&web.1)[0].0, "inbox");
-    assert_eq!(clank.shared.view().staff, "Inbox is working");
+    assert_eq!((clank.shared.view().staff.as_str(), clank.shared.view().busy), ("Inbox is working", true));
     let id = clank.shared.bots.open_jobs()[0].id.clone();
     assert!(clank.shared.job_changed(&id, Status::Asking("Work or home?".into())).unwrap());
-    assert_eq!(clank.shared.view().staff, "Inbox needs you");
+    assert_eq!((clank.shared.view().staff.as_str(), clank.shared.view().busy), ("Inbox needs you", false));
     clank.handle(events.try_recv().unwrap());
     assert!(clank.shared.job_changed(&id, Status::Done("Nothing urgent.".into())).unwrap());
     clank.handle(events.try_recv().unwrap());
@@ -408,7 +419,7 @@ fn he_puts_you_through_to_another_ai_that_can_only_talk() {
 }
 
 fn eyes(clank: &Robot, folder: &tempfile::TempDir, in_use: &Arc<AtomicBool>) -> Eyes {
-    Eyes::new(Box::new(Mug(in_use.clone())), clank.shared.clone(), folder.path()).unwrap()
+    Eyes::new(Box::new(Mug(in_use.clone())), clank.shared.clone(), folder.path(), false).unwrap()
 }
 
 pub(super) fn noticing(

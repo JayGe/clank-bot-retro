@@ -12,11 +12,12 @@ enum News {
 pub struct Ahead {
     model: String,
     turns: Vec<Turn>,
+    with_skills: bool,
     news: Receiver<News>,
 }
 
 impl Ahead {
-    pub fn start(ai: Arc<dyn Ai>, system: String, turns: Vec<Turn>) -> Self {
+    pub fn start(ai: Arc<dyn Ai>, system: String, turns: Vec<Turn>, with_skills: bool) -> Self {
         let (tell, news) = channel();
         let (model, asked) = (ai.model().to_owned(), turns.clone());
         std::thread::spawn(move || {
@@ -25,11 +26,11 @@ impl Ahead {
             });
             let _ = tell.send(News::Whole(whole));
         });
-        Self { model, turns, news }
+        Self { model, turns, with_skills, news }
     }
 
-    pub fn answers(&self, model: &str, turns: &[Turn]) -> bool {
-        self.model == model && self.turns == turns
+    pub fn answers(&self, model: &str, turns: &[Turn], with_skills: bool) -> bool {
+        self.model == model && self.turns == turns && self.with_skills == with_skills
     }
 
     pub fn finish(self, hear: &mut dyn FnMut(&str)) -> Result<String> {

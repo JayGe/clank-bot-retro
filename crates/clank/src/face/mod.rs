@@ -1,41 +1,64 @@
+mod acts;
 mod canvas;
 pub mod desk;
 mod eyes;
+mod games;
+mod marks;
 pub mod remote;
 pub mod retro;
+mod stage;
 pub mod window;
 
+pub use crate::face::acts::{ACTS, Act, Kind};
 use crate::face::canvas::{Area, BLACK, Bent, CORAL, GREEN, GREY, RED, Rgb, SOFT, WHITE, Word};
 pub use crate::face::canvas::{Canvas, SCREEN};
-use crate::face::eyes::{Eyes, Place};
+use crate::face::eyes::{Eyes, Place, is_guilty};
+use crate::face::stage::Stage;
 use crate::state::{Card, Phase, Rest, Sender, View};
 
 const COLORS: [Rgb; 6] = [CORAL, [95, 168, 211], [108, 194, 74], [236, 180, 72], [169, 132, 220], [224, 122, 160]];
 const EDGE: f32 = 44.0;
 const ACROSS: f32 = SCREEN.0 - 2.0 * EDGE;
-const CAMERA_ON: &str = "Camera on";
+const EYES: f32 = 290.0;
+const BOTTOM: f32 = 630.0;
+const SMALL: f32 = 42.0;
 const BADGE: f32 = 92.0;
 
 fn words(text: &str, color: Rgb) -> impl Iterator<Item = Word> {
     text.split_whitespace().map(move |word| (word.to_owned(), color))
 }
 
-pub struct Face(Eyes);
+const LARGE: Place = Place { x: 360.0, y: EYES, scale: 1.3, toward: None };
+
+pub struct Face {
+    eyes: Eyes,
+    stage: Stage,
+}
 
 impl Default for Face {
     fn default() -> Self {
-        Self::new(CORAL)
+        Self::new(CORAL, true)
     }
 }
 
 impl Face {
-    pub fn new(accent: Rgb) -> Self {
-        Self(Eyes::new(accent))
+    pub fn new(accent: Rgb, lively: bool) -> Self {
+        Self { eyes: Eyes::new(accent), stage: Stage::new(lively) }
     }
 
-    pub fn draw(&mut self, canvas: &mut Canvas, view: &View, now: f32) {
+    pub fn play_by_hand(&mut self, act: Option<(&'static Act, f32)>, now: f64) {
+        self.stage.play_by_hand(act, now);
+    }
+
+    pub fn touched(&mut self, at: Option<(f32, f32)>, now: f64) {
+        self.stage.touched(at.and_then(|(x, y)| self.eyes.touched(x, y, &LARGE)), now);
+    }
+
+    pub fn draw(&mut self, canvas: &mut Canvas, view: &View, now: f64) {
+        let (look, now) = (self.stage.look(view, now), now as f32);
         canvas.clear(BLACK);
         if view.rest != Rest::Awake {
+            self.eyes.sleep();
             return asleep(canvas, view);
         }
         let corner = Place { x: 590.0, y: 578.0, scale: 0.34, toward: Some((-60.0, -40.0)) };
@@ -48,11 +71,13 @@ impl Face {
             card(canvas, shown, now);
             corner
         } else {
-            let y = if view.caption.is_empty() { 326.0 } else { 262.0 };
-            Place { x: 360.0, y, scale: 1.3, toward: None }
+            LARGE
         };
-        self.0.draw(canvas, view, now, &place);
-        status(canvas, view, self.0.accent);
+        self.eyes.draw(canvas, view, now, &place, look);
+        if view.card.is_none() {
+            says(canvas, view, self.eyes.accent);
+        }
+        status(canvas, view);
     }
 }
 
@@ -104,68 +129,81 @@ fn card(canvas: &mut Canvas, card: &Card, now: f32) {
 fn asleep(canvas: &mut Canvas, view: &View) {
     for side in [-1.0, 1.0] {
         let lid =
-            Bent { x: 360.0 + side * 135.0, y: 330.0, across: 130.0, down: 0.0, bend: 30.0, thick: 16.0, open: 1.0 };
+            Bent { x: 360.0 + side * 135.0, y: EYES, across: 130.0, down: 0.0, bend: 30.0, thick: 16.0, open: 1.0 };
         canvas.bent(&lid, GREY);
     }
-    let width = canvas.seven_segment_width(&view.clock, 84.0);
-    canvas.seven_segment(&view.clock, 360.0 - width / 2.0, 470.0, 84.0, GREY);
-    let width = canvas.text_width(&view.weather, 34.0);
-    canvas.text(&view.weather, 360.0 - width / 2.0, 568.0, 34.0, GREY);
+    canvas.seven_segment(&view.clock, EDGE, 540.0, 84.0, GREY);
     if view.muted {
-        canvas.text("Not listening or watching", EDGE, 650.0, 30.0, RED);
+        muted(canvas, view);
+    } else {
+        canvas.text(&view.weather, EDGE, BOTTOM, SMALL, GREY);
     }
+    camera(canvas, view);
 }
 
 fn is_calm(view: &View) -> bool {
     view.phase == Phase::Idle && view.caption.is_empty() && view.card.is_none() && view.photo.is_none()
 }
 
-fn clock(canvas: &mut Canvas, view: &View) {
-    let time = canvas.seven_segment_width(&view.clock, 56.0);
-    let gap = if view.weather.is_empty() { 0.0 } else { 28.0 };
-    let weather = canvas.text_width(&view.weather, 34.0);
-    let left = (SCREEN.0 - time - gap - weather) / 2.0;
-    canvas.seven_segment(&view.clock, left, 536.0, 56.0, SOFT);
-    canvas.text(&view.weather, left + time + gap, 553.0, 34.0, GREY);
+fn says(canvas: &mut Canvas, view: &View, accent: Rgb) {
+    let across = if view.photo.is_some() { 400.0 } else { ACROSS };
+    let on_a_call = view.phase == Phase::Listening && view.line.is_some();
+    if !on_a_call && !view.caption.is_empty() {
+        let caption: Vec<Word> = words(&view.caption, SOFT).collect();
+        let area = Area { x: EDGE, y: 478.0, width: across, height: 150.0 };
+        return canvas.message(&caption, &area, &[SMALL, 36.0, 30.0]);
+    }
+    let staff = canvas.shortened(&view.staff, across, SMALL);
+    canvas.text(&staff, EDGE, 570.0, SMALL, accent);
 }
 
-fn status(canvas: &mut Canvas, view: &View, accent: Rgb) {
-    let caption: Vec<Word> = words(&view.caption, SOFT).collect();
-    let across = if view.photo.is_some() { 400.0 } else { ACROSS };
-    canvas.message(&caption, &Area { x: EDGE, y: 478.0, width: across, height: 158.0 }, &[42.0, 36.0, 30.0, 26.0]);
-    let hello = format!("Say \"Hi {}\"", view.wake.as_deref().unwrap_or_default());
-    let (label, color) = match view.phase {
-        _ if view.muted => ("Not listening or watching", RED),
-        Phase::Idle => (view.wake.as_ref().map_or("Press to talk", |_| hello.as_str()), GREY),
-        Phase::Listening => ("Listening", GREEN),
-        Phase::Thinking => ("Thinking", GREY),
-        Phase::Looking => ("Camera on", RED),
-        Phase::Speaking => ("Press to interrupt", GREY),
-    };
-    let live = color != GREY;
-    if live {
-        let swell = if view.phase == Phase::Listening { 5.0 * view.loudness } else { 0.0 };
-        canvas.circle(EDGE + 8.0, 668.0, 9.0 + swell, color, None);
-    }
-    let left = if live { EDGE + 30.0 } else { EDGE };
-    canvas.text(label, left, 650.0, 30.0, color);
-    let mut used = left + canvas.text_width(label, 30.0);
-    if view.watching {
-        canvas.circle(used + 34.0, 668.0, 9.0, RED, None);
-        let shade = if view.phase == Phase::Idle { GREY } else { RED };
-        canvas.text(CAMERA_ON, used + 56.0, 650.0, 30.0, shade);
-        used += 56.0 + canvas.text_width(CAMERA_ON, 30.0);
-    }
-    if is_calm(view) {
-        clock(canvas, view);
-    }
-    if view.card.is_none() && !(is_calm(view) && view.staff.is_empty()) {
-        let (corner, color) = if view.staff.is_empty() { (&view.clock, GREY) } else { (&view.staff, accent) };
-        let corner = canvas.shortened(corner, SCREEN.0 - EDGE - used - 40.0, 26.0);
-        let right = SCREEN.0 - EDGE - canvas.text_width(&corner, 26.0);
-        canvas.text(&corner, right, 653.0, 26.0, color);
+fn muted(canvas: &mut Canvas, view: &View) {
+    canvas.circle(EDGE + 13.0, BOTTOM + 25.0, 11.0, RED, Some(4.0));
+    let bar = Bent { x: EDGE + 13.0, y: BOTTOM + 25.0, across: 15.0, down: 15.0, bend: 0.0, thick: 4.0, open: 1.0 };
+    canvas.bent(&bar, RED);
+    let words = if is_seeing(view) { "Not listening" } else { "Not listening or watching" };
+    canvas.text(words, EDGE + 40.0, BOTTOM, SMALL, SOFT);
+}
+
+fn guilty(canvas: &mut Canvas, view: &View) {
+    let words = view.guilt.map(|step| format!("{step} failed")).unwrap_or_default();
+    canvas.text(&words, EDGE, BOTTOM, SMALL, SOFT);
+}
+
+fn is_seeing(view: &View) -> bool {
+    view.watching || view.phase == Phase::Looking
+}
+
+fn camera(canvas: &mut Canvas, view: &View) {
+    if is_seeing(view) {
+        let left = SCREEN.0 - EDGE - canvas.text_width("Camera on", SMALL);
+        canvas.circle(left - 24.0, BOTTOM + 25.0, 11.0, RED, None);
+        canvas.text("Camera on", left, BOTTOM, SMALL, SOFT);
     }
 }
+
+fn status(canvas: &mut Canvas, view: &View) {
+    let calm = is_calm(view);
+    let alone = calm && view.staff.is_empty();
+    if alone {
+        canvas.seven_segment(&view.clock, EDGE, 540.0, 84.0, SOFT);
+    }
+    match view.phase {
+        _ if view.muted => muted(canvas, view),
+        _ if is_guilty(view) => guilty(canvas, view),
+        Phase::Listening => {
+            canvas.circle(EDGE + 11.0, BOTTOM + 25.0, 11.0 + 5.0 * view.loudness, GREEN, None);
+            canvas.text("Listening", EDGE + 40.0, BOTTOM, SMALL, GREEN);
+        }
+        _ if alone => canvas.text(&view.weather, EDGE, BOTTOM, SMALL, GREY),
+        _ if calm => canvas.text(&view.clock, EDGE, BOTTOM, SMALL, GREY),
+        _ => {}
+    }
+    camera(canvas, view);
+}
+
+#[cfg(test)]
+mod screen_tests;
 
 #[cfg(test)]
 mod tests {
@@ -177,8 +215,8 @@ mod tests {
         let mut faces: Vec<Vec<u32>> = Vec::new();
         for (name, mood) in Mood::ALL {
             let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
-            let view = View { mood, ..View::default() };
-            Face::default().draw(&mut canvas, &view, 1.0);
+            let (view, mut face) = (View { mood, phase: Phase::Speaking, ..View::default() }, Face::default());
+            (0..18).for_each(|frame| face.draw(&mut canvas, &view, 1.0 + f64::from(frame) / 30.0));
             let pixels: Vec<u32> = canvas.pixels().collect();
             assert!(name == "neutral" || !faces.contains(&pixels), "{name} looks like another mood");
             faces.push(pixels);
@@ -190,7 +228,7 @@ mod tests {
         let view = View { staff: "Inbox is working".into(), ..View::default() };
         let drawn = |color: Rgb| {
             let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
-            Face::new(color).draw(&mut canvas, &view, 1.0);
+            Face::new(color, true).draw(&mut canvas, &view, 1.0);
             canvas.pixels().filter(|pixel| pixel.to_be_bytes()[1..] == color).count()
         };
         assert!(drawn([95, 168, 211]) > 50 && drawn(CORAL) > 50);
@@ -214,7 +252,7 @@ mod tests {
             let card = Card { title: title.into(), text: text.into(), from: Sender::App };
             let card = staff.is_empty().then_some(card);
             let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
-            let view = View { card, staff: staff.into(), wake: Some("Clank".into()), ..View::default() };
+            let view = View { card, staff: staff.into(), watching: true, ..View::default() };
             Face::default().draw(&mut canvas, &view, 1.0);
             canvas.pixels().collect::<Vec<_>>()
         };
@@ -227,9 +265,7 @@ mod tests {
         let title = drawn("com.example.averyverylongapplicationname Alerts", "Hi", "");
         assert!(lit(&title, 300..690, 60..120) > 50 && lit(&title, 690..720, 0..720) == 0);
         let staff = drawn("", "", "Finance: reading your statements, Inbox: looking for the invoice");
-        let canvas = Canvas::new(SCREEN, 1.0).unwrap();
-        let after = (EDGE + canvas.text_width("Say \"Hi Clank\"", 30.0)) as usize + 4;
-        assert_eq!(lit(&staff, after..after + 30, 650..690), 0, "two Bots cover the words beside them");
+        assert_eq!(lit(&staff, 690..720, 0..720), 0);
     }
 
     #[test]
@@ -267,17 +303,17 @@ mod tests {
 
     #[test]
     fn the_time_and_the_weather_are_large_only_while_nothing_else_is_shown() {
-        let middle = |view: View| {
+        let drawn = |view: View| {
             let mut canvas = Canvas::new(SCREEN, 1.0).unwrap();
-            Face::default().draw(&mut canvas, &View { clock: "08:15".into(), ..view }, 1.0);
+            Face::default().draw(&mut canvas, &view, 1.0);
             let pixels: Vec<u32> = canvas.pixels().collect();
-            (530..610).flat_map(|y| (0..450).map(move |x| y * 720 + x)).filter(|at| pixels[*at] != 0x0010_1114).count()
+            pixels[540 * 720..625 * 720].iter().filter(|pixel| **pixel != 0x0010_1114).count()
         };
-        let time = middle(View::default());
-        assert!(time > 200 && middle(View { weather: "12°  rain".into(), ..View::default() }) > time + 100);
-        assert_eq!(middle(View { phase: Phase::Thinking, ..View::default() }), 0);
+        let large = |view: View| drawn(View { clock: "08:15".into(), ..view.clone() }) > drawn(view) + 200;
         let card = Card { title: "Tea".into(), text: String::new(), from: Sender::Clank };
-        assert_eq!(middle(View { card: Some(card), ..View::default() }), 0);
+        assert!(large(View::default()) && !large(View { staff: "Inbox is working".into(), ..View::default() }));
+        assert!(!large(View { phase: Phase::Thinking, ..View::default() }));
+        assert!(!large(View { card: Some(card), ..View::default() }));
     }
 
     #[test]

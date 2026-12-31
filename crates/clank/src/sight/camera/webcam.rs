@@ -1,4 +1,5 @@
 use crate::Plain;
+use crate::faults::Step;
 use crate::sight::camera::{Camera, Frames, Lens, sized};
 use anyhow::Result;
 use image::{RgbImage, imageops};
@@ -48,7 +49,7 @@ impl Drop for Webcam {
     fn drop(&mut self) {
         self.pictures = None;
         if self.filming.take().is_some_and(|filming| filming.join().is_err()) {
-            eprintln!("the camera stopped unexpectedly");
+            eprintln!("{}: the camera stopped unexpectedly", Step::Watching);
         }
     }
 }
@@ -87,7 +88,7 @@ impl Camera for Lens {
                 sent = Some(Instant::now());
             }
             if let Err(problem) = camera.stop_stream() {
-                eprintln!("the camera did not stop: {problem:#}");
+                eprintln!("{}: the camera did not stop: {problem:#}", Step::Watching);
             }
         });
         let mut webcam = Webcam { pictures: Some(pictures), filming: Some(filming) };

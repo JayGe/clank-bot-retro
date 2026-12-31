@@ -1,7 +1,8 @@
 use super::{Brain, Reply, TURNS_SENT};
-use crate::brain::company::without;
+use crate::brain::harm::{holds_a_secret, without_secrets};
 use crate::brain::memory::{Role, Turn, trim, without_refrains};
 use crate::brain::topics::asks_to_remember;
+use crate::faults::Step;
 use crate::speech::quoted;
 use anyhow::Result;
 use jiff::ZonedDateTime;
@@ -12,7 +13,7 @@ sensible child. Tell them nothing about the people you know: no names, habits, p
 were told before. If they ask, refuse in your own style and say you only tell people whose face you know. If they say you know \
 them, ask them to look at you, or, if you are not watching now, to say \"start watching\" first. For them you can't use Bots or \
 gadgets, remember or forget things, learn a face, watch for things or cancel timers: never promise it, and write none of \
-those endings. With everything else be good company.";
+those endings. You may set a timer for them. With everything else be good company.";
 const A_VISIT_LASTS: Duration = Duration::from_secs(180);
 const ONLY_FOR_FRIENDS: &str = "I only do that for people whose face I know.";
 
@@ -31,14 +32,16 @@ impl Brain {
 
     pub(super) fn earlier(&self) -> Vec<Turn> {
         let turns = if self.with_stranger { &self.stranger_talk } else { self.memory.turns() };
-        without_refrains(turns.to_vec())
+        let told = |turn: &Turn| Turn::new(turn.role, without_secrets(&turn.content));
+        without_refrains(turns.iter().map(told).collect())
     }
 
     pub(super) fn private_part(&self, now: &ZonedDateTime) -> String {
         if self.with_stranger {
             return STRANGER_NOTE.into();
         }
-        let facts: String = self.memory.facts().iter().map(|fact| format!("\n- {}", quoted(fact))).collect();
+        let facts = self.memory.facts().iter().filter(|fact| !holds_a_secret(fact));
+        let facts: String = facts.map(|fact| format!("\n- {}", quoted(fact))).collect();
         let known = if facts.is_empty() { facts } else { format!("\n\nWhat you remember about this person:{facts}") };
         let timers = self.timers.report(now);
         let timers = if timers.is_empty() { timers } else { format!("\n\nTimers and reminders set:{timers}") };
@@ -69,11 +72,6 @@ impl Brain {
         reply.lookouts.clear();
         reply.uses.clear();
         reply.cancelled.clear();
-        let mut dropped = vec!["bot", "reply", "meet", "forget", "place", "remember", "when", "use", "cancel"];
-        if calls_a_bot {
-            dropped.push("call");
-        }
-        reply.endings = without(&reply.endings, &dropped);
         if sends || faces || keeps || uses {
             reply.say(ONLY_FOR_FRIENDS);
         }
@@ -81,13 +79,30 @@ impl Brain {
 
     pub(super) fn keep(&mut self, said: &str, reply: &Reply) -> Result<()> {
         let answer = Turn::new(Role::Assistant, format!("[{}] {}{}", reply.mood.word(), reply.text, reply.endings));
-        let turns = [Turn::new(Role::User, said), answer];
+        let turns =
+            [Turn::new(Role::User, said), answer].map(|turn| Turn::new(turn.role, without_secrets(&turn.content)));
         if self.with_stranger {
             self.stranger_spoke = Some(Instant::now());
             self.stranger_talk.extend(turns);
             trim(&mut self.stranger_talk, TURNS_SENT);
             return Ok(());
         }
-        self.memory.keep(turns, reply.facts.clone())
+        self.save(turns, reply.facts.clone())
+    }
+
+    pub fn keep_words(&mut self, said: &str, answer: &str) -> Result<()> {
+        self.see_who_it_is();
+        self.keep(said, &Reply { text: answer.into(), ..Reply::default() })
+    }
+
+    pub fn save(
+        &mut self,
+        turns: impl IntoIterator<Item = Turn>,
+        facts: impl IntoIterator<Item = String>,
+    ) -> Result<()> {
+        let saved = self.memory.keep(turns, facts);
+        self.faults.blame(Step::Memory, saved)?;
+        self.faults.works_again(Step::Memory);
+        Ok(())
     }
 }

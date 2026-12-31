@@ -3,12 +3,29 @@ use crate::{Plain, store};
 use anyhow::Result;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 const VOLUME: &str = "volume";
 const WATCHING: &str = "watching";
+const CLOCK: &str = "clock";
 const QUIETEST: u8 = 10;
 
+#[derive(Clone, Default)]
+pub struct Clock(Arc<AtomicBool>);
+
+impl Clock {
+    pub fn is_twelve_hour(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+
+    pub fn style(&self) -> &'static str {
+        if self.is_twelve_hour() { "%-I:%M %p" } else { "%H:%M" }
+    }
+}
+
 pub struct Dials {
+    pub clock: Clock,
     path: PathBuf,
     name: String,
     usual: [(&'static str, u8); 3],
@@ -28,7 +45,10 @@ fn moved(from: u8, value: &str) -> Option<u8> {
 impl Dials {
     pub fn open(path: PathBuf, character: &Character) -> Result<Self> {
         let usual = [(VOLUME, 100), ("humor", character.humor), ("honesty", character.honesty)];
-        Ok(Self { changed: store::load(&path)?, path, name: character.name.clone(), usual })
+        let changed: BTreeMap<String, u8> = store::load(&path)?;
+        let clock = Clock::default();
+        clock.0.store(changed.get(CLOCK) == Some(&12), Ordering::Relaxed);
+        Ok(Self { clock, changed, path, name: character.name.clone(), usual })
     }
 
     fn place(&self, dial: &str) -> String {
@@ -51,8 +71,22 @@ impl Dials {
         store::update(&self.path, &mut self.changed, |changed| changed.insert(WATCHING.into(), on.into())).map(drop)
     }
 
+    fn tell_time(&mut self, hours: &str) -> Result<()> {
+        let hours = match hours.trim() {
+            "12" => 12,
+            "24" => 24,
+            _ => return Err(Plain::error("I know the 12-hour clock and the 24-hour clock.")),
+        };
+        store::update(&self.path, &mut self.changed, |changed| changed.insert(CLOCK.into(), hours))?;
+        self.clock.0.store(hours == 12, Ordering::Relaxed);
+        Ok(())
+    }
+
     pub fn set(&mut self, dial: &str, value: &str) -> Result<()> {
         let dial = dial.trim().to_lowercase();
+        if dial == CLOCK {
+            return self.tell_time(value);
+        }
         let known = self.usual.iter().find(|(name, _)| *name == dial);
         let value = known.and_then(|(name, usual)| moved(self.value(name, *usual), value));
         let Some(value) = value else {
@@ -66,12 +100,14 @@ impl Dials {
         let humor =
             self.usual.iter().find(|(name, _)| *name == "humor").map_or(0, |(name, usual)| self.value(name, *usual));
         match humor {
-            0 => "At this humor you never joke: plain facts only.",
+            0 => {
+                "At this humor you never joke, tease, boast or give a comeback, not even when teased: agree or answer in plain facts."
+            }
             1..=30 => "At this humor a joke is rare and small.",
             31..=69 => "At this humor you joke now and then.",
             70..=89 => "At this humor most answers have a dry tease in them.",
             _ => {
-                "At this humor every single answer has a real joke in it, absurd and over the top, next to the true answer."
+                "At this humor every single answer has a whole absurd joke in it, over the top, with a punch line, after the true answer. A funny comparison is not enough."
             }
         }
     }
@@ -121,6 +157,24 @@ mod tests {
         assert!(!open("Clank").watching() && !open("Juno").watching());
         open("Clank").watch(true).unwrap();
         assert!(open("Clank").watching());
+    }
+
+    #[test]
+    fn he_tells_the_time_the_way_he_was_asked_to_even_after_a_restart() {
+        let folder = tempfile::tempdir().unwrap();
+        let open = |name: &str| Dials::open(folder.path().join("dials.json"), &character(name)).unwrap();
+        let shown = |dials: &Dials| {
+            [(0, 5), (13, 45)]
+                .map(|(hour, minute)| jiff::civil::time(hour, minute, 0, 0).strftime(dials.clock.style()).to_string())
+        };
+        let mut dials = open("Clank");
+        let screen = dials.clock.clone();
+        assert_eq!(shown(&dials), ["00:05", "13:45"]);
+        dials.set("Clock", " 12 ").unwrap();
+        assert!(screen.is_twelve_hour() && dials.set("clock", "13").is_err());
+        assert_eq!(shown(&open("Juno")), ["12:05 AM", "1:45 PM"]);
+        dials.set("clock", "24").unwrap();
+        assert_eq!(shown(&open("Clank")), ["00:05", "13:45"]);
     }
 
     #[test]

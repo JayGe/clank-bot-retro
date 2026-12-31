@@ -1,15 +1,18 @@
 use crate::Plain;
-use crate::audio::ears::{Ears, Whisper};
+use crate::audio::ears::{Ears, Listener};
 use crate::audio::name::Spotter;
 use crate::audio::sound::{Microphone, chime, loudness};
 use crate::audio::voice::{Speaker, Voice};
 use crate::brain::ai::Ais;
 use crate::character::Character;
 use crate::config::{Config, Provider};
+use crate::faults::Faults;
 use crate::sight::camera::{Camera, Lens};
 use crate::sight::faces::{Faces, Frame};
 use crate::sight::people::People;
 use crate::sight::watch::{Knowledge, Sight, Watcher, Witness};
+use crate::skills;
+use crate::speech::quoted;
 use anyhow::Result;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -41,7 +44,7 @@ fn talking(config: &Config) -> Result<String> {
 
 fn hearing(config: &Config) -> Result<String> {
     let name = Character::load(config)?.name;
-    Whisper::new(config, &name).load()?;
+    Listener::new(config, &name).load()?;
     Spotter::new(&name)?;
     Ok(format!("speech model ready, and he knows the sound of \"Hey {name}\""))
 }
@@ -66,13 +69,18 @@ fn vision(config: &Config) -> Result<String> {
     Ok(format!("a look for faces takes {face} ms, for hands {hand} ms and for things {things} ms"))
 }
 
-struct Aloud;
+struct Aloud {
+    talker: bool,
+}
 
 impl Witness for Aloud {
     fn saw(&self, sight: Sight) {
         match sight {
             Sight::Face(Some((left, up))) => println!("a face, {left:.0} degrees left and {up:.0} up"),
             Sight::Face(None) => println!("no face"),
+            Sight::Talker(Some((left, _))) => println!("talking: the face {left:.0} degrees left"),
+            Sight::Talker(None) if self.talker => println!("talking: nobody he is sure of"),
+            Sight::Talker(None) => {}
             Sight::Who(name) => println!("this is {}", name.as_deref().unwrap_or("nobody he knows")),
             Sight::Hand(hand) => {
                 let shape = hand.shown.map_or("no sign he knows".into(), |shown| format!("{shown:?}"));
@@ -88,7 +96,11 @@ impl Witness for Aloud {
     }
 
     fn talking(&self) -> bool {
-        false
+        self.talker
+    }
+
+    fn hears_a_voice(&self) -> bool {
+        self.talker
     }
 
     fn facing(&self) -> f32 {
@@ -99,11 +111,11 @@ impl Witness for Aloud {
     }
 }
 
-pub fn see(config: &Config) -> Result<()> {
+pub fn see(config: &Config, talker: bool) -> Result<()> {
     println!("The first time takes a minute, to fetch what he needs to recognize things.");
     let knowledge = Arc::new(OnceLock::from(Knowledge::load(&config.data("models/vision"))?));
     let people = Arc::new(Mutex::new(People::open(config.data("people.json"))?));
-    let mut watcher = Watcher::new(knowledge, people, Arc::new(Aloud))?;
+    let mut watcher = Watcher::new(knowledge, people, Arc::new(Aloud { talker }), talker)?;
     for picture in (Lens { flipped: config.camera_flipped }).watch()? {
         watcher.look(&picture, Instant::now())?;
     }
@@ -111,7 +123,7 @@ pub fn see(config: &Config) -> Result<()> {
 }
 
 fn motors(config: &Config) -> Result<String> {
-    let found = crate::neck::motors::find(config.motors_port.as_deref())
+    let found = crate::neck::motors::find(config.motors_port.as_deref(), &Faults::default())
         .map(|_| "board found; run clank motors try to move the head".into());
     found.ok_or_else(|| Plain::error("No motor board. Check its USB cable, and that Clank's program is on it."))
 }
@@ -158,6 +170,17 @@ fn line(name: &str, result: Result<String>) -> String {
     }
 }
 
+pub fn skills(config: &Config) {
+    let found = skills::find(&config.home);
+    if found.is_empty() {
+        println!("No skills yet. docs/skills.md shows how to add one.");
+    }
+    for one in found {
+        let folder = quoted(&one.folder);
+        println!("{}", line(&format!("Skill {folder}"), one.skill.map(|skill| quoted(&skill.description))));
+    }
+}
+
 pub fn run(config: &Config) {
     if cfg!(target_os = "linux") {
         println!("{}", line("Raspberry Pi", computer()));
@@ -172,6 +195,7 @@ pub fn run(config: &Config) {
         println!("{}", line(&name, answer));
     }
     println!("{}", line("Grok Bots", bots(config)));
+    skills(config);
 }
 
 #[cfg(test)]

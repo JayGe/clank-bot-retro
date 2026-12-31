@@ -1,0 +1,15 @@
+# Changed for Clank: shorter, and warnings about unused code are off.
+[package]
+name = "tinyasr"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/dkaraush/tinyasr"
+publish = false
+
+[features]
+default = ["std"]
+std = []
+
+[lints.rust]
+dead_code = "allow"

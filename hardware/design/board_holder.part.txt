@@ -15,5 +15,5 @@ part "Sound board holder" {
   sketch fh on xy(20 mm) { c = repeat(circle(d: 7.6 mm), at: [[32 mm, -22 mm], [32 mm, 2 mm]]) }
   screws = cut(fh)
   frame origin = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
-  frame print_bed = place(origin: [27.6 mm, 0, 30 mm], z: [1, 0, 0], x: [0, 1, 0])
+  frame print_bed = place(origin: [32 mm, -10 mm, 15.5 mm], z: [0, 0, -1], x: [1, 0, 0])
 }

@@ -1,36 +1,51 @@
 # Talk to him
 
-Say "Hey Clank" and carry on. He listens a few seconds more after each answer.
+The first time he sees you, or when you call him by name, he introduces himself. He asks your name, whether he may learn
+your face, your town, and how funny he should be, then tells you how to use him. Answer "skip" to any question.
+
+After that, say "Hey Clank" and carry on. He listens a few seconds more after each answer.
 
 | Say | What happens |
 |---|---|
 | "Hey Clank, what's on my desk?" | He takes a photo, shows it and answers |
+| "Show me around." | He introduces himself again and asks the same questions |
 | "Hey Clank, stop." | His name interrupts him while he talks |
 | "Remind me at three to call the dentist." | Timers ring without internet, and survive a restart |
 | "Set your humor to 60." | So do honesty and volume, from 0 to 100. At 0 he never jokes, at 100 every answer has one. A nod to TARS |
 | "Be 60 percent funnier." | He goes up from where he is. "A bit less honest" works too |
+| "Use the 12-hour clock." | He shows and says 1:45 PM instead of 13:45. "Use the 24-hour clock" changes it back. "American time" and "military time" work too |
 | "I live in Portland, Oregon." | From then on the weather is on his screen, next to the time |
+| "How many of these pills can I take?" | He gives no amounts of medicine. He points you to the package, a pharmacist or a doctor, and to emergency services or poison control if someone took too much |
+| "Remember my password." | He keeps no passwords, PINs or codes |
 | "Will it rain tomorrow?" | He knows today and tomorrow where you live, and today anywhere else |
 | "Switch to Claude." | Or to Grok or ChatGPT. He stays himself, with the same voice and memories |
 | "Ask ChatGPT if tea is better than coffee." | He passes on its answer |
 | "Put me through to Claude." | You talk to that AI itself, until you say "goodbye" |
-| "Remember my face, I'm Sam." | Look at him for a few seconds. From then on he greets you by name, and tells strangers nothing about you. "Forget Sam" undoes it |
+| "Remember my face, I'm Sam." | Without a name, he asks for one. Look at him for about five seconds and turn your head a little. From then on he greets you by name, and tells strangers nothing about you. "Forget Sam" undoes it. A name stays with its face, so nobody else can become Sam before that. "Forget all faces" needs your yes first |
 | "This is Alex. Remember this face as Alex." | Ask while he sees you, then let Alex sit in front of him alone. Strangers can't introduce themselves |
 | "Where did I leave my phone?" | He says where he last saw it, and when |
 | "Tell me when my print is done." | He watches until the machine has stopped moving for a minute, then says so. Point his camera at it |
 | "Watch my print." | He says when it is done, and also when it turns to spaghetti. Point his camera at it, so that the print fills much of the picture. He looks every 20 seconds and speaks up after a few minutes of bad looks. In 140 test pictures of one printer he recognized 51 of 69 failures and raised no false alarm, so he can miss one. He can't stop the printer |
 | "Tell me when Sam comes in." | Or when anyone comes or goes, or when a cup or a cat appears or disappears |
 | "Stop watching me." | He stops noticing people, until you ask him to watch again |
+| "I'm stuck." | He asks you one question at a time until you find the answer. That is [a skill](skills.md), and you can add more |
+| "Flip a coin." | Heads or tails, by a real random number and not by the AI. His eyes land the way he says. Say his name again to flip once more |
+| "What do you do when you're bored?" | He shows you |
+| "Play Pong.", "Hit the corner." | He plays with his own eyes, and you watch. One try in three goes right into the corner |
+| "I have a feature request." | He asks what it should do, reads it back and, after your yes, gives it to [your coding agent](coding-agent.md) |
 | "Good night." | He sleeps, shows the time and keeps your messages until you talk to him |
 | "Turn yourself off", then "yes" | He shuts down |
 
 Your Grok Bots work the same way: [connect one](grok-bots.md). So do your lamps: [connect your home](smart-home.md). He can also use
-[other gadgets, and chat with another Clank](gadgets.md).
+[other gadgets, and chat with another Clank](gadgets.md), and [learn new skills](skills.md).
 
 ## When nobody is talking
 
 He looks around now and then. When you sit down he turns to you, and if you were gone for half an hour he has something
-to say about it. The first time each morning he says good morning, by name if he knows your face, with the weather. Left alone for a while, he gets sleepy. A greeting never switches the microphone on.
+to say about it. The first time each morning he says good morning, by name if he knows your face, with the weather. After 15 minutes without anyone he nods off, and
+every few minutes he plays a short game with his own eyes. Come back quietly and you may catch him. He stops at once for his
+name, a face, a touch, a message, a timer or a fault. He plays only while his camera is watching: without it, he can't know
+that you are gone. He also has a few secrets. A greeting never switches the microphone on, except the first time: he introduces himself, and listens to your answers.
 
 ## With your hands
 
@@ -57,7 +72,18 @@ To try the noticing on a Mac, start him with its camera:
 CLANK_NOTICE=on cargo run --release
 ```
 
-`CLANK_LIVELY=off` keeps his head still between talks.
+`CLANK_LIVELY=off` keeps his head still between talks, and he plays no games on his own.
+
+## When several people talk to him
+
+He looks at the nearest face. With `CLANK_FIND_TALKER=on` in `.env` he looks at the one who is talking: while he hears a
+voice, he compares how much each mouth moves. It takes him one to three seconds to choose, and until then he looks at the
+nearest face. Then he stays with that person until someone else clearly talks, someone comes or goes, or the talk ends. He
+compares only people within about a meter. On a Mac, set `CLANK_FOLLOW=on` too.
+
+This is off because it was tried only on drawn faces, not on people. Try it with a friend first: run
+`target/release/clank see talker`, sit side by side about a meter away, and take turns talking. It uses only the camera, so
+it judges the mouths even in silence.
 
 ## Buttons and keys
 
@@ -65,7 +91,7 @@ CLANK_NOTICE=on cargo run --release
 |---|---|
 | Press the button | Talk. Press again to finish early, or to interrupt |
 | Hold the button | Microphone and watching off or on |
-| Touch the screen | Put a card away. Otherwise the same as the button |
+| Touch the screen | Put a card or a guilty look away. Otherwise the same as the button |
 
 | On a Mac | What it does |
 |---|---|

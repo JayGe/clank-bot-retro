@@ -1,3 +1,4 @@
+use crate::faults::{Faults, Step};
 use crate::{Plain, lock, store, web};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -98,6 +99,10 @@ pub struct Weather {
     seen: Mutex<Option<(Instant, Sky)>>,
 }
 
+fn offline() -> Plain {
+    Plain { words: "But I can't reach the weather service.".into(), refusal: false }
+}
+
 impl Weather {
     pub fn open(path: PathBuf, fetch: Fetch) -> Result<Self> {
         Ok(Self { place: Mutex::new(store::load(&path)?), path, fetch, seen: Mutex::default() })
@@ -118,7 +123,7 @@ impl Weather {
         let (name, region) = town.split_once(',').unwrap_or((town, ""));
         let (name, region) = (name.trim(), region.trim().to_lowercase());
         let asked = [("name", name.to_owned()), ("count", "10".into())];
-        let found = (self.fetch)(TOWNS, &asked).context(Plain("But I can't reach the weather service.".into()))?;
+        let found = (self.fetch)(TOWNS, &asked).context(offline())?;
         let towns = found["results"].as_array().map(Vec::as_slice).unwrap_or_default();
         let there = |town: &&Value| {
             let parts = ["admin1", "country", "country_code"].map(|part| town[part].as_str().unwrap_or_default());
@@ -151,7 +156,7 @@ impl Weather {
             ("timezone", "auto".into()),
             ("temperature_unit", if place.fahrenheit { "fahrenheit" } else { "celsius" }.into()),
         ];
-        let answer = (self.fetch)(FORECAST, &asked).context(Plain("But I can't reach the weather service.".into()))?;
+        let answer = (self.fetch)(FORECAST, &asked).context(offline())?;
         Sky::read(&answer)
     }
 
@@ -168,12 +173,10 @@ impl Weather {
         Ok(())
     }
 
-    pub fn follow(weather: Arc<Self>) {
+    pub fn follow(weather: Arc<Self>, faults: Faults) {
         std::thread::spawn(move || {
             loop {
-                if let Err(problem) = weather.refresh() {
-                    eprintln!("the weather: {problem:#}");
-                }
+                let _ = faults.check(Step::Weather, weather.refresh());
                 std::thread::park_timeout(EVERY);
             }
         });

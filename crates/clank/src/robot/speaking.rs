@@ -1,10 +1,12 @@
-use crate::Plain;
 use crate::audio::sound::chime;
+use crate::faults::Step;
 use crate::robot::Robot;
 use crate::robot::answering::Mouth;
-use crate::state::{Card, Mood, Phase, Sender};
+use crate::state::{Card, Mood, Phase, Rest, Sender};
+use crate::{Plain, lock};
 use anyhow::Result;
 use std::sync::atomic::Ordering;
+use std::time::Instant;
 
 const RINGS: usize = 3;
 
@@ -31,6 +33,17 @@ impl Robot {
         let words = words.unwrap_or_else(|| "Something went wrong. Please try again.".into());
         self.shared.change(|view| (view.caption, view.mood) = (words.clone(), Mood::Sad));
         self.speak(&words, &words);
+    }
+
+    pub(super) fn own_up(&mut self) {
+        let passed = self.mind.guilt_passed();
+        let mut view = lock(&self.shared.view);
+        let free = view.rest == Rest::Awake && !view.muted && view.card.is_none() && view.line.is_none();
+        view.guilt.take_if(|_| passed || !free);
+        if free && view.guilt.is_none() {
+            view.guilt = self.shared.faults.next();
+            self.mind.guilty = view.guilt.map(|_| Instant::now());
+        }
     }
 
     pub(super) fn greet(&mut self, name: Option<&str>) {
@@ -66,16 +79,13 @@ impl Robot {
         if !self.chimes {
             return;
         }
-        let volume = self.brain.dials.volume();
         // The retro TV hears the chime too, even when there is no speaker.
         let bridge = self.shared.tv_audio.lock().ok().and_then(|slot| slot.clone());
         if let Some(bridge) = &bridge {
             let _ = bridge.speech(&crate::audio::sound::chime_sound(rising), crate::audio::sound::CHIME_RATE);
             return;
         }
-        if let Err(problem) = chime(rising, volume) {
-            eprintln!("Clank couldn't chime: {problem:#}");
-        }
+        let _ = self.shared.faults.blame(Step::Speaking, chime(rising, self.brain.dials.volume()));
     }
 
     pub(super) fn speak(&mut self, shown: &str, spoken: &str) {
@@ -92,8 +102,7 @@ impl Robot {
     }
 
     pub(super) fn could_not_speak(&self, said: Result<()>, words: &str) {
-        let Err(problem) = said else { return };
-        eprintln!("Clank couldn't speak: {problem:#}");
+        let Err(problem) = self.shared.faults.check(Step::Speaking, said) else { return };
         let why = problem.downcast_ref::<Plain>().map_or("I can't speak right now.".into(), Plain::to_string);
         self.shared.change(|view| view.caption = format!("{why} {}", crate::speech::plain(words)));
     }

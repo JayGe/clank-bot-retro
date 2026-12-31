@@ -8,10 +8,10 @@
  ],
  "partMaterial": "PETG",
  "madeFor": {
-  "loads": "source=d15i2b6n2166136261;axis=z;parts=1y3aj,2,0 3fw3c,1,0 3iv3f,1,0 4h9r5,2,0 4w1e5,1,0 5jfcp,1,0 5rfqv,1,0 68b82,1,0 7n5jg,1,1 7w25x,1,0 7zqun,1,0 8cu45,1,0 8emjx,1,0 95ms9,1,0 9eam6,1,0 9hms5,1,0 bf5kq,1,0 dpie6,1,0 ea5cc,1,0 fh292,1,0 fhvl6,1,0 h9h11,1,0 ho8i0,1,0 j8fjx,1,0 jhkbs,1,0 kmz3l,1,0 lfana,1,0 lv3ba,1,0 mcldb,1,0 mza8f,1,0 n8fkq,1,0 npji3,1,0 pq8m1,1,0 qb1be,1,0 qjbko,1,0 rzihj,1,1 smck0,1,0 sp0ji,1,0 syq3g,1,0 taaaw,1,0 thgpi,1,0 tl2xe,1,1 tp2r7,1,1 wno8o,1,1 woi1s,1,0 xgxvq,1,0 z1fot,1,0 zgtm3,1,0;7n5jg:contact=-58.9,59,-58.9,59 -59,59,-59,59 2.5,12.8,8.7,12.8;rzihj:contact=-58.9,59,-50,50 -59,59,-40,44 2.5,12.8,5,12.8;tl2xe:contact=-58.9,59,-58.9,59 -59,59,-59,59 2.5,12.8,6.9,8.6;tp2r7:contact=-58.9,59,-49.5,49.5 -59,59,-49.5,49.5 2.5,12.8,12.8,12.8;wno8o:contact=-58.9,59,-53.3,53.3 -59,59,-53.3,53.3 2.5,12.8,2.5,2.5;steel.mass @ steel.mass:g1:392 @ steel.mass=392;rzihj:layout=8400,0,0,2,8.9,117.9,118,10.3;making=5pddvb;weighed=1namu1a,qhhciq;#=vjbheb",
-  "touches": "0=1;0:rzihj=1;1=1;1:rzihj=1;2=0.4;2:rzihj=0.4;3=1;3:rzihj=1;4=0.82;4:rzihj=0.82",
+  "loads": "source=d1u6xudw2166136261;axis=z;parts=1y3aj,2,0 3fw3c,1,0 3iv3f,1,0 4h9r5,2,0 4w1e5,1,0 5jfcp,1,0 5rfqv,1,0 68b82,1,0 7n5jg,1,1 7w25x,1,0 7zqun,1,0 8cu45,1,0 8emjx,1,0 95ms9,1,0 9eam6,1,0 9hms5,1,0 bf5kq,1,0 dpie6,1,0 ea5cc,1,0 fh292,1,0 fhvl6,1,0 h92gu,4,0 h9h11,1,0 ho8i0,1,0 j8fjx,1,0 jhkbs,1,0 kmz3l,1,0 lfana,1,0 lv3ba,1,0 mcldb,1,0 mza8f,1,0 n8fkq,1,0 npji3,1,0 pq8m1,1,0 qb1be,1,0 qjbko,1,0 rzihj,1,1 smck0,1,0 syq3g,1,0 taaaw,1,0 thgpi,1,0 tl2xe,1,1 tp2r7,1,1 wno8o,1,1 woi1s,1,0 xgxvq,1,0 yh4c1,1,0 z1fot,1,0 zgtm3,1,0;7n5jg:contact=-58.9,59,-58.9,59 -59,59,-59,59 2.5,12.8,8.7,12.8;rzihj:contact=-58.9,59,-50,50 -59,59,-40,44 2.5,12.8,5,12.8;tl2xe:contact=-58.9,59,-58.9,59 -59,59,-59,59 2.5,12.8,6.9,8.6;tp2r7:contact=-58.9,59,-49.5,49.5 -59,59,-49.5,49.5 2.5,12.8,12.8,12.8;wno8o:contact=-58.9,59,-53.3,53.3 -59,59,-53.3,53.3 2.5,12.8,2.5,2.5;steel.mass @ steel.mass:g1:392 @ steel.mass=392;rzihj:layout=8400,0,0,2,8.9,117.9,118,10.3;making=5pddvb;weighed=1namu1a,qhhciq;#=10noeec",
+  "touches": "0=1;0:rzihj=1;1=0.99;1:rzihj=0.99;2=0.5;2:rzihj=0.5;3=1;3:rzihj=1;4=0.82;4:rzihj=0.82",
   "strength": "formed=",
-  "answer": "source=d15i2b6n2166136261;axis=z;solid=2320586849;strength=1992936553;up=[0,0,1];asked=2710321008;seconds=7"
+  "answer": "source=d1u6xudw2166136261;axis=z;solid=1498440245;strength=1992936553;up=[0,0,1];asked=1036716880;seconds=9"
  },
  "partBox": [
   [-59,-59,2.5],
@@ -24,25 +24,29 @@
   {
    "name": "Screw 1",
    "faces": [
-    "sinks flat [0,0,-1] from [34.38,34.38,5.1] to [40.58,40.58,5.1] 0t7z-seke-56-ziyr-5qrj-@eej1"
+    "sinks flat [0,0,-1] from [34.45,39.13,5.1] to [40.51,40.93,5.1] 0t7z-ukzo-70-1afw-9r1w-@eej1",
+    "sinks flat [0,0,-1] from [34.45,34.03,5.1] to [40.51,35.83,5.1] 0t7z-lawa-70-5g3f-5hn3-@eej1"
    ]
   },
   {
    "name": "Screw 2",
    "faces": [
-    "sinks flat [0,0,-1] from [-35.73,38.66,5.1] to [-29.53,44.87,5.1] 0t7z-u0wb-56-aspk-8rbu-@eej1"
+    "sinks flat [0,0,-1] from [-35.66,43.41,5.1] to [-29.6,45.22,5.1] 0t7z-cbij-70-9r1w-5g3f-@eej1",
+    "sinks flat [0,0,-1] from [-35.66,38.31,5.1] to [-29.6,40.12,5.1] 0t7z-ji8h-70-vgvb-5g3f-@eej1"
    ]
   },
   {
    "name": "Screw 3",
    "faces": [
-    "sinks flat [0,0,-1] from [-35.73,-44.87,5.1] to [-29.53,-38.66,5.1] 0t7z-lbb2-56-5qrj-ziyr-@eej1"
+    "sinks flat [0,0,-1] from [-35.66,-40.12,5.1] to [-29.6,-38.31,5.1] 0t7z-9zj8-70-ipeu-jp5o-@eej1",
+    "sinks flat [0,0,-1] from [-35.66,-45.22,5.1] to [-29.6,-43.41,5.1] 0t7z-jq2y-70-7y6d-jp5o-@eej1"
    ]
   },
   {
    "name": "Screw 4",
    "faces": [
-    "sinks flat [0,0,-1] from [34.38,-40.58,5.1] to [40.58,-34.38,5.1] 0t7z-x26j-56-8rbu-aspk-@eej1"
+    "sinks flat [0,0,-1] from [34.45,-35.83,5.1] to [40.51,-34.03,5.1] 0t7z-fu5n-70-jp5o-1afw-@eej1",
+    "sinks flat [0,0,-1] from [34.45,-40.93,5.1] to [40.51,-39.13,5.1] 0t7z-h12p-70-5hn3-7y6d-@eej1"
    ]
   }
  ],
@@ -50,7 +54,7 @@
   {
    "name": "Steel and a knock",
    "faces": [
-    "tray flat [0,0,1] from [-57,-56.98,4.9] to [57,56.98,4.9] 0t7z-8hy7-75-jsjp-mu49-@qf7j"
+    "tray flat [0,0,1] from [-57,-56.99,4.9] to [57,56.99,4.9] 0t7z-8hy7-75-jsjp-mu49-@qf7j"
    ],
    "force": [0,0,"-50 N"]
   }

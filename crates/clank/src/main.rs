@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use clank::audio::ears::Whisper;
+use clank::audio::ears::Listener;
 use clank::audio::voice::Speaker;
 use clank::bots::connect;
 use clank::bots::link::{self, Door, Note};
@@ -8,15 +8,16 @@ use clank::brain::Brain;
 use clank::brain::ai::Ais;
 use clank::character::Character;
 use clank::config::{Config, HOME};
-use clank::face::{remote, retro, window};
+use clank::face::{Face, remote, retro, window};
 use clank::friends::Friends;
 use clank::gadgets::Gadgets;
 use clank::house::House;
 use clank::neck::motors;
 use clank::robot::{Eyes, Mind, Robot, Shared};
 use clank::sight::camera::{Camera, Lens, to_jpeg};
+use clank::skills::Skills;
 use clank::weather::Weather;
-use clank::{checkup, store, visitors};
+use clank::{checkup, coder, store, visitors};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::{Arc, mpsc::RecvTimeoutError, mpsc::channel};
@@ -30,16 +31,19 @@ clank ask WORDS                 ask one question in text
 clank notify TITLE TEXT [loud]  show a card on a running Clank
 clank check                     test every part, one by one
 clank see                       print what he sees, until you press Control-C
+clank see talker                print whose mouth is moving, to try CLANK_FIND_TALKER
 clank motors try                move the head a little each way and watch the button
 clank motors update             get the motor board ready for a new program
 clank connect NAME              connect one of your Grok Bots, step by step
 clank bots                      list your Grok Bots and their jobs
 clank bots try NAME             send a Bot a harmless test job
 clank gadgets                   list your gadgets and what they offer
+clank skills                    list your skills, and say what is wrong with one
 clank friends                   show how another robot can chat with this one
 clank phone                     show your iPhone's notifications, on the robot
 clank screen                    show the address for a phone as his screen
-clank link                      open a public address so Bots can answer, until you press Control-C";
+clank link                      open a public address so Bots can answer, until you press Control-C
+clank coder                     run your coding agent for him, on the computer with your code";
 
 fn bots(config: &Config) -> Result<Arc<Bots>> {
     let home = config.home.clone();
@@ -53,6 +57,7 @@ fn brain(config: &Config, bots: Arc<Bots>) -> Result<Brain> {
     brain.house = House::new(config.house.clone());
     brain.gadgets = Arc::new(Gadgets::from_links(&config.gadgets));
     brain.friends = Friends::from_links(&config.friends);
+    brain.skills = Skills::load(&config.home);
     Ok(brain)
 }
 
@@ -63,7 +68,7 @@ fn lens(config: &Config) -> Lens {
 fn start(config: &Config, whole_robot: bool) -> Result<()> {
     let (events, waiting) = channel();
     let bots = bots(config)?;
-    let brain = brain(config, bots.clone())?;
+    let mut brain = brain(config, bots.clone())?;
     let character = brain.character.clone();
     println!(
         "{} is using {}. Ready to use: {}. Bots: {}.",
@@ -73,16 +78,18 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
         listed(&bots)
     );
     let shared = Arc::new(Shared::new(bots, events.clone()));
+    brain.faults = shared.faults.clone();
     let _ = shared.weather.set(brain.weather.clone());
-    Weather::follow(brain.weather.clone());
-    Gadgets::follow(brain.gadgets.clone());
+    let _ = shared.clock.set(brain.dials.clock.clone());
+    Weather::follow(brain.weather.clone(), shared.faults.clone());
+    Gadgets::follow(brain.gadgets.clone(), shared.faults.clone());
     let key = store::secret(&config.data("link-key.txt"))?;
     let mut doors = vec![
         Door::private(config.port, link::for_this_computer(shared.clone())),
         Door::private(config.link_port, link::for_bots(shared.clone(), &key)),
     ];
     if config.phone_screen {
-        let routes = remote::routes(shared.clone(), character.color, &screen_key(config)?)?;
+        let routes = remote::routes(shared.clone(), Face::new(character.color, config.lively), &screen_key(config)?)?;
         doors.push(Door::for_the_home(config.phone_port, routes));
     }
     if config.visitors {
@@ -91,10 +98,7 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
     }
     let doors = link::serve(doors)?;
     show_phone(&doors, &shared, &character.name);
-    if config.wake {
-        shared.change(|view| view.wake = Some(character.name.clone()));
-    }
-    let eyes = Eyes::new(Box::new(lens(config)), shared.clone(), &config.data(""))?;
+    let eyes = Eyes::new(Box::new(lens(config)), shared.clone(), &config.data(""), config.finds_talker)?;
     if config.notice {
         eyes.learn(config.data("models/vision"));
     }
@@ -106,7 +110,7 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
     speaker.share_bridge(voice_slot.clone());
     let robot = Robot {
         brain,
-        ears: Box::new(Whisper::new(config, &character.name)),
+        ears: Box::new(Listener::new(config, &character.name)),
         voice: Box::new(speaker),
         eyes,
         shared: shared.clone(),
@@ -176,7 +180,7 @@ fn listed(bots: &Bots) -> String {
 
 fn ask(config: &Config, words: &str) -> Result<()> {
     let mut brain = brain(config, bots(config)?)?;
-    brain.gadgets.look();
+    brain.gadgets.look(&brain.faults);
     let reply = brain.answer(words, || to_jpeg(&lens(config).photo()?))?;
     println!("[{}] {}", reply.mood.word(), reply.text);
     Ok(())
@@ -242,7 +246,8 @@ fn main() -> Result<()> {
             checkup::run(&config);
             Ok(())
         }
-        ["see"] => checkup::see(&config),
+        ["see"] => checkup::see(&config, false),
+        ["see", "talker"] => checkup::see(&config, true),
         ["motors", "try"] => motors::exercise(config.motors_port.as_deref(), config.neck),
         ["motors", "update"] => motors::prepare_update(config.motors_port.as_deref()),
         ["bots"] => show_bots(&config),
@@ -252,10 +257,15 @@ fn main() -> Result<()> {
             Gadgets::explain(&config.gadgets);
             Ok(())
         }
+        ["skills"] => {
+            checkup::skills(&config);
+            Ok(())
+        }
         ["friends"] => show_friends(&config),
         ["phone"] => pair_phone(&config),
         ["screen"] => show_on_phone(&config),
         ["link"] => open_link(&config),
+        ["coder"] => coder::start(&config),
         _ => {
             println!("{HELP}");
             Ok(())

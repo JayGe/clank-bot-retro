@@ -1,3 +1,4 @@
+use crate::faults::Step;
 use anyhow::Result;
 use serde::{Serialize, de::DeserializeOwned};
 use std::io::{ErrorKind, Write};
@@ -26,7 +27,12 @@ pub fn refresh<T: Serialize + DeserializeOwned + Default>(path: &Path, held: &mu
             let aside = path.with_extension("damaged");
             std::fs::rename(path, &aside)?;
             write_private(path, &serde_json::to_vec_pretty(held)?)?;
-            eprintln!("{} was damaged ({problem}). It is kept as {}.", path.display(), aside.display());
+            eprintln!(
+                "{}: {} was damaged ({problem}). It is kept as {}.",
+                Step::Memory,
+                path.display(),
+                aside.display()
+            );
         }
     }
     Ok(())
@@ -57,6 +63,11 @@ pub fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
     file.write_all(bytes)?;
     file.sync_all()?;
     Ok(std::fs::rename(fresh, path)?)
+}
+
+pub fn random() -> Result<f32> {
+    let bits = getrandom::u32().map_err(|problem| anyhow::anyhow!("no random numbers: {problem}"))?;
+    Ok((bits >> 8) as f32 / (1u32 << 24) as f32)
 }
 
 pub fn random_hex(bytes: usize) -> Result<String> {

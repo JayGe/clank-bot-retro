@@ -10,7 +10,7 @@ part "Fuse tray" {
   tie_ways = cut(t, depth: 100 mm, both: true)
   sketch fh on xy(30 mm) { c = repeat(circle(d: 2.9 mm), at: [[32 mm, -22 mm], [32 mm, 2 mm]]) }
   screws = cut(fh)
-  sketch fs on xy(30 mm) { c = repeat(circle(d: 5.6 mm), at: [[32 mm, -22 mm], [32 mm, 2 mm]]) }
+  sketch fs on xy(30 mm) { c = repeat(circle(d: 6 mm), at: [[32 mm, -22 mm], [32 mm, 2 mm]]) }
   sinks = cut(fs, depth: 10.2 mm)
   frame origin = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
   frame print_bed = place(origin: [38.6 mm, 0, 21.7 mm], z: [0, 0, 1], x: [1, 0, 0])

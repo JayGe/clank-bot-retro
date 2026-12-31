@@ -1,5 +1,6 @@
+use crate::fetch::Remote;
 use crate::sight::faces::Face;
-use crate::sight::net::{Net, Point, Remote, Shape, Turn, colors_first};
+use crate::sight::net::{Net, Point, Shape, Turn, colors_first};
 use crate::{Plain, store};
 use anyhow::Result;
 use image::RgbImage;
@@ -7,16 +8,17 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-const SIDE: u32 = 112;
-const PLACES: [Point; 5] =
+pub const SIDE: u32 = 112;
+pub const PLACES: [Point; 5] =
     [(38.2946, 51.6963), (73.5318, 51.5014), (56.0252, 71.7366), (41.5493, 92.3655), (70.7299, 92.2041)];
 const ALIKE: f32 = 0.4;
 const NEAR_ENOUGH: f32 = 45.0;
 const LOOKS_NEEDED: usize = 6;
+const MOMENTS_APART: Duration = Duration::from_millis(700);
 const PATIENCE: Duration = Duration::from_secs(30);
 const MOST: usize = 30;
 const MODEL: Remote = Remote {
-    page: "face_recognition_sface/resolve/3d7082438a6e4551e840c9b2bb60b71e8da4b524",
+    page: "opencv/face_recognition_sface/resolve/3d7082438a6e4551e840c9b2bb60b71e8da4b524",
     file: "face_recognition_sface_2021dec.onnx",
     fingerprint: "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79",
 };
@@ -55,13 +57,18 @@ struct Known {
 struct Meeting {
     name: String,
     looks: Vec<Look>,
+    known_as: Vec<String>,
+    unlike: usize,
     began: Instant,
+    looked: Option<Instant>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Met {
     Friend(String),
     NoGoodLook(String),
+    Already(String),
+    Taken(String),
 }
 
 pub struct People {
@@ -72,6 +79,10 @@ pub struct People {
 
 fn same(one: &str, other: &str) -> bool {
     one.trim().to_lowercase() == other.trim().to_lowercase()
+}
+
+pub fn name_is_taken(name: &str) -> String {
+    format!("I already know a {name}. {name} can say: forget {name}.")
 }
 
 impl People {
@@ -91,7 +102,14 @@ impl People {
         if self.known.len() >= MOST && !self.known.iter().any(|known| same(&known.name, &name)) {
             return Err(Plain::error("I know too many faces already. Ask me to forget one."));
         }
-        self.meeting = Some(Meeting { name, looks: Vec::new(), began: Instant::now() });
+        self.meeting = Some(Meeting {
+            name,
+            looks: Vec::new(),
+            known_as: Vec::new(),
+            unlike: 0,
+            began: Instant::now(),
+            looked: None,
+        });
         Ok(())
     }
 
@@ -100,10 +118,28 @@ impl People {
     }
 
     pub fn study(&mut self, look: Option<Look>, now: Instant) -> Result<Option<Met>> {
-        let someone_else = look.as_ref().and_then(|look| self.who(look)).map(str::to_owned);
+        let known = look.as_ref().and_then(|look| self.who(look)).map(str::to_owned);
         let Some(meeting) = &mut self.meeting else { return Ok(None) };
-        let look = look.filter(|_| someone_else.is_none_or(|name| same(&name, &meeting.name)));
-        meeting.looks.extend(look);
+        let too_soon = meeting.looked.is_some_and(|last| now.duration_since(last) < MOMENTS_APART);
+        if look.is_some() && too_soon {
+            return Ok(None);
+        }
+        if look.is_some() {
+            meeting.looked = Some(now);
+        }
+        let owner = self.known.iter().find(|one| same(&one.name, &meeting.name));
+        match known {
+            Some(name) if !same(&name, &meeting.name) => meeting.known_as.push(name),
+            None if owner.is_some() => meeting.unlike += usize::from(look.is_some()),
+            _ => meeting.looks.extend(look),
+        }
+        if let Some(owner) = owner.filter(|_| meeting.unlike + meeting.known_as.len() >= LOOKS_NEEDED) {
+            self.meeting = None;
+            return Ok(Some(Met::Taken(owner.name.clone())));
+        }
+        if meeting.known_as.len() >= LOOKS_NEEDED {
+            return Ok(self.meeting.take().and_then(|mut meeting| meeting.known_as.pop()).map(Met::Already));
+        }
         if meeting.looks.len() >= LOOKS_NEEDED {
             let Some(Meeting { name, looks, .. }) = self.meeting.take() else { return Ok(None) };
             let known = Known { name: name.clone(), looks };
@@ -143,6 +179,12 @@ mod tests {
         vec![angle.cos(), angle.sin()]
     }
 
+    fn study(all: &mut People, angle: f32) -> Option<Met> {
+        let start = Instant::now();
+        let moments = (0..LOOKS_NEEDED as u32).map(|moment| start + MOMENTS_APART * moment);
+        moments.map(|now| all.study(Some(look(angle)), now).unwrap()).last().flatten()
+    }
+
     fn people(folder: &tempfile::TempDir) -> People {
         People::open(folder.path().join("people.json")).unwrap()
     }
@@ -154,10 +196,7 @@ mod tests {
         assert_eq!(all.study(Some(look(0.0)), now).unwrap(), None);
         assert_eq!((all.who(&look(0.0)), folder.path().join("people.json").exists()), (None, false));
         all.meet("Sam").unwrap();
-        for _ in 1..LOOKS_NEEDED {
-            assert_eq!(all.study(Some(look(0.1)), now).unwrap(), None);
-        }
-        assert_eq!(all.study(Some(look(0.1)), now).unwrap(), Some(Met::Friend("Sam".into())));
+        assert_eq!(study(&mut all, 0.1), Some(Met::Friend("Sam".into())));
         let again = people(&folder);
         assert_eq!((again.who(&look(0.2)), again.who(&look(1.8))), (Some("Sam"), None));
     }
@@ -167,9 +206,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let mut all = people(&folder);
         all.meet("Sam").unwrap();
-        for _ in 0..LOOKS_NEEDED {
-            all.study(Some(look(0.1)), Instant::now()).unwrap();
-        }
+        study(&mut all, 0.1);
         assert!(all.forget("Alex").is_err());
         all.forget(" sam").unwrap();
         assert_eq!(std::fs::read_to_string(folder.path().join("people.json")).unwrap(), "[]");
@@ -188,14 +225,50 @@ mod tests {
     }
 
     #[test]
-    fn a_face_he_knows_never_gets_a_second_name() {
+    fn he_learns_a_face_from_different_moments_and_not_from_one() {
         let folder = tempfile::tempdir().unwrap();
         let (mut all, now) = (people(&folder), Instant::now());
+        all.meet("Sam").unwrap();
+        for _ in 0..LOOKS_NEEDED * 2 {
+            assert_eq!(all.study(Some(look(0.0)), now).unwrap(), None, "one moment was enough");
+        }
+    }
+
+    #[test]
+    fn he_says_which_name_a_face_already_has() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut all = people(&folder);
+        all.meet("Sam").unwrap();
+        study(&mut all, 0.0);
+        all.meet("Alex").unwrap();
+        assert_eq!(study(&mut all, 0.0), Some(Met::Already("Sam".into())));
+        assert!(!all.is_meeting() && all.names() == ["Sam"]);
+    }
+
+    #[test]
+    fn a_face_he_knows_never_gets_a_second_name() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut all = people(&folder);
         for (name, angle) in [("Sam", 0.0), ("Alex", 0.0), ("Alex", 1.8)] {
             all.meet(name).unwrap();
-            (0..LOOKS_NEEDED).for_each(|_| drop(all.study(Some(look(angle)), now).unwrap()));
+            study(&mut all, angle);
             assert_eq!(all.who(&look(0.0)), Some("Sam"));
         }
         assert_eq!(all.who(&look(1.8)), Some("Alex"));
+    }
+
+    #[test]
+    fn a_new_face_cannot_take_a_name_he_knows() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut all = people(&folder);
+        for (name, angle) in [("Sam", 0.0), ("Kim", 3.0), ("sam ", 1.6), ("Sam", 3.0)] {
+            all.meet(name).unwrap();
+            study(&mut all, angle);
+            assert!(!all.is_meeting());
+        }
+        let who = [0.0, 3.0, 1.6].map(|angle| all.who(&look(angle)).map(str::to_owned));
+        assert_eq!(who, [Some("Sam".into()), Some("Kim".into()), None]);
+        all.meet("Sam").unwrap();
+        assert_eq!(study(&mut all, 0.3), Some(Met::Friend("Sam".into())), "Sam may show his face again");
     }
 }

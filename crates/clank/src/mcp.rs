@@ -1,8 +1,8 @@
 use crate::config::Key;
 use crate::{Plain, web};
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 use rmcp::model::{CallToolRequestParams, CallToolResult, Tool};
-use rmcp::service::{Peer, RoleClient, ServiceExt};
+use rmcp::service::{Peer, RoleClient, ServiceError, ServiceExt};
 use rmcp::transport::StreamableHttpClientTransport;
 use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig;
 use serde_json::{Map, Value};
@@ -62,7 +62,14 @@ impl Line for Server {
 
     fn call(&self, tool: &str, with: Map<String, Value>) -> Result<String> {
         let asked = CallToolRequestParams::new(tool.to_owned()).with_arguments(with);
-        let answer = self.visit(async |server| Ok(server.call_tool(asked).await?))?;
-        if answer.is_error == Some(true) { Err(anyhow!("it refused: {}", words(&answer))) } else { Ok(words(&answer)) }
+        let answer = self.visit(async |server| match server.call_tool(asked).await {
+            Err(ServiceError::McpError(problem)) => Err(Plain::refusal(format!("it refused: {problem}"))),
+            answer => Ok(answer?),
+        })?;
+        if answer.is_error == Some(true) {
+            Err(Plain::refusal(format!("it refused: {}", words(&answer))))
+        } else {
+            Ok(words(&answer))
+        }
     }
 }

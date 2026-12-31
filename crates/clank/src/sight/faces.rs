@@ -98,6 +98,10 @@ pub mod tests {
     use image::{Rgb, imageops};
 
     pub fn portrait() -> RgbImage {
+        saying(0.0)
+    }
+
+    pub fn saying(open: f32) -> RgbImage {
         let mut face = RgbImage::from_pixel(170, 170, Rgb([110; 3]));
         let mut oval = |x: f32, y: f32, wide: f32, high: f32, shade: u8| {
             for (across, down, pixel) in face.enumerate_pixels_mut() {
@@ -118,7 +122,7 @@ pub mod tests {
             oval(85.0 + side * 20.0, 80.0, 5.0, 5.0, 35);
         }
         oval(85.0, 108.0, 11.0, 5.0, 165);
-        oval(85.0, 127.0, 19.0, 5.0, 100);
+        oval(85.0, 127.0 + open / 2.0, 19.0 - open / 3.0, 5.0 + open, 100);
         imageops::blur(&face, 1.5)
     }
 

@@ -1,4 +1,6 @@
 use crate::bots::Status;
+use crate::bots::coding::CoderJob;
+use crate::faults::Step;
 use crate::robot::Shared;
 use crate::state::Sender;
 use anyhow::Result;
@@ -6,7 +8,7 @@ use axum::extract::{Request, State};
 use axum::http::{StatusCode, header::AUTHORIZATION, header::HOST, header::ORIGIN};
 use axum::middleware::{Next, from_fn, from_fn_with_state};
 use axum::response::Response;
-use axum::routing::post;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::transport::streamable_http_server::session::never::NeverSessionManager;
@@ -46,11 +48,14 @@ struct Tools {
 
 impl Tools {
     fn change(&self, job: &str, status: Status, done: &str) -> String {
+        if self.robot.bots.is_for_the_coder(job) {
+            return UNKNOWN_JOB.into();
+        }
         match self.robot.job_changed(job, status) {
             Ok(true) => done.into(),
             Ok(false) => UNKNOWN_JOB.into(),
             Err(problem) => {
-                eprintln!("could not save a job: {problem:#}");
+                self.robot.faults.failed(Step::Memory, &problem);
                 NOT_SAVED.into()
             }
         }
@@ -120,15 +125,53 @@ async fn notify(State(robot): State<Arc<Shared>>, Json(card): Json<Note>) -> Sta
     if shown { StatusCode::NO_CONTENT } else { StatusCode::TOO_MANY_REQUESTS }
 }
 
+#[derive(Deserialize)]
+struct CoderNews {
+    id: String,
+    #[serde(flatten)]
+    status: Status,
+}
+
+async fn coder_comes(State(robot): State<Arc<Shared>>) -> Json<Option<CoderJob>> {
+    Json(robot.bots.coder_comes())
+}
+
+async fn coder_tells(State(robot): State<Arc<Shared>>, Json(news): Json<CoderNews>) -> StatusCode {
+    let status = match news.status {
+        Status::Working(words) => Status::Working(brief(&words)),
+        Status::Asking(words) => Status::Asking(brief(&words)),
+        Status::Done(words) => Status::Done(brief(&words)),
+    };
+    if !robot.bots.is_for_the_coder(&news.id) {
+        return StatusCode::NOT_FOUND;
+    }
+    if robot.bots.has_heard(&news.id, &status) {
+        return StatusCode::NO_CONTENT;
+    }
+    match robot.job_changed(&news.id, status) {
+        Ok(true) => StatusCode::NO_CONTENT,
+        Ok(false) => StatusCode::NOT_FOUND,
+        Err(problem) => {
+            robot.faults.failed(Step::Memory, &problem);
+            StatusCode::INTERNAL_SERVER_ERROR
+        }
+    }
+}
+
 async fn no_web_pages(request: Request, next: Next) -> Result<Response, StatusCode> {
     let host = request.headers().get(HOST).and_then(|host| host.to_str().ok()).unwrap_or_default();
     let host = host.rsplit_once(':').map_or(host, |(name, _)| name);
-    let local = matches!(host, "127.0.0.1" | "localhost") && !request.headers().contains_key(ORIGIN);
+    let from_a_page = [ORIGIN.as_str(), "sec-fetch-site"].iter().any(|name| request.headers().contains_key(*name));
+    let local = matches!(host, "127.0.0.1" | "localhost") && !from_a_page;
     if local { Ok(next.run(request).await) } else { Err(StatusCode::FORBIDDEN) }
 }
 
 pub fn for_this_computer(robot: Arc<Shared>) -> Router {
-    Router::new().route("/notify", post(notify)).with_state(robot).layer(from_fn(no_web_pages))
+    Router::new()
+        .route("/notify", post(notify))
+        .route("/coder", get(coder_comes).post(coder_tells))
+        .with_state(robot)
+        .layer(from_fn(no_web_pages))
 }
 
 pub struct Door {
@@ -214,6 +257,64 @@ pub mod tests {
         assert!(
             matches!(events.try_recv(), Ok(Event::Card { card, aloud: true, job: Some(_) }) if card.title == "Finance" && card.from == Sender::Bot)
         );
+    }
+
+    #[test]
+    fn only_the_helper_gets_the_coders_job_and_only_that_job_can_be_answered() {
+        use crate::bots::coding::tests::with_a_coder;
+        let folder = tempfile::tempdir().unwrap();
+        let (sender, events) = std::sync::mpsc::channel();
+        let shared = Arc::new(Shared::new(Arc::new(with_a_coder(&folder).0), sender));
+        let (port, bots_port) = (free_port(), free_port());
+        let doors = vec![
+            Door::private(port, for_this_computer(shared.clone())),
+            Door::private(bots_port, for_bots(shared.clone(), "secret")),
+        ];
+        let _server = serve(doors).unwrap();
+        let url = format!("http://127.0.0.1:{port}/coder");
+        for (header, value) in
+            [("Host", "evil.example:8765"), ("Origin", "http://evil.example"), ("Sec-Fetch-Site", "cross-site")]
+        {
+            let asked = ureq::get(&url).header(header, value).call();
+            assert!(matches!(asked, Err(ureq::Error::StatusCode(403))), "{header}");
+        }
+        assert!(shared.bots.coder_is_away(), "a web page passed for the computer");
+        let get = || ureq::get(&url).call().unwrap().body_mut().read_json::<Value>().unwrap();
+        assert_eq!(get(), Value::Null);
+        assert!(!shared.bots.coder_is_away());
+        let other = shared.bots.send("finance", "spending?").unwrap();
+        assert_eq!(get(), Value::Null, "another Bot's job was given away");
+        shared.bots.give_the_coder("Add a dark mode").unwrap();
+        let job = get();
+        assert_eq!((&job["task"], &job["talk"]), (&json!("Add a dark mode"), &json!([])));
+        let post = |body: Value| {
+            let request = ureq::post(&url).config().http_status_as_error(false).build();
+            request.send_json(body).unwrap().status().as_u16()
+        };
+        let id = job["id"].as_str().unwrap();
+        for wrong in [&other, "made-up"] {
+            assert_eq!(post(json!({"id": wrong, "done": "x"})), 404);
+        }
+        assert_eq!(post(json!({"id": id, "broken": "x"})), 422);
+        let arguments = json!({"job": id, "words": "Done."});
+        let said = call(bots_port, "secret", "tools/call", json!({"name": "answer_job", "arguments": arguments})).1;
+        assert_eq!(said["result"]["content"][0]["text"], UNKNOWN_JOB, "a Grok Bot answered for the coder");
+        assert_eq!(post(json!({"id": id, "working": ""})), 204);
+        assert!(events.try_recv().is_err());
+        for _ in 0..2 {
+            assert_eq!(post(json!({"id": id, "asking": "A button?"})), 204);
+        }
+        let asked = events.try_recv();
+        assert!(matches!(asked, Ok(Event::Card { card, aloud: true, job: Some(_) }) if card.title == "Coder asks"));
+        assert!(events.try_recv().is_err(), "he asks twice");
+        shared.bots.tell_the_coder(id, "yes").unwrap();
+        assert_eq!(get()["talk"], json!([{"asked": "A button?", "answered": "yes"}]));
+        for _ in 0..2 {
+            assert_eq!(post(json!({"id": id, "done": "It says: It works."})), 204);
+        }
+        assert!(matches!(events.try_recv(), Ok(Event::Card { card, .. }) if card.text == "It says: It works."));
+        assert!(events.try_recv().is_err() && get() == Value::Null);
+        assert_eq!(post(json!({"id": id, "asking": "Again?"})), 404);
     }
 
     #[test]

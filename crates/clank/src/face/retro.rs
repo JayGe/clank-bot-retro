@@ -457,7 +457,7 @@ pub fn show(
     let mut bridge = Bridge::open(speech)?;
     let mut body = Body::new(robot, config);
     let mut screen = Canvas::new(SCREEN, 1.0)?;
-    let mut face = Face::new(character.color);
+    let mut face = Face::new(character.color, config.lively);
     let mut retro = Retro::new(1);
     // Start the video stream and feed the first frames before hacktv looks:
     // hacktv opens its stdin at once and would otherwise see an empty stream.

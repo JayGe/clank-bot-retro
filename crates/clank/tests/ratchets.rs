@@ -6,14 +6,17 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const MAX_FILE_LINES: usize = 500;
-const LAYERS: [&str; 65] = [
+const LAYERS: [&str; 88] = [
+    "faults",
     "state",
     "speech",
     "phone",
     "phone::bluetooth",
     "config",
     "character",
+    "skills",
     "store",
+    "fetch",
     "dials",
     "timers",
     "brain::memory",
@@ -28,11 +31,19 @@ const LAYERS: [&str; 65] = [
     "neck",
     "neck::idle",
     "bots::owners",
+    "bots::new_link",
     "bots",
+    "bots::coding",
     "friends",
     "brain",
+    "brain::harm",
     "brain::company",
+    "brain::thinking",
+    "brain::promises",
     "brain::strangers",
+    "brain::introductions",
+    "brain::offers",
+    "brain::features",
     "audio::sound",
     "audio::name",
     "audio::model",
@@ -44,6 +55,7 @@ const LAYERS: [&str; 65] = [
     "sight::net",
     "sight::faces",
     "sight::people",
+    "sight::talker",
     "sight::things",
     "sight::prints",
     "sight::hands",
@@ -53,7 +65,11 @@ const LAYERS: [&str; 65] = [
     "sight::mornings",
     "sight::watch",
     "face::canvas",
+    "face::marks",
+    "face::games",
+    "face::acts",
     "face::eyes",
+    "face::stage",
     "face",
     "face::desk",
     "robot::phrases",
@@ -65,10 +81,17 @@ const LAYERS: [&str; 65] = [
     "robot::company",
     "robot::answering",
     "robot::speaking",
+    "robot::tricks",
+    "robot::welcome",
     "neck::motors",
     "bots::link",
     "bots::connect",
     "checkup",
+    "coder::work",
+    "coder::harness",
+    "coder::agent",
+    "coder::robot",
+    "coder",
     "body",
     "face::remote",
     "visitors",
@@ -80,6 +103,7 @@ fn tracked(endings: &[&str]) -> Vec<(String, String)> {
     let list = Command::new("git").args(["ls-files", "-co", "--exclude-standard"]).current_dir(HOME).output().unwrap();
     let names = String::from_utf8(list.stdout).unwrap();
     let wanted = names.lines().filter(|name| endings.iter().any(|ending| name.ends_with(ending)));
+    let wanted = wanted.filter(|name| !name.starts_with("vendor/"));
     let there = wanted.filter(|name| Path::new(HOME).join(name).exists());
     there.map(|name| (name.to_owned(), fs::read_to_string(Path::new(HOME).join(name)).unwrap())).collect()
 }

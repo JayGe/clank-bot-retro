@@ -1,0 +1,13 @@
+partdown 3
+part "Leads in the head, USB ear on" {
+  bought
+  designation "Placeholders: power 4.5, motor board USB 3.5 and thin 4-wire 3 across"
+  color "#4a4038"
+  mass 12 g
+  // rough: cable sizes are guesses. Only the part that moves with the head; the neck part is worked out by sums.
+  power = tube(along: [[31.3 mm, -0.5 mm, 91.1 mm], [31.3 mm, -0.5 mm, 99.7 mm], [31.3 mm, 24.9 mm, 99.7 mm], [31.3 mm, 24.9 mm, 48 mm], [-3 mm, 24.9 mm, 24 mm], [-3 mm, 20.4 mm, 6 mm], [-3 mm, 20.4 mm, -11 mm]], d: 4.5 mm, bend: 8 mm)
+  // Without the sound board: its lead is left out. The motor board lead comes out through the ear, to a socket or a hub
+  motor_usb = tube(along: [[18 mm, 23.3 mm, 75.6 mm], [25.2 mm, 23.3 mm, 75.6 mm], [25.2 mm, 21 mm, 57 mm], [-24 mm, 20.6 mm, 51 mm], [-40.5 mm, 17.3 mm, 42.7 mm], [-49.5 mm, 10.75 mm, 42 mm], [-56 mm, 5.6 mm, 41 mm], [-78 mm, 5.6 mm, 40 mm]], d: 3.5 mm, bend: 5 mm)
+  servo_wires = tube(along: [[1.7 mm, 11.5 mm, 67.5 mm], [1.7 mm, 19 mm, 67.5 mm], [1.7 mm, 25.6 mm, 60 mm], [-7.5 mm, 25.6 mm, 46 mm], [-7.5 mm, 25.2 mm, 14 mm], [-7.5 mm, 20.4 mm, 3 mm], [-7.5 mm, 20.4 mm, -11 mm]], d: 3 mm, bend: 3 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

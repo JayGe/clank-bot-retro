@@ -56,7 +56,7 @@ impl Idle {
             self.next = now + self.between(CALM.start, CALM.end);
             return (began || woke).then(|| self.person(now).unwrap_or_default());
         }
-        if view.still { None } else { self.glance(view.company, now) }
+        if view.still || view.trick.is_some() { None } else { self.glance(view.company, now) }
     }
 
     fn glance(&mut self, company: Company, now: f32) -> Option<(f32, f32)> {
@@ -84,6 +84,7 @@ impl Idle {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::state::Trick;
 
     fn glances(idle: &mut Idle, company: Company, from: f32) -> Vec<(f32, f32)> {
         (0..18000).filter_map(|frame| idle.glance(company, from + frame as f32 / 30.0)).collect()
@@ -125,10 +126,12 @@ mod tests {
     }
 
     #[test]
-    fn he_holds_still_while_he_watches_for_movement() {
-        let still = View { still: true, ..View::default() };
-        let mut idle = Idle::new(7);
-        assert!((0..9000).all(|frame| idle.next(&still, (9.0, 0.0), frame as f32 / 30.0).is_none()));
+    fn he_holds_still_while_he_watches_for_movement_or_shows_a_trick() {
+        let stares = View { trick: Some(Trick::Staring), ..View::default() };
+        for still in [View { still: true, ..View::default() }, stares] {
+            let mut idle = Idle::new(7);
+            assert!((0..9000).all(|frame| idle.next(&still, (9.0, 0.0), frame as f32 / 30.0).is_none()));
+        }
     }
 
     #[test]

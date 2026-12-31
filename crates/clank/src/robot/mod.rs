@@ -6,18 +6,23 @@ mod phrases;
 mod senses;
 pub mod shared;
 mod speaking;
+mod tricks;
+mod welcome;
 
 use crate::audio::ears::Ears;
 use crate::audio::name::without_name;
 use crate::audio::voice::Voice;
 use crate::brain::Brain;
+use crate::brain::topics::{asks_for_a_tour, is_yes, trick_in};
+use crate::faults::{STEADY, Step};
 use crate::lock;
 pub use crate::robot::eyes::Eyes;
 pub use crate::robot::mind::Mind;
-use crate::robot::phrases::{is_enough, is_for_him, is_goodbye, is_noise, is_yes};
+use crate::robot::mind::Welcome;
+use crate::robot::phrases::{is_enough, is_for_him, is_goodbye, is_noise};
 use crate::robot::shared::title;
 pub use crate::robot::shared::{Event, Shared, Visit};
-use crate::state::{Card, Mood, Phase, Rest, Sender, View};
+use crate::state::{Card, Company, Mood, Phase, Rest, Sender, View};
 use anyhow::Result;
 use jiff::ZonedDateTime;
 use jiff::civil::Time;
@@ -73,9 +78,12 @@ fn is_night(quiet: Option<(Time, Time)>, now: Time) -> bool {
 impl Robot {
     pub fn run(mut self, events: &Receiver<Event>) {
         self.shared.change(|view| view.caption = "Waking up. The first time takes a few minutes.".into());
-        let awake = self.ears.load();
+        let awake = self.shared.faults.check(Step::Hearing, self.ears.load());
         self.shared.change(|view| (view.caption.clear(), view.mood = Mood::Happy).1);
         self.excuse(awake);
+        if self.is_new() {
+            self.mind.welcome = Welcome::Due;
+        }
         while let Some(event) = self.next(events)
             && !self.shared.leaving()
         {
@@ -94,6 +102,9 @@ impl Robot {
             }
             self.watch(false);
             self.show_what_waited();
+            if self.may_welcome() {
+                return Some(Event::Welcome);
+            }
             while let Ok(event) = events.try_recv() {
                 self.mind.queue(event);
             }
@@ -101,9 +112,11 @@ impl Robot {
             if let Some(event) = self.mind.next(showing) {
                 return Some(event);
             }
+            self.own_up();
             let listening = self.wake && !lock(&self.shared.view).muted;
             if !listening {
                 self.ears.rest();
+                self.mind.hearing = None;
             }
             let listening = listening && deaf.is_none_or(|since| since.elapsed() > TRY_MICROPHONE_AGAIN);
             let pause = if listening { Duration::ZERO } else { LOOK_AROUND };
@@ -118,14 +131,26 @@ impl Robot {
             }
             match self.ears.hears_name() {
                 Ok(true) => return Some(Event::Called),
-                Ok(false) => deaf = None,
+                Ok(false) => {
+                    deaf = None;
+                    if self.mind.hearing.get_or_insert_with(Instant::now).elapsed() >= STEADY {
+                        self.shared.faults.worked(Step::Hearing);
+                    }
+                }
                 Err(problem) => {
+                    self.mind.hearing = None;
                     if deaf.replace(Instant::now()).is_none() {
-                        eprintln!("Clank can't listen for his name: {problem:#}");
+                        self.shared.faults.failed(Step::Hearing, &problem);
                     }
                 }
             }
         }
+    }
+
+    fn may_welcome(&self) -> bool {
+        let view = lock(&self.shared.view);
+        let here = view.company == Company::Here && view.rest == Rest::Awake && !view.muted;
+        self.mind.welcome == Welcome::Due && here
     }
 
     fn show_what_waited(&mut self) {
@@ -146,8 +171,14 @@ impl Robot {
             let view = lock(&self.shared.view);
             (view.rest, view.card.is_some() || view.photo.is_some())
         };
+        if self.mind.words_passed(&lock(&self.shared.view).caption) {
+            self.shared.change(|view| view.caption.clear());
+        }
         if self.mind.mood_passed() {
             self.shared.change(|view| view.mood = Mood::Neutral);
+        }
+        if self.mind.trick_passed() {
+            self.shared.change(|view| view.trick = None);
         }
         match rest {
             Rest::Awake if night && self.mind.should_sleep(rest, showing) => {
@@ -161,7 +192,7 @@ impl Robot {
 
     fn due(&mut self) -> Option<String> {
         let due = self.brain.timers.due(&ZonedDateTime::now());
-        due.inspect_err(|problem| eprintln!("timers: {problem:#}")).ok().flatten()
+        self.shared.faults.blame(Step::Memory, due).ok().flatten()
     }
 
     fn wake_up(&mut self) {
@@ -178,6 +209,7 @@ impl Robot {
         if self.shared.view().effect != crate::face::retro::Effect::Show {
             self.shared.change(|view| view.effect = crate::face::retro::Effect::Show);
         }
+        self.shared.change(|view| (view.guilt, view.trick) = (None, None));
         let stranger = self.put_private_things_away();
         let rest = lock(&self.shared.view).rest;
         let resting = rest != Rest::Awake;
@@ -217,6 +249,7 @@ impl Robot {
             self.excuse(done);
         }
         self.shared.change(|view| view.phase = Phase::Idle);
+        self.mind.rested = Some(Instant::now());
         if !stranger && self.shared.bots.owners.is_stranger() {
             self.shared.change(|view| view.caption.clear());
         }
@@ -241,6 +274,8 @@ impl Robot {
     fn act(&mut self, event: Event) -> Result<()> {
         match event {
             Event::Quit => Ok(()),
+            Event::Welcome => self.welcome(),
+            Event::Back(_) | Event::Morning(_) if self.mind.just_met() => Ok(()),
             Event::Talk => self.converse(Start::Pressed),
             Event::Called => self.converse(Start::Called),
             Event::Ring(words) => {
@@ -267,6 +302,10 @@ impl Robot {
     fn converse(&mut self, start: Start) -> Result<()> {
         let mut next = Ok(Some(start));
         while let Ok(Some(start)) = next {
+            let first = self.mind.welcome != Welcome::Done;
+            if first && matches!(start, Start::Pressed | Start::OnlyName) && !lock(&self.shared.view).muted {
+                return self.welcome();
+            }
             if let Some(words) = self.due() {
                 self.ring(&words);
             }
@@ -293,7 +332,6 @@ impl Robot {
                     phase: Phase::Listening,
                     muted: view.muted,
                     line: view.line.take(),
-                    wake: view.wake.take(),
                     mood: view.mood,
                     watching: view.watching,
                     company: view.company,
@@ -305,20 +343,21 @@ impl Robot {
             self.chime(true);
         }
         let patience = if matches!(start, Start::Chat) { CHAT_PATIENCE } else { PATIENCE };
+        self.brain.follows_up = matches!(start, Start::Chat);
         self.watch(true);
         self.shared.take_nod();
         let sound = self.listen(patience, matches!(start, Start::Called))?;
         if lock(&self.shared.view).muted || self.shared.leaving() {
             return Ok(None);
         }
-        let nodded = self.shared.take_nod() && !self.mind.asked_to_turn_off;
+        let nodded = self.shared.take_nod() && !self.mind.asked_to_turn_off && !self.brain.needs_a_spoken_yes();
         if matches!(start, Start::Chat) && !nodded && (sound.is_empty() || self.shared.stop.load(Ordering::Relaxed)) {
             return Ok(None);
         }
         self.shared.stop.store(false, Ordering::Relaxed);
         self.shared.change(|view| view.phase = Phase::Thinking);
         let began = Instant::now();
-        let heard = if nodded { "Yes.".into() } else { self.ears.transcribe(&sound)? };
+        let heard = if nodded { "Yes.".into() } else { self.transcribe(&sound)? };
         println!("heard in {:.2}s", began.elapsed().as_secs_f32());
         let name = &self.brain.character.name;
         let said = if matches!(start, Start::Called) { without_name(&heard, name) } else { heard.as_str() };
@@ -339,8 +378,9 @@ impl Robot {
             (view.card, view.photo) = (None, None);
         });
         if std::mem::take(&mut self.mind.asked_to_turn_off) && is_yes(said) {
+            self.shared.change(|view| view.mood = Mood::Neutral);
             self.speak(TURNING_OFF, TURNING_OFF);
-            (self.power_off)()?;
+            self.shared.faults.check(Step::TurningOff, (self.power_off)())?;
             return Ok(None);
         }
         let waiting = self.route(said, matches!(start, Start::Called))?;
@@ -361,11 +401,15 @@ impl Robot {
                     self.mind.expect(Some(job));
                     return Ok(true);
                 }
-                let words = self.brain.talk_to(&line, said)?;
+                let words = self.shared.faults.check(Step::Thinking, self.brain.talk_to(&line, said))?;
                 self.shared.change(|view| view.mood = Mood::Neutral);
                 self.speak(&words, &words);
             }
-            _ => self.respond(said)?,
+            _ if asks_for_a_tour(said) && !self.shared.bots.owners.is_stranger() => self.welcome()?,
+            _ => match trick_in(said) {
+                Some(trick) => return self.perform(trick, said).map(|()| true),
+                None => return self.respond(said),
+            },
         }
         Ok(false)
     }
@@ -395,7 +439,7 @@ impl Robot {
     fn show_card(&mut self, card: Card, aloud: bool, job: Option<&str>) -> Result<()> {
         let line = lock(&self.shared.view).line.clone();
         let expected = self.mind.was_expecting(job) && line.is_some();
-        let words = if expected && line.is_some_and(|bot| title(&bot) == card.title) {
+        let mut words = if expected && line.is_some_and(|bot| title(&bot) == card.title) {
             card.text.clone()
         } else {
             format!("{}. {}", card.title, card.text)
@@ -405,6 +449,7 @@ impl Robot {
             view.caption.clear();
         });
         if let Some(job) = job {
+            words += &self.brain.how_to_answer(job);
             self.brain.bots.told(job)?;
         }
         self.mind.shown = (!aloud).then(Instant::now);
@@ -423,6 +468,12 @@ mod attack_tests;
 #[cfg(test)]
 mod greeting_tests;
 #[cfg(test)]
+mod guilt_tests;
+#[cfg(test)]
 mod stranger_tests;
 #[cfg(test)]
 pub mod tests;
+#[cfg(test)]
+mod trick_tests;
+#[cfg(test)]
+mod welcome_tests;

@@ -15,6 +15,7 @@ base64 = "0.22"
 clank-motion = { path = "../clank-motion" }
 cpal = "0.18"
 epaint_default_fonts = { version = "0.38", features = ["monochrome_emoji_fonts"] }
+flate2 = "1"
 getrandom = "0.3"
 hound = "3"
 jiff = "1"
@@ -28,19 +29,17 @@ serialport = "4"
 sherpa-onnx = "2.0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+serde-saphyr = { version = "3", default-features = false, features = ["deserialize"] }
 subtle = "2"
 tiny-skia = "0.12"
+tinyasr = { path = "../../vendor/tinyasr" }
 tract-onnx = "0.23"
-tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "time"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "time", "signal"] }
 ureq = { version = "3", features = ["json"] }
 tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 nokhwa = { version = "0.10", features = ["input-native", "output-threaded"] }
-whisper-rs = { version = "0.16", features = ["metal"] }
-
-[target.'cfg(not(target_os = "macos"))'.dependencies]
-whisper-rs = "0.16"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 bluer = { version = "0.17", features = ["bluetoothd"] }

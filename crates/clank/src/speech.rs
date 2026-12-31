@@ -12,7 +12,9 @@ pub enum Piece<'a> {
 fn tag(inside: &str) -> Option<Piece<'_>> {
     let (name, value) = inside.split_once(':').unwrap_or((inside, ""));
     let name = name.trim();
-    let named = !name.is_empty() && name.chars().all(|letter| letter.is_ascii_alphabetic());
+    let plain = |letter: char| letter.is_ascii_alphabetic() || name.contains('-') && letter.is_ascii_alphanumeric();
+    let named = name.starts_with(|letter: char| letter.is_ascii_alphabetic());
+    let named = named && name.chars().all(|letter| plain(letter) || letter == '-');
     named.then(|| Piece::Tag { name: name.to_lowercase(), value: value.trim() })
 }
 

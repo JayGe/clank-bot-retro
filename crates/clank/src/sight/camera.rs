@@ -1,5 +1,6 @@
 #[cfg(not(target_os = "macos"))]
 use crate::Plain;
+use crate::faults::Step;
 use anyhow::Result;
 use image::codecs::jpeg::JpegEncoder;
 use image::{Rgb, RgbImage};
@@ -106,7 +107,7 @@ fn colored(frame: &[u8], (width, height): (u32, u32)) -> RgbImage {
 impl Drop for Stream {
     fn drop(&mut self) {
         if self.camera.kill().and_then(|()| self.camera.wait()).is_err() {
-            eprintln!("the camera did not stop");
+            eprintln!("{}: the camera did not stop", Step::Watching);
         }
     }
 }

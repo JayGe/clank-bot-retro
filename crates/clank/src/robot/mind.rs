@@ -8,8 +8,21 @@ const MOST_TURNS: usize = 20;
 const A_LINE_LASTS: Duration = Duration::from_secs(300);
 const A_TALK_KEEPS_HIM_UP: Duration = Duration::from_secs(120);
 const A_QUIET_CARD_STAYS: Duration = Duration::from_secs(4);
+const WORDS_STAY: Duration = Duration::from_secs(5);
+const TO_READ_A_LETTER: Duration = Duration::from_millis(80);
+const GUILT_LASTS: Duration = Duration::from_secs(8);
+pub(super) const A_TRICK_LASTS: Duration = Duration::from_secs(20);
 const A_MOOD_LASTS: Duration = Duration::from_secs(900);
+const A_WELCOME_LASTS: Duration = Duration::from_secs(120);
 const A_CARD_KEEPS_HIM_UP: Duration = Duration::from_secs(120);
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Welcome {
+    #[default]
+    Done,
+    Due,
+    Waiting,
+}
 
 #[derive(Default)]
 pub struct Mind {
@@ -20,11 +33,17 @@ pub struct Mind {
     pub(super) shown: Option<Instant>,
     pub(super) talked: Option<Instant>,
     pub(super) acted: Option<Instant>,
+    pub(super) rested: Option<Instant>,
     pub(super) greeted: usize,
     pub(super) felt: Option<Instant>,
+    pub(super) guilty: Option<Instant>,
+    pub(super) hearing: Option<Instant>,
     pub(super) hushed: bool,
     pub(super) interrupted: bool,
     pub(super) asked_to_turn_off: bool,
+    pub(super) welcome: Welcome,
+    pub(super) touring: bool,
+    pub(super) toured: Option<Instant>,
 }
 
 fn within(moment: Option<Instant>, limit: Duration) -> bool {
@@ -76,8 +95,25 @@ impl Mind {
         job.is_some() && self.expected.take_if(|expected| Some(expected.as_str()) == job).is_some()
     }
 
+    pub(super) fn words_passed(&self, words: &str) -> bool {
+        let stay = WORDS_STAY + TO_READ_A_LETTER * words.len() as u32;
+        !words.is_empty() && self.rested.is_some() && !within(self.rested, stay)
+    }
+
     pub(super) fn mood_passed(&mut self) -> bool {
         self.felt.take_if(|felt| felt.elapsed() >= A_MOOD_LASTS).is_some()
+    }
+
+    pub(super) fn trick_passed(&self) -> bool {
+        !within(self.rested, A_TRICK_LASTS)
+    }
+
+    pub(super) fn guilt_passed(&self) -> bool {
+        !within(self.guilty, GUILT_LASTS)
+    }
+
+    pub(super) fn just_met(&self) -> bool {
+        within(self.toured, A_WELCOME_LASTS)
     }
 
     pub(super) fn line_went_quiet(&self) -> bool {

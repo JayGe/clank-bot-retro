@@ -1,7 +1,5 @@
-use anyhow::{Context, Result};
+use anyhow::Result;
 use image::{Rgb, RgbImage, imageops};
-use sha2::{Digest, Sha256};
-use std::path::Path;
 use std::sync::Arc;
 use tract_onnx::prelude::*;
 
@@ -96,34 +94,6 @@ impl Turn {
     }
 }
 
-pub struct Remote {
-    pub page: &'static str,
-    pub file: &'static str,
-    pub fingerprint: &'static str,
-}
-
-fn genuine(bytes: &[u8], fingerprint: &str) -> bool {
-    let found: String = Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect();
-    found == fingerprint
-}
-
-impl Remote {
-    pub fn bytes(&self, folder: &Path) -> Result<Vec<u8>> {
-        let path = folder.join(self.file);
-        if let Ok(bytes) = std::fs::read(&path)
-            && genuine(&bytes, self.fingerprint)
-        {
-            return Ok(bytes);
-        }
-        let url = format!("https://huggingface.co/opencv/{}/{}", self.page, self.file);
-        let mut answer = ureq::get(url).call()?;
-        let bytes = answer.body_mut().with_config().limit(64 << 20).read_to_vec()?;
-        anyhow::ensure!(genuine(&bytes, self.fingerprint), "{} is not the file it should be", self.file);
-        crate::store::write_private(&path, &bytes).with_context(|| format!("saving {}", path.display()))?;
-        Ok(bytes)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -137,12 +107,6 @@ mod tests {
             let back = turn.back(b);
             assert!((back.0 - a.0).abs() < 0.01 && (back.1 - a.1).abs() < 0.01, "{back:?} for {a:?}");
         }
-    }
-
-    #[test]
-    fn a_changed_model_is_not_used() {
-        let known = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
-        assert!(genuine(b"hello", known) && !genuine(b"hellp", known));
     }
 
     #[test]

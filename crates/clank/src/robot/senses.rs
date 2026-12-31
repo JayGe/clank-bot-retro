@@ -1,10 +1,11 @@
+use crate::faults::{Faults, Step};
 use crate::lock;
 use crate::robot::shared::{Event, Shared};
 use crate::sight::desk::Desk;
 use crate::sight::hands::Gesture;
 use crate::sight::lookout::{Lookouts, News};
 use crate::sight::mornings::Mornings;
-use crate::sight::people::{Met, People};
+use crate::sight::people::{Met, People, name_is_taken};
 use crate::sight::presence::{Change, Presence};
 use crate::sight::things::{PERSON, Thing};
 use crate::sight::watch::{Sight, Witness};
@@ -12,6 +13,7 @@ use crate::state::{Company, Mood, Phase};
 use anyhow::Result;
 use jiff::{Timestamp, ZonedDateTime};
 use std::path::Path;
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -41,6 +43,7 @@ pub struct Senses {
     mornings: Mutex<Mornings>,
     clock: fn() -> ZonedDateTime,
     visitor: Mutex<Visitor>,
+    introduced: Mutex<Option<Sender<Met>>>,
 }
 
 impl Senses {
@@ -52,11 +55,16 @@ impl Senses {
             mornings: Mutex::new(Mornings::open(data.join("mornings.json"))?),
             clock: ZonedDateTime::now,
             visitor: Mutex::default(),
+            introduced: Mutex::default(),
             shared,
         };
         senses.hold_still();
         senses.guard();
         Ok(senses)
+    }
+
+    pub(super) fn faults(&self) -> &Faults {
+        &self.shared.faults
     }
 
     fn guard(&self) {
@@ -77,7 +85,7 @@ impl Senses {
         self.shared.change(|view| {
             view.watching = on;
             if !on {
-                view.company = Company::Unknown;
+                (view.company, view.toward) = (Company::Unknown, None);
             }
         });
     }
@@ -93,14 +101,14 @@ impl Senses {
                 let urgent = matches!(news, News::Print { .. } | News::Stopped);
                 done.into_iter().for_each(|words| self.shared.tell(Event::Noticed { words, urgent }));
             }
-            Err(problem) => eprintln!("lookouts: {problem:#}"),
+            Err(problem) => self.faults().failed(Step::Memory, &problem),
         }
         self.hold_still();
     }
 
     fn greet(&self, name: Option<String>, missed: bool) {
         let morning = lock(&self.mornings).greet(name.as_deref(), &(self.clock)());
-        let morning = morning.inspect_err(|problem| eprintln!("mornings: {problem:#}")).unwrap_or(false);
+        let morning = self.faults().blame(Step::Memory, morning).unwrap_or(false);
         if morning {
             self.shared.tell(Event::Morning(name));
         } else if missed {
@@ -184,14 +192,42 @@ impl Senses {
             lock(&self.visitor).presence.body(Instant::now());
         }
         let now = Timestamp::now().as_second();
-        if let Err(problem) = lock(&self.desk).look(things, size, self.shared.facing(), now) {
-            eprintln!("the desk: {problem:#}");
-        }
+        let seen = lock(&self.desk).look(things, size, self.shared.facing(), now);
+        let _ = self.faults().blame(Step::Memory, seen);
         self.hear(&News::Things(things.iter().map(|thing| thing.name).collect()));
     }
 
     pub(super) fn meet(&self, name: &str) -> Result<()> {
         lock(&self.people).meet(name)
+    }
+
+    pub(super) fn introduce(&self, name: &str) -> Result<Receiver<Met>> {
+        self.meet(name)?;
+        let (sender, news) = channel();
+        *lock(&self.introduced) = Some(sender);
+        Ok(news)
+    }
+
+    fn met(&self, met: Met) {
+        if let Met::Friend(name) = &met {
+            self.guard();
+            self.who(Some(name.clone()));
+        }
+        let told = lock(&self.introduced).take();
+        let unheard = match told {
+            Some(told) => told.send(met).err().map(|unheard| unheard.0),
+            None => Some(met),
+        };
+        let Some(unheard) = unheard else { return };
+        let words = match unheard {
+            Met::Friend(name) => format!("Got it, {name}. I'll know your face now."),
+            Met::Already(name) => {
+                format!("I already know this face as {name}. For another name, say: forget {name}. Then ask me again.")
+            }
+            Met::Taken(name) => name_is_taken(&name),
+            Met::NoGoodLook(name) => format!("I couldn't get a good look, {name}. Sit closer and ask me again."),
+        };
+        self.shared.tell(Event::Noticed { words, urgent: true });
     }
 
     pub(super) fn forget(&self, name: &str) -> Result<()> {
@@ -248,17 +284,9 @@ impl Witness for Senses {
     fn saw(&self, sight: Sight) {
         match sight {
             Sight::Face(place) => self.face(place),
+            Sight::Talker(place) => self.shared.change(|view| view.toward = place),
             Sight::Who(name) => self.who(name),
-            Sight::Met(Met::Friend(name)) => {
-                self.guard();
-                self.who(Some(name.clone()));
-                self.shared
-                    .tell(Event::Noticed { words: format!("Got it, {name}. I'll know your face now."), urgent: true });
-            }
-            Sight::Met(Met::NoGoodLook(name)) => {
-                let words = format!("I couldn't get a good look, {name}. Sit closer and ask me again.");
-                self.shared.tell(Event::Noticed { words, urgent: true });
-            }
+            Sight::Met(met) => self.met(met),
             Sight::Hand(_) => {}
             Sight::Gesture(Gesture::Wave) => self.shared.waved(),
             Sight::Gesture(Gesture::Stop) => self.shared.hushed(),
@@ -270,6 +298,10 @@ impl Witness for Senses {
 
     fn talking(&self) -> bool {
         self.shared.phase() != Phase::Idle
+    }
+
+    fn hears_a_voice(&self) -> bool {
+        self.shared.phase() == Phase::Listening && self.shared.meter.hears_a_voice()
     }
 
     fn facing(&self) -> f32 {
@@ -285,7 +317,6 @@ impl Witness for Senses {
 mod tests {
     use super::*;
     use crate::bots::tests::bots;
-    use std::sync::mpsc::{Receiver, channel};
 
     fn senses(folder: &tempfile::TempDir) -> (Senses, Receiver<Event>) {
         let (sender, events) = channel();
@@ -320,6 +351,22 @@ mod tests {
     }
 
     #[test]
+    fn he_hears_a_voice_only_while_he_listens_and_forgets_the_talker_when_he_stops_watching() {
+        let folder = tempfile::tempdir().unwrap();
+        let (senses, _events) = senses(&folder);
+        senses.shared.meter.set(0.5, true);
+        assert!(!senses.hears_a_voice());
+        senses.shared.change(|view| view.phase = Phase::Listening);
+        assert!(senses.hears_a_voice());
+        senses.shared.meter.set(0.5, false);
+        assert!(!senses.hears_a_voice(), "he took his own voice for a person");
+        senses.saw(Sight::Talker(Some((20.0, 5.0))));
+        assert_eq!(senses.shared.view().toward, Some((20.0, 5.0)));
+        senses.watching(false);
+        assert_eq!(senses.shared.view().toward, None);
+    }
+
+    #[test]
     fn a_palm_hushes_him_and_a_thumb_answers_only_while_he_listens() {
         let folder = tempfile::tempdir().unwrap();
         let (senses, _events) = senses(&folder);
@@ -346,7 +393,8 @@ mod tests {
             events.try_iter().filter_map(named).collect::<Vec<_>>()
         };
         senses.meet("Sam").unwrap();
-        (0..6).for_each(|_| drop(lock(&senses.people).study(Some(vec![1.0]), Instant::now()).unwrap()));
+        let moments = (0..6).map(|second| Instant::now() + Duration::from_secs(second));
+        moments.for_each(|now| drop(lock(&senses.people).study(Some(vec![1.0]), now).unwrap()));
         sit_down(&senses);
         assert!(mornings().is_empty(), "he did not wait for the name");
         senses.saw(Sight::Who(Some("Sam".into())));

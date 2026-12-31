@@ -7,7 +7,7 @@ part "Body shell" {
   sketch wall_plan on xz { wall = polygon([[62 mm, 8.7 mm], [61.833 mm, 10.81 mm], [61.622 mm, 13.009 mm], [61.369 mm, 15.286 mm], [61.072 mm, 17.63 mm], [60.733 mm, 20.03 mm], [60.352 mm, 22.476 mm], [59.929 mm, 24.958 mm], [59.464 mm, 27.464 mm], [58.958 mm, 29.983 mm], [58.411 mm, 32.506 mm], [57.823 mm, 35.02 mm], [57.195 mm, 37.517 mm], [56.526 mm, 39.984 mm], [55.818 mm, 42.411 mm], [55.071 mm, 44.788 mm], [54.284 mm, 47.103 mm], [53.458 mm, 49.347 mm], [52.593 mm, 51.507 mm], [51.691 mm, 53.575 mm], [50.75 mm, 55.538 mm], [49.772 mm, 57.387 mm], [48.756 mm, 59 mm], [46.056 mm, 59 mm], [47.676 mm, 56.217 mm], [48.606 mm, 54.46 mm], [49.508 mm, 52.577 mm], [50.379 mm, 50.583 mm], [51.217 mm, 48.487 mm], [52.021 mm, 46.303 mm], [52.789 mm, 44.042 mm], [53.521 mm, 41.715 mm], [54.216 mm, 39.334 mm], [54.873 mm, 36.91 mm], [55.491 mm, 34.455 mm], [56.07 mm, 31.978 mm], [56.609 mm, 29.493 mm], [57.108 mm, 27.009 mm], [57.566 mm, 24.537 mm], [57.983 mm, 22.09 mm], [58.359 mm, 19.677 mm], [58.694 mm, 17.311 mm], [58.986 mm, 15.002 mm], [59.235 mm, 12.761 mm], [59.442 mm, 10.601 mm], [59.606 mm, 8.531 mm]]) }
   wall = revolve(wall_plan, axis: y)
   sketch col_plan on xy(8.7 mm) { c = repeat(circle(d: 8.4 mm), at: [[37.477 mm, 37.477 mm], [-32.63 mm, 41.765 mm], [-32.63 mm, -41.765 mm], [37.477 mm, -37.477 mm]]) }
-  cols = extrude(col_plan, 6.3 mm)
+  cols = extrude(col_plan, 11 mm)
   sketch jack_skirt_plan on place(origin: [-18.5 mm, 0, 0], z: [1.00000, -0.00000, 0], x: [0.00000, 1.00000, 0]) { p = polygon([[46.5 mm, 50.2 mm], [46.5 mm, 26.5 mm], [59 mm, 14.5 mm], [61 mm, 50.2 mm]]) }
   jack_skirt = extrude(jack_skirt_plan, 37 mm)
   sketch but_skirt_plan on place(origin: [12 mm, 0, 0], z: [-1.00000, 0.00000, 0], x: [-0.00000, -1.00000, 0]) { p = polygon([[54.017 mm, 17.269 mm], [51.777 mm, 34.052 mm], [66 mm, 34.052 mm], [66 mm, 7.283 mm]]) }
@@ -32,20 +32,20 @@ part "Body shell" {
   but_pad = extrude(but_pad_plan, 9 mm)
   sketch trim_plan on xz { keep = polygon([[0, 8.7 mm], [62 mm, 8.7 mm], [61.833 mm, 10.81 mm], [61.622 mm, 13.009 mm], [61.369 mm, 15.286 mm], [61.072 mm, 17.63 mm], [60.733 mm, 20.03 mm], [60.352 mm, 22.476 mm], [59.929 mm, 24.958 mm], [59.464 mm, 27.464 mm], [58.958 mm, 29.983 mm], [58.411 mm, 32.506 mm], [57.823 mm, 35.02 mm], [57.195 mm, 37.517 mm], [56.526 mm, 39.984 mm], [55.818 mm, 42.411 mm], [55.071 mm, 44.788 mm], [54.284 mm, 47.103 mm], [53.458 mm, 49.347 mm], [52.593 mm, 51.507 mm], [51.691 mm, 53.575 mm], [50.75 mm, 55.538 mm], [49.772 mm, 57.387 mm], [48.756 mm, 59 mm], [0, 59 mm]]) }
   trim = cut(trim_plan, axis: y, outside: true)
-  // Crown screws go in from below, before the foot
+  // Crown screws, M3 x 12 with a printed sleeve on each, go in from below, before the foot
   sketch lh_plan on xy(60 mm) { h = repeat(circle(d: 3.3 mm), at: [[31.52 mm, 24.626 mm], [-20 mm, 34.641 mm], [-20 mm, -34.641 mm], [31.52 mm, -24.626 mm]]) }
   lug_holes = cut(lh_plan, depth: 40 mm)
-  sketch ld_plan on xy(53.2 mm) { h = repeat(circle(d: 6.6 mm), at: [[31.52 mm, 24.626 mm], [-20 mm, 34.641 mm], [-20 mm, -34.641 mm], [31.52 mm, -24.626 mm]]) }
+  sketch ld_plan on xy(53.2 mm) { h = repeat(circle(d: 7 mm), at: [[31.52 mm, 24.626 mm], [-20 mm, 34.641 mm], [-20 mm, -34.641 mm], [31.52 mm, -24.626 mm]]) }
   lug_drive = cut(ld_plan, depth: 36 mm)
-  sketch ci_plan on xy(13.4 mm) { h = repeat(circle(d: 4 mm), at: [[37.477 mm, 37.477 mm], [-32.63 mm, 41.765 mm], [-32.63 mm, -41.765 mm], [37.477 mm, -37.477 mm]]) }
-  foot_inserts = cut(ci_plan, depth: 10 mm)
+  sketch ci_plan on xy(18.1 mm) { h = repeat(circle(d: 4.2 mm), at: [[37.477 mm, 37.477 mm], [-32.63 mm, 41.765 mm], [-32.63 mm, -41.765 mm], [37.477 mm, -37.477 mm]]) }
+  foot_inserts = cut(ci_plan, depth: 13 mm)
   sketch but_hole_plan on place(origin: [0, -63.356 mm, 37.461 mm], z: [-0.00000, -0.96992, 0.24344], x: [1.00000, -0.00000, 0]) { hole = circle(d: 19 mm) }
   but_hole = cut(but_hole_plan, depth: 20 mm)
-  sketch buti_plan on place(origin: [0, -55.014 mm, 35.367 mm], z: [-0.00000, -0.96992, 0.24344], x: [1.00000, -0.00000, 0]) { h = circle(d: 4 mm, center: [0, 13.5 mm]) + circle(d: 4 mm, center: [0, -13.5 mm]) }
+  sketch buti_plan on place(origin: [0, -55.014 mm, 35.367 mm], z: [-0.00000, -0.96992, 0.24344], x: [1.00000, -0.00000, 0]) { h = circle(d: 3.2 mm, center: [0, 13.5 mm]) + circle(d: 3.2 mm, center: [0, -13.5 mm]) }
   but_inserts = cut(buti_plan, depth: 9 mm)
   sketch jack_seat_plan on xz(-51.4 mm) { seat = rect(33.6 mm, 20.6 mm, center: [0, 38 mm], corner: 3 mm) }
   jack_seat = cut(jack_seat_plan, depth: 14 mm)
-  sketch jack_open_plan on xz(-40 mm) { hole = circle(d: 18.4 mm, center: [0, 38 mm]) + circle(d: 4 mm, center: [12.6 mm, 38 mm]) + circle(d: 4 mm, center: [-12.6 mm, 38 mm]) }
+  sketch jack_open_plan on xz(-40 mm) { hole = circle(d: 18.4 mm, center: [0, 38 mm]) + circle(d: 3.2 mm, center: [12.6 mm, 38 mm]) + circle(d: 3.2 mm, center: [-12.6 mm, 38 mm]) }
   jack_open = cut(jack_open_plan, depth: 30 mm)
   sketch room_plan on xy(28.4 mm) { r = rect(8.6 mm, 8 mm, center: [17.4 mm, 46.1 mm]) }
   sound_plug_room = cut(room_plan, depth: 16 mm)

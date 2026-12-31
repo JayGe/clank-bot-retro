@@ -6,7 +6,7 @@ part "Motor board tray" {
   // Behind the frame. Shares three screws that are there already, so they are 4 mm longer. Pocket 38.6 x 20: put 1 mm foam under and round the board.
   sketch p on xz(-20.4 mm) { p = (rect(39 mm, 33.4 mm, center: [-20.5 mm, 75.7 mm], corner: 2 mm) + rect(25 mm, 7.8 mm, center: [8.5 mm, 86.6 mm], corner: 2 mm) + rect(9 mm, 8 mm, center: [-33.5 mm, 88.4 mm], corner: 2 mm)) - (rect(34 mm, 3.6 mm, center: [-20.5 mm, 83.2 mm], corner: 1 mm) + rect(34 mm, 4 mm, center: [-20.5 mm, 68 mm], corner: 1 mm)) - rect(19 mm, 10 mm, center: [-21.5 mm, 95.2 mm], corner: 1 mm) - rect(4 mm, 12.4 mm, center: [-0.2 mm, 75.6 mm]) }
   plate = extrude(p, 3.7 mm)
-  sketch l on xz(-22.4 mm) { l = rect(22 mm, 1.4 mm, center: [-15 mm, 86.4 mm]) + rect(35 mm, 1.4 mm, center: [-21.5 mm, 64.8 mm]) + rect(1.4 mm, 12 mm, center: [-39.3 mm, 75.6 mm]) }
+  sketch l on xz(-22.4 mm) { l = rect(22 mm, 1.4 mm, center: [-15 mm, 86.4 mm]) + rect(35 mm, 1.4 mm, center: [-21.5 mm, 64.8 mm]) + rect(1.4 mm, 12 mm, center: [-39.3 mm, 75.6 mm]) - rect(6 mm, 3 mm, center: [-19 mm, 64.8 mm]) }
   lips = extrude(l, 2.1 mm)
   sketch b on xz(-22.4 mm) { b = repeat(circle(d: 5.6 mm), at: [[-27.2 mm, 63.2 mm], [-27.2 mm, 88 mm], [-8 mm, 63.2 mm], [-8 mm, 88 mm]]) }
   posts = extrude(b, 5.7 mm)

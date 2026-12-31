@@ -1,3 +1,4 @@
+use crate::faults::Step;
 use crate::mcp::Line;
 use crate::robot::Robot;
 use crate::robot::shared::Visit;
@@ -25,16 +26,17 @@ impl Robot {
     pub(super) fn chat_with(&mut self, friend: &str, topic: &str) -> Result<()> {
         let line = self.brain.friends.find(friend);
         let line = line.ok_or_else(|| Plain::error(format!("But I don't know a robot called {friend}.")))?;
-        let mut heard: Option<String> = None;
+        let (mut heard, mut talk): (Option<String>, _) = (None, Vec::new());
         for round in 1..=ROUNDS {
             if self.had_enough() {
                 break;
             }
             self.shared.change(|view| view.phase = Phase::Thinking);
             let mine = match &heard {
-                None => self.brain.open_chat(friend, topic)?,
-                Some(words) => self.brain.chat_back(friend, words, round == ROUNDS)?,
+                None => self.brain.open_chat(friend, topic),
+                Some(words) => self.brain.chat_back(friend, words, round == ROUNDS),
             };
+            let mine = self.shared.faults.check(Step::Thinking, mine)?;
             self.shared.change(|view| view.mood = mine.mood);
             self.speak(&mine.text, &mine.spoken);
             if self.had_enough() {
@@ -45,6 +47,7 @@ impl Robot {
                 Ok(words) => {
                     let words = crate::speech::plain(&words);
                     self.shared.change(|view| view.caption = format!("{friend}: {words}"));
+                    talk.push((mine.text, words.clone()));
                     heard = Some(words);
                 }
                 Err(problem) if heard.is_none() => {
@@ -55,7 +58,7 @@ impl Robot {
             }
         }
         self.brain.banter.end();
-        Ok(())
+        self.brain.keep_chat(friend, &talk)
     }
 
     fn wait_for(&mut self, line: &Arc<dyn Line>, words: &str) -> Option<Result<String>> {
