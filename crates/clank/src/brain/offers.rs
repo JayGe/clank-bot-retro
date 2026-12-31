@@ -79,7 +79,7 @@ impl Brain {
         Self::take_back_what_nobody_asked(looked, reply);
         self.meet_only_who_gave_a_name(said, reply);
         if looked || asks_to_take_a_photo(said) {
-            Self::distrust_the_photo(said, reply);
+            Self::distrust_the_photo(said, looked, reply);
         }
         self.refuse_strangers(said, reply);
         self.read_back_for_the_coder(said, reply);

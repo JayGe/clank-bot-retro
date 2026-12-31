@@ -311,5 +311,6 @@ fn a_bot_is_never_sent_to_take_or_get_a_photo_of_the_room() {
         clank.bots = Arc::new(bots(&folder, "https://example.test").0);
         let reply = clank.answer(said, || Ok(vec![1])).unwrap();
         assert_eq!((reply.job.is_some(), reply.text.contains("never goes to a Bot")), (sends, !sends), "{said}");
+        assert_eq!(reply.text.contains("I will pass it on"), sends, "{said}: {}", reply.text);
     }
 }

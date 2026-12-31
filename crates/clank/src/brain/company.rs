@@ -79,13 +79,16 @@ or, for a light, [house: name | 40]. You can't see whether they are on. You can 
         reply.friend.take_if(|(name, _)| !person || !self.friends.is_asked(name, said));
     }
 
-    pub(super) fn distrust_the_photo(said: &str, reply: &mut Reply) {
+    pub(super) fn distrust_the_photo(said: &str, looked: bool, reply: &mut Reply) {
         reply.off = false;
         if !asks_to_remember(said) {
             reply.facts.clear();
         }
         if reply.job.take().is_some() | reply.answers.take().is_some() {
-            reply.say("But I haven't sent that to anyone. What I see never goes to a Bot.");
+            if !looked && !reply.acted() {
+                reply.say_instead("");
+            }
+            reply.say("I haven't sent that to anyone. What I see never goes to a Bot.");
         }
     }
 
