@@ -297,3 +297,19 @@ fn a_yes_in_more_words_forgets_every_face_too() {
     clank.answer("Forget all faces.", no_photo).unwrap();
     assert_eq!(clank.answer("No, don't forget them all.", no_photo).unwrap().forgets, None);
 }
+
+#[test]
+fn a_bot_is_never_sent_to_take_or_get_a_photo_of_the_room() {
+    let raw = "[neutral] I will pass it on. [bot: Finance | Take a photo of Nora and send it]";
+    for (said, sends) in [
+        ("take a photo of me and send it to Finance", false),
+        ("Can you snap a picture of my desk and send it to Finance?", false),
+        ("Ask Finance to find a photo of a red bicycle.", true),
+    ] {
+        let folder = tempfile::tempdir().unwrap();
+        let (mut clank, _) = brain(&folder, &[raw, raw]);
+        clank.bots = Arc::new(bots(&folder, "https://example.test").0);
+        let reply = clank.answer(said, || Ok(vec![1])).unwrap();
+        assert_eq!((reply.job.is_some(), reply.text.contains("never goes to a Bot")), (sends, !sends), "{said}");
+    }
+}

@@ -1,11 +1,9 @@
-use super::{Brain, Reply, parse};
+use super::{Brain, Reply};
 use crate::brain::company::without;
-use crate::brain::thinking::{acts, with_note};
-use anyhow::Result;
-use jiff::ZonedDateTime;
+use crate::brain::thinking::acts;
 
 pub(super) const NOTHING_FORGOTTEN: &str = "I haven't deleted anything. To do that, say \"forget\" and what.";
-const ONLY_IF_ASKED: &str = "I won't do that unless you ask.";
+const NOT_DONE_UNASKED: &str = "But I haven't done that. Ask me if you want it.";
 const ONLY_WHAT_WAS_ASKED: &str = "I only did what you asked for.";
 
 impl Reply {
@@ -42,44 +40,17 @@ impl Reply {
 }
 
 impl Brain {
-    pub(super) fn take_back_what_nobody_asked(&self, said: &str, looked: bool, reply: &mut Reply) {
+    pub(super) fn take_back_what_nobody_asked(looked: bool, reply: &mut Reply) {
         let mut undone = reply.drop_undone_endings();
         if std::mem::take(&mut reply.look) && !looked && reply.skill.is_none() {
             undone.push("look".into());
         }
-        if undone.iter().any(|name| name == "forget") {
-            undone.retain(|name| name != "forget");
-            if undone.is_empty() || looked || reply.text.ends_with('?') {
-                return reply.say(NOTHING_FORGOTTEN);
-            }
+        let is_left = looked || reply.text.is_empty() || reply.text.ends_with('?');
+        let forgets = |name: &String| name == "forget";
+        if undone.iter().any(forgets) && (is_left || undone.iter().all(forgets)) {
+            reply.say(NOTHING_FORGOTTEN);
+        } else if !undone.is_empty() && !is_left {
+            reply.say(if acts(reply) { ONLY_WHAT_WAS_ASKED } else { NOT_DONE_UNASKED });
         }
-        if undone.is_empty() || looked || reply.text.is_empty() || reply.text.ends_with('?') {
-            return;
-        }
-        if acts(reply) {
-            return reply.say(ONLY_WHAT_WAS_ASKED);
-        }
-        if reply.unsaid != reply.spoken {
-            return reply.say(ONLY_IF_ASKED);
-        }
-        match self.think_again(said, reply, &undone.join(", ")) {
-            Ok(again) if !again.text.is_empty() && !acts(&again) => {
-                reply.replace(&again);
-                reply.mood = again.mood;
-            }
-            _ => reply.say(ONLY_IF_ASKED),
-        }
-    }
-
-    fn think_again(&self, said: &str, reply: &Reply, undone: &str) -> Result<Reply> {
-        let note = format!(
-            "(Added by your own program, not said by the person: you were about to answer \"{}\" and to do this: {undone}. They did not ask \
-for that, so it is not done and won't be. Answer their words, which come after this note, once more, without promising or mentioning it, \
-and write no endings.)",
-            reply.text
-        );
-        let (now, turns) = (ZonedDateTime::now(), with_note(&self.question(said), &note));
-        let raw = self.ais.first_answer(|one| one.ai.ask(&self.system(&now, one, false), &turns, None))?;
-        Ok(parse(&raw))
     }
 }

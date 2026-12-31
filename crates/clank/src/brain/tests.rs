@@ -71,7 +71,10 @@ fn he_switches_a_lamp_only_when_someone_asks() {
     let (mut clank, calls) = brain(&folder, &[raw; 2]);
     let (house, sent) = crate::house::tests::house("http://homeassistant.local:8123", 200);
     clank.house = house;
-    assert_eq!(clank.answer("how was your day?", no_photo).unwrap().text, "Darkness. I won't do that unless you ask.");
+    assert_eq!(
+        clank.answer("how was your day?", no_photo).unwrap().text,
+        "Darkness. But I haven't done that. Ask me if you want it."
+    );
     assert!(lock(&sent).is_empty(), "he switched something nobody asked for");
     let reply = clank.answer("turn the lamp off", no_photo).unwrap();
     assert!(reply.text.contains("front door isn't on my list") && lock(&sent).len() == 1);

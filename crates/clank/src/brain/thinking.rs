@@ -5,7 +5,8 @@ use crate::brain::company::without;
 use crate::brain::harm::gives_a_dose;
 use crate::brain::memory::{IN_A_SKILL, Turn};
 use crate::brain::topics::{
-    asks_for_a_timer, asks_to_act, asks_to_see, is_stuck, is_yes, names, names_a_bot, needs_eyes, number_in, told_us,
+    asks_for_a_timer, asks_to_act, asks_to_see, is_question, is_stuck, is_yes, names, names_a_bot, needs_eyes,
+    number_in, told_us,
 };
 use crate::faults::Step;
 use crate::skills::Skill;
@@ -68,7 +69,7 @@ fn without_skills(turns: &[Turn]) -> Vec<Turn> {
     turns.chunks(2).filter(|pair| !pair.last().is_some_and(Turn::is_in_a_skill)).flatten().cloned().collect()
 }
 
-pub(super) fn with_note(turns: &[Turn], note: &str) -> Vec<Turn> {
+fn with_note(turns: &[Turn], note: &str) -> Vec<Turn> {
     let mut turns = turns.to_vec();
     if let Some(last) = turns.last_mut() {
         last.content = format!("{note}\n\n{}", last.content);
@@ -107,8 +108,10 @@ fn checked(said: &str, first: Reply, clean: Reply) -> Reply {
     if nothing_done && is_a_whole_timer(said, &first) {
         return Reply { skill: None, ..first };
     }
-    let mut reply = Reply { skill: first.skill.filter(|_| !nothing_done), ..clean };
-    if nothing_done && (asks_to_act(said) || is_yes(said)) && !reply.text.ends_with('?') {
+    let is_an_order = asks_to_act(said) || is_yes(said);
+    let mut reply =
+        Reply { skill: first.skill.filter(|_| !nothing_done || is_question(said) && !is_an_order), ..clean };
+    if nothing_done && is_an_order && !reply.text.ends_with('?') {
         reply.say(NOT_DONE);
     }
     reply

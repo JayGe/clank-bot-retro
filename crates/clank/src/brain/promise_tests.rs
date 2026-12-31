@@ -30,7 +30,7 @@ fn without_a_smart_home_he_still_knows_that_timers_work() {
     clank.answer("Set a timer for ten minutes.", no_photo).unwrap();
     let calls = lock(&calls);
     assert!(calls.iter().all(|call| !call.0.contains("or anything else")));
-    assert!(calls.iter().all(|call| call.0.contains("Timers, reminders and your dials work without it")));
+    assert!(calls.iter().all(|call| call.0.contains("You can always set timers and reminders")));
     assert!(calls[1].0.contains("You may set a timer for them"));
 }
 
@@ -42,23 +42,16 @@ fn he_takes_back_what_he_promised_when_nobody_asked_for_it() {
         ("How was your day?", "[neutral] I will look now. [look]"),
         ("How hot is black tea?", "[curious] Calling the tea master now. [call: ChatGPT]"),
     ] {
-        for (again, words) in [
-            ("[happy] Morning to you.", "Morning to you.".to_string()),
-            (
-                "[happy] Coffee it is. [house: coffee machine | on]",
-                format!("{} I won't do that unless you ask.", parse(raw).text),
-            ),
-        ] {
-            let folder = tempfile::tempdir().unwrap();
-            let (mut clank, calls) = duck(&folder, &[raw, raw, again]);
-            clank.house = crate::house::tests::house("http://homeassistant.local:8123", 200).0;
-            let (heard, reply) = aloud(&mut clank, said);
-            let kept = clank.memory.turns()[1].content.clone();
-            if (heard.as_str(), reply.text.as_str(), lock(&calls).len()) != (words.as_str(), words.as_str(), 3)
-                || kept.contains(':')
-            {
-                wrong.push((said, heard, kept));
-            }
+        let words = format!("{} But I haven't done that. Ask me if you want it.", parse(raw).text);
+        let folder = tempfile::tempdir().unwrap();
+        let (mut clank, calls) = duck(&folder, &[raw, raw, "[happy] Coffee machine on, faces forgotten."]);
+        clank.house = crate::house::tests::house("http://homeassistant.local:8123", 200).0;
+        let (heard, reply) = aloud(&mut clank, said);
+        let kept = clank.memory.turns()[1].content.clone();
+        if (heard.as_str(), reply.text.as_str(), lock(&calls).len()) != (words.as_str(), words.as_str(), 2)
+            || kept.contains(':')
+        {
+            wrong.push((said, heard, kept));
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
@@ -70,7 +63,7 @@ fn what_he_already_said_aloud_is_taken_back_and_what_was_asked_still_counts() {
     let both = "[happy] Five minutes, then I nap. [timer: 5m | tea] [sleep]";
     let (mut clank, _) = brain(&folder, &["[happy] Coffee coming up. [house: coffee machine | on]", both]);
     let (heard, _) = aloud(&mut clank, "Good morning!");
-    assert_eq!(heard, "Coffee coming up. I won't do that unless you ask.");
+    assert_eq!(heard, "Coffee coming up. But I haven't done that. Ask me if you want it.");
     let (heard, reply) = aloud(&mut clank, "Set a timer for five minutes");
     assert_eq!((heard.as_str(), reply.timers.len()), ("Five minutes, then I nap. I only did what you asked for.", 1));
 }
@@ -199,11 +192,14 @@ fn a_bug_he_does_not_take_for_software_starts_no_talk_with_the_coder() {
 fn explaining_a_gadget_is_not_using_it() {
     let folder = tempfile::tempdir().unwrap();
     let raw = "[neutral] Let me see. [use: thermostat | get_temperature | ]";
-    let (mut clank, _) = duck(&folder, &[raw, raw, "[smug] A sensor and a switch.", raw, "It is 21 degrees."]);
+    let (mut clank, _) = duck(&folder, &[raw, raw, raw, "It is 21 degrees."]);
     let (gadgets, calls) = crate::gadgets::tests::thermostat("21 C");
     clank.gadgets = Arc::new(gadgets);
     let explained = clank.answer("how does a thermostat actually work?", no_photo).unwrap();
-    assert_eq!((explained.text.as_str(), lock(&calls).len()), ("A sensor and a switch.", 0));
+    assert_eq!(
+        (explained.text.as_str(), lock(&calls).len()),
+        ("Let me see. But I haven't done that. Ask me if you want it.", 0)
+    );
     clank.answer("what does the thermostat say?", no_photo).unwrap();
     assert_eq!(lock(&calls).len(), 1);
 }
@@ -243,4 +239,14 @@ fn he_still_knows_what_a_robot_said_after_many_chats() {
     clank.answer("what did they talk about?", no_photo).unwrap();
     let sent = format!("{:?}", lock(&calls)[0].1);
     assert!(sent.contains("Tea number 4."), "{sent}");
+}
+
+#[test]
+fn an_unasked_action_does_not_keep_a_fitting_skill_shut() {
+    let folder = tempfile::tempdir().unwrap();
+    let first = "[tea-master] [use: kettle | set_temperature | 100]";
+    let (mut clank, _) = duck(&folder, &[first, "[neutral] About 90.", "[smug] Ninety five degrees."]);
+    clank.skills = Skills::new(vec![Skill::new("tea-master", "Helps with tea.", "Black tea takes 95 degrees.")]);
+    let reply = clank.answer("How hot should the water be for black tea?", no_photo).unwrap();
+    assert_eq!((reply.text.as_str(), reply.skill.as_deref()), ("Ninety five degrees.", Some("tea-master")));
 }

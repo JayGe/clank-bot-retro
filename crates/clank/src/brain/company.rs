@@ -1,7 +1,7 @@
 use super::{Brain, Reply, TURNS_SENT, excuse, parse};
 use crate::brain::harm::without_doses;
 use crate::brain::memory::{Role, Turn, trim};
-use crate::brain::topics::{asks_to_remember, asks_to_switch, is_stuck, names_a_bot};
+use crate::brain::topics::{POLITE, asks_to_remember, asks_to_switch, is_stuck, names_a_bot, simple};
 use crate::faults::Step;
 use crate::speech::quoted;
 use anyhow::Result;
@@ -22,12 +22,19 @@ pub(super) fn without(endings: &str, dropped: &[&str]) -> String {
     endings.split_inclusive(']').filter(is_kept).collect()
 }
 
+pub(super) fn asks_to_take_a_photo(said: &str) -> bool {
+    let kept = simple(said);
+    let mut order = kept.split_whitespace().skip_while(|word| POLITE.contains(word));
+    order.next().is_some_and(|word| ["take", "snap", "shoot"].contains(&word))
+        && order.take(3).any(|word| ["photo", "picture", "selfie"].contains(&word))
+}
+
 impl Brain {
     pub(super) fn house_rule(&self) -> String {
         let names = self.house.names().join(", ");
         if names.is_empty() {
-            let nothing = "\nNothing at home is connected to you, so you can't switch a lamp or other device, and you never did. If they ask for one, say so. \
-Timers, reminders and your dials work without it.";
+            let nothing = "\nYou can always set timers and reminders and turn your own dials, such as your volume. No lamp or other device is \
+connected to you, so if they ask you to switch one, say that you can't, and never that you did.";
             return if self.gadgets.rule().is_empty() { nothing.into() } else { names };
         }
         format!(

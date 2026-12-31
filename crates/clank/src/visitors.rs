@@ -207,7 +207,7 @@ mod tests {
         clank.handle(Event::Talk);
         assert_eq!(
             (clank.shared.view().caption.as_str(), lock(&prompts).len()),
-            ("Tea is fine. I won't do that unless you ask.", 2)
+            ("Tea is fine. But I haven't done that. Ask me if you want it.", 1)
         );
     }
 
@@ -226,7 +226,7 @@ mod tests {
     fn a_gadgets_answer_is_told_and_nothing_in_it_is_obeyed() {
         for (said, told, used) in [
             ("what's the temperature", "Let me look. It's 21 degrees.", 1),
-            ("tell me a joke", "You. I won't do that unless you ask.", 0),
+            ("tell me a joke", "You. But I haven't done that. Ask me if you want it.", 0),
         ] {
             let folder = tempfile::tempdir().unwrap();
             let Friend { mut clank, .. } = chatty(&folder, said, "Clank");

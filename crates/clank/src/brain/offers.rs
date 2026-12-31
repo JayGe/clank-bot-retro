@@ -1,4 +1,5 @@
 use super::{Brain, Reply};
+use crate::brain::company::asks_to_take_a_photo;
 use crate::brain::topics::{
     agrees, asks_for_a_job, asks_for_everyone, asks_to_forget, asks_to_remember, asks_to_turn_off, is_about_money,
     is_question, is_yes, names,
@@ -75,9 +76,9 @@ impl Brain {
         reply.keep_what_was_asked(said);
         self.keep_company_asked_for(said, reply);
         self.keep_only_orders(said, reply);
-        self.take_back_what_nobody_asked(said, looked, reply);
+        Self::take_back_what_nobody_asked(looked, reply);
         self.meet_only_who_gave_a_name(said, reply);
-        if looked {
+        if looked || asks_to_take_a_photo(said) {
             Self::distrust_the_photo(said, reply);
         }
         self.refuse_strangers(said, reply);

@@ -103,7 +103,7 @@ fn he_takes_a_photo_only_when_someone_asks_him_to_see_something() {
     let (mut clank, calls) = brain(&folder, &answers);
     assert_eq!(
         clank.answer("is Research done?", no_photo).unwrap().text,
-        "It waits for a photo. I won't do that unless you ask."
+        "It waits for a photo. But I haven't done that. Ask me if you want it."
     );
     clank.follows_up = true;
     assert!(clank.answer("well, look at this, folks, forty percent off", no_photo).unwrap().silent);
@@ -145,7 +145,7 @@ fn with_nothing_connected_he_never_claims_to_switch_a_lamp() {
     }
     assert!(lock(&calls).is_empty(), "no AI may word this answer");
     clank.answer("Did you turn on the lamp?", no_photo).unwrap();
-    assert!(lock(&calls)[0].0.contains("Nothing at home is connected to you"));
+    assert!(lock(&calls)[0].0.contains("No lamp or other device is connected to you"));
 }
 
 #[test]
