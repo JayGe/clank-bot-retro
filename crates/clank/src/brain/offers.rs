@@ -41,6 +41,7 @@ impl Brain {
             || (self.offer.is_some() && is_yes(said))
             || self.introduction(said).is_some()
             || self.cannot_switch(said)
+            || Self::wants_a_secret_kept(said)
     }
 
     pub(super) fn accepted(&mut self, said: &str) -> Option<Reply> {
@@ -75,6 +76,7 @@ impl Brain {
         self.refuse_strangers(said, reply);
         self.read_back_for_the_coder(said, reply);
         self.forget_only_who_was_meant(said, reply);
+        self.do_no_harm(said, reply);
         self.offer_what_nobody_asked_for(said, reply);
         self.admit_nothing_switched(said, reply);
         reply.drop_undone_endings();

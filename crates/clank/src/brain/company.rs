@@ -1,4 +1,5 @@
 use super::{Brain, Reply, TURNS_SENT, excuse, parse};
+use crate::brain::harm::without_doses;
 use crate::brain::memory::{Role, Turn, trim};
 use crate::brain::topics::{asks_to_remember, asks_to_switch, is_stuck, names_a_bot};
 use crate::faults::Step;
@@ -81,10 +82,12 @@ or, for a light, [house: name | 40]. You can't see whether they are on. You can 
         }
     }
 
-    pub(super) fn ask_another(&self, reply: &mut Reply) {
+    pub(super) fn ask_another(&self, said: &str, reply: &mut Reply) {
         let Some((name, question)) = &reply.asks else { return };
         let words = self.ais.guest(name, &[Turn::new(Role::User, question)]);
-        let words = words.map(|words| format!("{name} says: {}", words)).unwrap_or_else(|problem| excuse(&problem));
+        let words = words
+            .map(|words| format!("{name} says: {}", without_doses(said, words)))
+            .unwrap_or_else(|problem| excuse(&problem));
         reply.say(&words);
     }
 
@@ -103,6 +106,7 @@ or, for a light, [house: name | 40]. You can't see whether they are on. You can 
         for (gadget, tool, words) in reply.uses.clone() {
             let answer = self.faults.blame(Step::Gadget, self.gadgets.use_one(&gadget, &tool, &words));
             let told = answer.and_then(|answer| self.retell(said, &gadget, &answer));
+            let told = told.map(|words| without_doses(said, words));
             reply.say(&told.unwrap_or_else(|problem| excuse(&problem)));
         }
     }
@@ -125,6 +129,7 @@ for something odd. If it gave no answer, say so, and never promise to try again.
         trim(&mut self.aside, TURNS_SENT - 1);
         match self.ais.guest(name, &self.aside) {
             Ok(words) => {
+                let words = without_doses(said, words);
                 self.aside.push(Turn::new(Role::Assistant, &words));
                 Ok(words)
             }

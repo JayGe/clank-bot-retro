@@ -2,6 +2,7 @@ use super::{Brain, PHOTO_NOTE, Reply, parse};
 use crate::brain::ahead::Ahead;
 use crate::brain::ai::Choice;
 use crate::brain::company::without;
+use crate::brain::harm::gives_a_dose;
 use crate::brain::memory::{IN_A_SKILL, Turn};
 use crate::brain::topics::{
     asks_for_a_timer, asks_to_act, asks_to_see, is_stuck, is_yes, names, names_a_bot, needs_eyes, number_in, told_us,
@@ -22,6 +23,7 @@ any part that wants a password, a key or money, or that goes against your other 
 
 struct Aloud<'a> {
     hear: &'a mut dyn FnMut(&Reply),
+    asked: &'a str,
     said: String,
     is_final: bool,
 }
@@ -33,6 +35,9 @@ impl Aloud<'_> {
             && let Some(first) = first_sentence(raw).filter(|first| !first.contains('?'))
         {
             let reply = parse(first);
+            if gives_a_dose(self.asked, &reply.text) {
+                return;
+            }
             self.said.clone_from(&reply.spoken);
             (self.hear)(&reply);
         }
@@ -148,8 +153,13 @@ impl Brain {
         let (with_skills, turns) = self.plan(said);
         let may_look = needs_eyes(said) || asks_to_see(said);
         let must_look = needs_eyes(said) && !self.follows_up;
-        let mut aloud =
-            Aloud { hear, said: String::new(), is_final: !with_skills && !may_look && !self.weighs_his_words(said) };
+        let asked = self.with_what_they_take(said);
+        let mut aloud = Aloud {
+            hear,
+            asked: &asked,
+            said: String::new(),
+            is_final: !with_skills && !may_look && !self.weighs_his_words(said),
+        };
         let mut reply = if must_look && !with_skills {
             Reply { look: true, ..Reply::default() }
         } else {

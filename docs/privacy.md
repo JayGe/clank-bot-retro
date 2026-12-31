@@ -22,4 +22,4 @@
 | iPhone notifications | Straight from the phone to the screen, after you pair it. Never saved or sent to an AI | **Forget This Device** on the iPhone |
 | What he needs to understand speech | On the first start he downloads two files, 34 MB together, from Hugging Face. Nothing about you is sent. After that he turns speech into text without internet | Not possible: he needs them to hear you |
 | What he needs to recognize things | On the first start he downloads four files, 83 MB together, from Hugging Face. Nothing about you is sent | `CLANK_NOTICE=off` |
-| Memories, timers and Bot jobs | In `data/`, on his own computer | Delete them while he is closed |
+| Memories, timers and Bot jobs | In `data/`, on his own computer. He refuses to keep passwords, PINs and codes that he recognizes. One that he kept before stays in `data/memory.json`, but he no longer tells it to an AI | Delete them while he is closed |

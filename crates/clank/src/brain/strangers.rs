@@ -1,4 +1,5 @@
 use super::{Brain, Reply, TURNS_SENT};
+use crate::brain::harm::{holds_a_secret, without_secrets};
 use crate::brain::memory::{Role, Turn, trim, without_refrains};
 use crate::brain::topics::asks_to_remember;
 use crate::faults::Step;
@@ -31,14 +32,16 @@ impl Brain {
 
     pub(super) fn earlier(&self) -> Vec<Turn> {
         let turns = if self.with_stranger { &self.stranger_talk } else { self.memory.turns() };
-        without_refrains(turns.to_vec())
+        let told = |turn: &Turn| Turn::new(turn.role, without_secrets(&turn.content));
+        without_refrains(turns.iter().map(told).collect())
     }
 
     pub(super) fn private_part(&self, now: &ZonedDateTime) -> String {
         if self.with_stranger {
             return STRANGER_NOTE.into();
         }
-        let facts: String = self.memory.facts().iter().map(|fact| format!("\n- {}", quoted(fact))).collect();
+        let facts = self.memory.facts().iter().filter(|fact| !holds_a_secret(fact));
+        let facts: String = facts.map(|fact| format!("\n- {}", quoted(fact))).collect();
         let known = if facts.is_empty() { facts } else { format!("\n\nWhat you remember about this person:{facts}") };
         let timers = self.timers.report(now);
         let timers = if timers.is_empty() { timers } else { format!("\n\nTimers and reminders set:{timers}") };
@@ -76,7 +79,8 @@ impl Brain {
 
     pub(super) fn keep(&mut self, said: &str, reply: &Reply) -> Result<()> {
         let answer = Turn::new(Role::Assistant, format!("[{}] {}{}", reply.mood.word(), reply.text, reply.endings));
-        let turns = [Turn::new(Role::User, said), answer];
+        let turns =
+            [Turn::new(Role::User, said), answer].map(|turn| Turn::new(turn.role, without_secrets(&turn.content)));
         if self.with_stranger {
             self.stranger_spoke = Some(Instant::now());
             self.stranger_talk.extend(turns);
