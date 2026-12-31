@@ -26,7 +26,7 @@ impl Robot {
     pub(super) fn chat_with(&mut self, friend: &str, topic: &str) -> Result<()> {
         let line = self.brain.friends.find(friend);
         let line = line.ok_or_else(|| Plain::error(format!("But I don't know a robot called {friend}.")))?;
-        let mut heard: Option<String> = None;
+        let (mut heard, mut talk): (Option<String>, _) = (None, Vec::new());
         for round in 1..=ROUNDS {
             if self.had_enough() {
                 break;
@@ -47,6 +47,7 @@ impl Robot {
                 Ok(words) => {
                     let words = crate::speech::plain(&words);
                     self.shared.change(|view| view.caption = format!("{friend}: {words}"));
+                    talk.push((mine.text, words.clone()));
                     heard = Some(words);
                 }
                 Err(problem) if heard.is_none() => {
@@ -57,7 +58,7 @@ impl Robot {
             }
         }
         self.brain.banter.end();
-        Ok(())
+        self.brain.keep_chat(friend, &talk)
     }
 
     fn wait_for(&mut self, line: &Arc<dyn Line>, words: &str) -> Option<Result<String>> {

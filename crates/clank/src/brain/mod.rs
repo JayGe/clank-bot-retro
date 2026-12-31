@@ -345,7 +345,7 @@ Bots you can pass jobs to: {bots} Your dials: {dials}. {}{private}\n\n{}\n{}\nIt
         if turns.iter().any(private) {
             turns = turns.chunks(2).filter(|pair| !pair.iter().any(private)).flatten().cloned().collect();
         }
-        if !about_bots && !self.is_on_a_feature() {
+        if !about_bots && !self.is_on_a_feature() && !self.friends.is_named_in(said) {
             let is_kept = |pair: &&[Turn]| {
                 pair.last().is_some_and(Turn::is_in_a_skill)
                     || !pair.iter().any(|turn| is_about_bots(&turn.content, &bots))
