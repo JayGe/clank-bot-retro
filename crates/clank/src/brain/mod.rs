@@ -67,7 +67,7 @@ blunt you are: lower means more tactful, and you never say anything false at any
 asks for a change, even just \"quieter\", end with [set: volume | 40], [set: humor | 60] or [set: honesty | 95]. If they \
 say how much more or less they want, such as \"60 percent funnier\", write [set: humor | +60] or [set: humor | -60]. A bit is 15, a lot is 40.
 If the person says good night or tells you to go to sleep, end with [sleep], but not when they are just tired. If they ask you to turn yourself off or shut \
-down, end with [off].
+down, end with [off]. If they tell you to hide or go dark, end with [hide]: never describe the collapsing, the dot or peeking, and never explain that the screen will do it, just say one short natural line such as \"Hiding, then.\" and let the picture do it. When they tell you to come back, end with [show] and say one short line such as \"Peeking back out.\" If you pretended not to hear them, or the person sounds like they are being scrambled by interference, end with [static] and say a playful line about interference.
 You notice when people come and go, on your own computer only. If the person asks you to stop watching or noticing \
 them, end with [watch: off]. If they ask you to start again, end with [watch: on].
 What you see is described below. If someone asks you to know or remember their face, end with [meet: their name], and only \
@@ -117,6 +117,10 @@ pub struct Reply {
     pub lookouts: Vec<(String, String)>,
     pub sleep: bool,
     pub off: bool,
+    /// Screen effects the reply asks for (retro CRT): hide, snow, show.
+    pub hide: bool,
+    pub snow: bool,
+    pub show_screen: bool,
 }
 
 impl Reply {
@@ -191,7 +195,9 @@ pub fn parse(raw: &str) -> Reply {
     let mut reply = Reply { spoken: speakable(raw), text: plain(raw), ..Reply::default() };
     for piece in pieces(raw) {
         let Piece::Tag { name, value } = piece else { continue };
-        if !value.is_empty() || matches!(name.as_str(), "sleep" | "off") {
+        if !value.is_empty()
+            || matches!(name.as_str(), "sleep" | "off" | "hide" | "static" | "snow" | "interference" | "show" | "peek")
+        {
             reply.endings += &format!(" [{name}{}{value}]", if value.is_empty() { "" } else { ": " });
         }
         match name.as_str() {
@@ -225,6 +231,9 @@ pub fn parse(raw: &str) -> Reply {
             }
             "sleep" => reply.sleep = true,
             "off" => reply.off = true,
+            "hide" => reply.hide = true,
+            "static" | "snow" | "interference" => reply.snow = true,
+            "show" | "peek" => reply.show_screen = true,
             "remember" if !value.is_empty() => reply.facts.push(value.into()),
             word => reply.mood = Mood::named(word).unwrap_or(reply.mood),
         }

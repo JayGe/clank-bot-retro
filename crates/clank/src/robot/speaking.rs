@@ -63,9 +63,17 @@ impl Robot {
     }
 
     pub(super) fn chime(&self, rising: bool) {
-        if self.chimes
-            && let Err(problem) = chime(rising, self.brain.dials.volume())
-        {
+        if !self.chimes {
+            return;
+        }
+        let volume = self.brain.dials.volume();
+        // The retro TV hears the chime too, even when there is no speaker.
+        let bridge = self.shared.tv_audio.lock().ok().and_then(|slot| slot.clone());
+        if let Some(bridge) = &bridge {
+            let _ = bridge.speech(&crate::audio::sound::chime_sound(rising), crate::audio::sound::CHIME_RATE);
+            return;
+        }
+        if let Err(problem) = chime(rising, volume) {
             eprintln!("Clank couldn't chime: {problem:#}");
         }
     }

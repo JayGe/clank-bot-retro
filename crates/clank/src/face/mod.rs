@@ -2,6 +2,7 @@ mod canvas;
 pub mod desk;
 mod eyes;
 pub mod remote;
+pub mod retro;
 pub mod window;
 
 use crate::face::canvas::{Area, BLACK, Bent, CORAL, GREEN, GREY, RED, Rgb, SOFT, WHITE, Word};
@@ -106,8 +107,8 @@ fn asleep(canvas: &mut Canvas, view: &View) {
             Bent { x: 360.0 + side * 135.0, y: 330.0, across: 130.0, down: 0.0, bend: 30.0, thick: 16.0, open: 1.0 };
         canvas.bent(&lid, GREY);
     }
-    let width = canvas.text_width(&view.clock, 84.0);
-    canvas.text(&view.clock, 360.0 - width / 2.0, 470.0, 84.0, GREY);
+    let width = canvas.seven_segment_width(&view.clock, 84.0);
+    canvas.seven_segment(&view.clock, 360.0 - width / 2.0, 470.0, 84.0, GREY);
     let width = canvas.text_width(&view.weather, 34.0);
     canvas.text(&view.weather, 360.0 - width / 2.0, 568.0, 34.0, GREY);
     if view.muted {
@@ -120,11 +121,11 @@ fn is_calm(view: &View) -> bool {
 }
 
 fn clock(canvas: &mut Canvas, view: &View) {
-    let time = canvas.text_width(&view.clock, 56.0);
+    let time = canvas.seven_segment_width(&view.clock, 56.0);
     let gap = if view.weather.is_empty() { 0.0 } else { 28.0 };
     let weather = canvas.text_width(&view.weather, 34.0);
     let left = (SCREEN.0 - time - gap - weather) / 2.0;
-    canvas.text(&view.clock, left, 536.0, 56.0, SOFT);
+    canvas.seven_segment(&view.clock, left, 536.0, 56.0, SOFT);
     canvas.text(&view.weather, left + time + gap, 553.0, 34.0, GREY);
 }
 
@@ -132,7 +133,7 @@ fn status(canvas: &mut Canvas, view: &View, accent: Rgb) {
     let caption: Vec<Word> = words(&view.caption, SOFT).collect();
     let across = if view.photo.is_some() { 400.0 } else { ACROSS };
     canvas.message(&caption, &Area { x: EDGE, y: 478.0, width: across, height: 158.0 }, &[42.0, 36.0, 30.0, 26.0]);
-    let hello = format!("Say \"Hey {}\"", view.wake.as_deref().unwrap_or_default());
+    let hello = format!("Say \"Hi {}\"", view.wake.as_deref().unwrap_or_default());
     let (label, color) = match view.phase {
         _ if view.muted => ("Not listening or watching", RED),
         Phase::Idle => (view.wake.as_ref().map_or("Press to talk", |_| hello.as_str()), GREY),
@@ -227,7 +228,7 @@ mod tests {
         assert!(lit(&title, 300..690, 60..120) > 50 && lit(&title, 690..720, 0..720) == 0);
         let staff = drawn("", "", "Finance: reading your statements, Inbox: looking for the invoice");
         let canvas = Canvas::new(SCREEN, 1.0).unwrap();
-        let after = (EDGE + canvas.text_width("Say \"Hey Clank\"", 30.0)) as usize + 4;
+        let after = (EDGE + canvas.text_width("Say \"Hi Clank\"", 30.0)) as usize + 4;
         assert_eq!(lit(&staff, after..after + 30, 650..690), 0, "two Bots cover the words beside them");
     }
 

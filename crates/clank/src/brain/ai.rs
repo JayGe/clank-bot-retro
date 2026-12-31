@@ -149,6 +149,9 @@ struct OwnServer {
     url: String,
     key: Option<Key>,
     model: String,
+    /// A stable session id, sent for gateways that route by it (OpenCode Go
+    /// wants `x-opencode-session`; other servers ignore the header).
+    session: String,
 }
 
 impl Ai for OwnServer {
@@ -164,7 +167,8 @@ impl Ai for OwnServer {
         let mut all = vec![json!({"role": "system", "content": system})];
         all.extend(messages(turns, picture, "text"));
         let key = self.key.as_ref().map(Key::bearer);
-        let headers: Vec<_> = key.iter().map(|key| ("Authorization", key.as_str())).collect();
+        let mut headers: Vec<(&str, &str)> = key.iter().map(|key| ("Authorization", key.as_str())).collect();
+        headers.push(("x-opencode-session", &self.session));
         let url = format!("{}/chat/completions", self.url.trim_end_matches('/'));
         let answer = whole(web::ask(&url, &headers, &json!({"model": self.model, "messages": all}))?)?;
         Ok(without_thoughts(answer["choices"][0]["message"]["content"].as_str().unwrap_or_default()).into())
@@ -192,7 +196,8 @@ fn connect(config: &Config, provider: &Provider) -> Option<Arc<dyn Ai>> {
         Provider::Claude => Arc::new(Claude { key: config.claude_key.clone()?, model: model("claude-haiku-5-5") }),
         Provider::Own => {
             let own = config.own.clone()?;
-            Arc::new(OwnServer { url: own.url, key: own.key, model: model(&own.model) })
+            let session = format!("ses_{}", crate::store::random_hex(16).unwrap_or_default());
+            Arc::new(OwnServer { url: own.url, key: own.key, model: model(&own.model), session })
         }
         Provider::Demo => Arc::new(Demo),
     })
@@ -359,7 +364,7 @@ mod tests {
             write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{answer}", answer.len()).unwrap();
             asked
         });
-        let own = OwnServer { url, key: None, model: "llama".into() };
+        let own = OwnServer { url, key: None, model: "llama".into(), session: "ses_test".into() };
         assert_eq!(own.ask("s", &[Turn::new(Role::User, "hi")], None).unwrap(), "[happy] Hi.");
         let asked = served.join().unwrap();
         assert!(asked.starts_with("POST /v1/chat/completions ") && !asked.to_lowercase().contains("authorization"));

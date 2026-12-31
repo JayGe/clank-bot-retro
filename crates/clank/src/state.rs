@@ -108,4 +108,6 @@ pub struct View {
     pub rest: Rest,
     pub clock: String,
     pub weather: String,
+    /// What the retro tube should be doing: showing the face, hiding, snow.
+    pub effect: crate::face::retro::Effect,
 }

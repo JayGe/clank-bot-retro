@@ -242,8 +242,11 @@ impl Playback {
     }
 }
 
-pub fn chime(rising: bool, volume: f32) -> Result<()> {
-    const RATE: u32 = 24000;
+pub const CHIME_RATE: u32 = 24000;
+
+/// The two-note chime, as 24 kHz samples.
+pub fn chime_sound(rising: bool) -> Vec<f32> {
+    const RATE: u32 = CHIME_RATE;
     let notes = if rising { [520.0, 780.0] } else { [780.0, 520.0] };
     let length = RATE as usize * 9 / 100;
     let tone = |note: f32| {
@@ -252,9 +255,13 @@ pub fn chime(rising: bool, volume: f32) -> Result<()> {
             (std::f32::consts::TAU * note * index as f32 / RATE as f32).sin() * fade * 0.15
         })
     };
-    let sound: Vec<f32> = notes.into_iter().flat_map(tone).collect();
+    notes.into_iter().flat_map(tone).collect()
+}
+
+pub fn chime(rising: bool, volume: f32) -> Result<()> {
+    let sound = chime_sound(rising);
     let stop = AtomicBool::new(false);
-    let mut playback = Playback::open(RATE, volume, Arc::default())?;
+    let mut playback = Playback::open(CHIME_RATE, volume, Arc::default())?;
     playback.feed(&sound, &stop)?;
     playback.finish(&stop)
 }

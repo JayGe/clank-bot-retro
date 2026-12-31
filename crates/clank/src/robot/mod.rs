@@ -173,6 +173,11 @@ impl Robot {
 
     pub fn handle(&mut self, event: Event) {
         self.shared.stop.store(self.shared.leaving(), Ordering::Relaxed);
+        // A new moment turns the tube back on: the CRT peeks out again when
+        // someone interrupts a hide.
+        if self.shared.view().effect != crate::face::retro::Effect::Show {
+            self.shared.change(|view| view.effect = crate::face::retro::Effect::Show);
+        }
         let stranger = self.put_private_things_away();
         let rest = lock(&self.shared.view).rest;
         let resting = rest != Rest::Awake;

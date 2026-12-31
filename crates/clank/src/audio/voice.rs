@@ -1,3 +1,4 @@
+use crate::audio::bridge::Bridge;
 use crate::audio::live::{Live, Opening};
 use crate::audio::sound::{Meter, Playback};
 use crate::config::{Config, Key};
@@ -129,17 +130,25 @@ impl Computer {
 pub struct Speaker {
     online: Vec<Online>,
     opening: Option<Opening>,
+    // Where he also sends his voice, when a retro TV is showing him.
+    bridge: Arc<std::sync::Mutex<Option<Arc<Bridge>>>>,
 }
 
 impl Speaker {
     pub fn new(config: &Config, voice: &str) -> Self {
         if voice == "local" {
-            return Self { online: Vec::new(), opening: None };
+            return Self { online: Vec::new(), opening: None, bridge: Arc::default() };
         }
         let grok = config.grok_key.clone().map(|key| Online::Grok { key, name: voice.into() });
         let openai = config.openai_key.clone().map(|key| Online::OpenAi { key });
-        Self { online: grok.into_iter().chain(openai).collect(), opening: None }
+        Self { online: grok.into_iter().chain(openai).collect(), opening: None, bridge: Arc::default() }
     }
+
+    /// Shares the slot the retro TV fills with its speech pipe.
+    pub fn share_bridge(&mut self, slot: Arc<std::sync::Mutex<Option<Arc<Bridge>>>>) {
+        self.bridge = slot;
+    }
+
 }
 
 type Sound = Result<(Pieces, u32)>;
@@ -222,21 +231,49 @@ impl Voice for Speaker {
             let (ready, sounds) = sync_channel(PARTS_AHEAD);
             scope.spawn(move || fetch(online, opening, parts, stop, &ready));
             let mut open_rate = RATE;
-            let mut playback = Playback::open(open_rate, volume, meter.clone())?;
+            // With the TV showing him there need not be a local speaker: his
+            // voice goes to the TV's sound instead.
+            let tv = || self.bridge.lock().ok().and_then(|slot| slot.clone());
+            // The TV needs no local sound card: when it is showing him, his
+            // voice goes to the TV only and no speaker is opened at all.
+            let on_tv = tv().is_some();
+            if on_tv {
+                eprintln!("No local speaker needed; Clank speaks through the TV.");
+            }
+            let mut playback = if on_tv {
+                None
+            } else {
+                match Playback::open(open_rate, volume, meter.clone()) {
+                    Ok(playback) => Some(playback),
+                    Err(problem) => return Err(problem),
+                }
+            };
             for sound in sounds {
                 let (pieces, rate) = sound?;
                 if rate != open_rate {
-                    playback.finish(stop)?;
-                    (playback, open_rate) = (Playback::open(rate, volume, meter.clone())?, rate);
+                    if let Some(playback) = playback.take() {
+                        playback.finish(stop)?;
+                    }
+                    (playback, open_rate) = (if on_tv { None } else { Playback::open(rate, volume, meter.clone()).ok() }, rate);
                 }
                 for piece in pieces {
-                    playback.feed(&piece?, stop)?;
+                    let piece = piece?;
+                    if let Some(playback) = playback.as_mut() {
+                        playback.feed(&piece, stop)?;
+                    }
+                    // The retro TV hears him too, at the same time as the speaker.
+                    if let Some(bridge) = tv() {
+                        bridge.speech(&piece, rate)?;
+                    }
                     if stop.load(Ordering::Relaxed) {
-                        return playback.finish(stop);
+                        if let Some(playback) = playback.take() {
+                            playback.finish(stop)?;
+                        }
+                        return Ok(());
                     }
                 }
             }
-            playback.finish(stop)
+            if let Some(playback) = playback { playback.finish(stop) } else { Ok(()) }
         });
         meter.set(0.0);
         said

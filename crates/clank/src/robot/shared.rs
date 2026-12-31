@@ -34,6 +34,8 @@ pub enum Event {
 pub struct Shared {
     pub bots: Arc<Bots>,
     pub meter: Arc<Meter>,
+    /// Where Clank's voice and chime also go, when a retro TV is showing him.
+    pub tv_audio: Arc<std::sync::Mutex<Option<Arc<crate::audio::bridge::Bridge>>>>,
     pub weather: OnceLock<Arc<Weather>>,
     events: mpsc::Sender<Event>,
     pub(super) view: Mutex<View>,
@@ -60,6 +62,7 @@ impl Shared {
         let shared = Self {
             bots,
             meter: Arc::default(),
+            tv_audio: Arc::default(),
             weather: OnceLock::new(),
             events,
             view: Mutex::default(),

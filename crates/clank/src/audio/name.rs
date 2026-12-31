@@ -39,13 +39,21 @@ fn most_common_first(word: &str, known: &HashMap<&str, u32>) -> Option<String> {
 fn spellings(name: &str, tokens: &str) -> Result<Vec<String>> {
     let pairs = tokens.lines().filter_map(|line| line.rsplit_once(' '));
     let known: HashMap<&str, u32> = pairs.filter_map(|(piece, id)| Some((piece, id.parse().ok()?))).collect();
-    let phrase = format!("HEY {}", name.to_uppercase());
-    let words: Vec<String> = phrase.split_whitespace().map(|word| format!("▁{word}")).collect();
-    let ways = [longest_first, most_common_first];
-    let spelled = ways.iter().filter_map(|way| words.iter().map(|word| way(word, &known)).collect::<Option<Vec<_>>>());
-    let mut found: Vec<String> = spelled.map(|words| words.join(" ")).collect();
-    found.dedup();
-    if found.is_empty() || words.len() < 2 {
+    let mut found = Vec::new();
+    for hello in ["HEY", "HI"] {
+        let phrase = format!("{hello} {}", name.to_uppercase());
+        let words: Vec<String> = phrase.split_whitespace().map(|word| format!("▁{word}")).collect();
+        let ways = [longest_first, most_common_first];
+        let spelled =
+            ways.iter().filter_map(|way| words.iter().map(|word| way(word, &known)).collect::<Option<Vec<_>>>());
+        for words in spelled {
+            let phrase = words.join(" ");
+            if !found.contains(&phrase) {
+                found.push(phrase);
+            }
+        }
+    }
+    if found.is_empty() {
         return Err(Plain::error(format!("I can't listen for \"{name}\". Use a name with only the letters A to Z.")));
     }
     Ok(found)

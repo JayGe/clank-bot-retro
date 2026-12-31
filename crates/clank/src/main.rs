@@ -8,7 +8,7 @@ use clank::brain::Brain;
 use clank::brain::ai::Ais;
 use clank::character::Character;
 use clank::config::{Config, HOME};
-use clank::face::{remote, window};
+use clank::face::{remote, retro, window};
 use clank::friends::Friends;
 use clank::gadgets::Gadgets;
 use clank::house::House;
@@ -99,10 +99,15 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
         eyes.learn(config.data("models/vision"));
     }
     let leaving = shared.clone();
+    // The retro TV fills this with its speech pipe, so Clank's voice and the TV's sound are one.
+    let voice_slot: std::sync::Arc<std::sync::Mutex<Option<std::sync::Arc<clank::audio::bridge::Bridge>>>> =
+        std::sync::Arc::default();
+    let mut speaker = Speaker::new(config, &character.voice);
+    speaker.share_bridge(voice_slot.clone());
     let robot = Robot {
         brain,
         ears: Box::new(Whisper::new(config, &character.name)),
-        voice: Box::new(Speaker::new(config, &character.voice)),
+        voice: Box::new(speaker),
         eyes,
         shared: shared.clone(),
         chimes: true,
@@ -120,7 +125,9 @@ fn start(config: &Config, whole_robot: bool) -> Result<()> {
         finished.send(())
     });
     let awake = || !working.is_finished();
-    let shown = if config.phone_screen {
+    let shown = if config.retro_screen {
+        retro::show(&shared, config, &character, voice_slot, awake)
+    } else if config.phone_screen {
         remote::show(&shared, config, &character, awake);
         Ok(())
     } else {

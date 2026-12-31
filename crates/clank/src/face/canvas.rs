@@ -172,6 +172,79 @@ impl Canvas {
         }
     }
 
+    /// Draws a number in seven-segment digits, VCR style: `time` is "HH:MM"
+    /// (or "H:MM"); returns the width used. Numerals and the colon only.
+    pub(super) fn seven_segment_width(&self, text: &str, height: f32) -> f32 {
+        let digit = height * 0.55;
+        let gap = height * 0.08;
+        let mut width = 0.0;
+        let mut first = true;
+        for letter in text.chars() {
+            if letter == ':' {
+                width += digit * 0.35;
+            } else if letter.is_ascii_digit() {
+                width += if first { digit } else { gap + digit };
+                first = false;
+            } else {
+                return self.text_width(text, height);
+            }
+        }
+        width
+    }
+
+    pub(super) fn seven_segment(&mut self, text: &str, x: f32, y: f32, height: f32, color: Rgb) {
+        let digit = height * 0.55;
+        let width = height * 0.12;
+        let gap = height * 0.08;
+        let mut pen = x;
+        let mut first = true;
+        for letter in text.chars() {
+            let cx = pen;
+            if letter == ':' {
+                self.rounded(cx, y + height * 0.28, width, width, width / 2.0, color);
+                self.rounded(cx, y + height * 0.66, width, width, width / 2.0, color);
+                pen += digit * 0.35;
+                continue;
+            }
+            let Some(segments) = seven_segment_mask(letter) else {
+                self.text(&letter.to_string(), cx, y, height, color);
+                pen += self.text_width(&letter.to_string(), height);
+                continue;
+            };
+            if !first {
+                pen += gap;
+            }
+            let left = pen;
+            let (top, right, bottom) = (y, left + digit, y + height);
+            let mid = y + height / 2.0;
+            let half = width / 2.0;
+            // Segments: a(top) b(top-right) c(bottom-right) d(bottom) e(bottom-left) f(top-left) g(middle)
+            if segments & 1 != 0 {
+                self.rounded(left + half, top, digit - width, width, half, color);
+            }
+            if segments & 2 != 0 {
+                self.rounded(right - width, top + half, width, height / 2.0 - width, half, color);
+            }
+            if segments & 4 != 0 {
+                self.rounded(right - width, mid, width, height / 2.0 - width, half, color);
+            }
+            if segments & 8 != 0 {
+                self.rounded(left + half, bottom - width, digit - width, width, half, color);
+            }
+            if segments & 16 != 0 {
+                self.rounded(left, mid, width, height / 2.0 - width, half, color);
+            }
+            if segments & 32 != 0 {
+                self.rounded(left, top + half, width, height / 2.0 - width, half, color);
+            }
+            if segments & 64 != 0 {
+                self.rounded(left + half, mid - width / 2.0, digit - width, width, half, color);
+            }
+            pen += digit;
+            first = false;
+        }
+    }
+
     pub(super) fn blend(&mut self, x: f32, y: f32, color: Rgb, cover: f32) {
         let (width, height) = (self.map.width(), self.map.height());
         if x < 0.0 || y < 0.0 || x as u32 >= width || y as u32 >= height {
@@ -252,4 +325,23 @@ impl Canvas {
             }
         }
     }
+}
+
+/// Which of the seven segments light for a digit: bit0 top (a), 1 top-right
+/// (b), 2 bottom-right (c), 3 bottom (d), 4 bottom-left (e), 5 top-left (f),
+/// 6 middle (g).
+fn seven_segment_mask(letter: char) -> Option<u8> {
+    Some(match letter {
+        '0' => 0b0011_1111, // a b c d e f
+        '1' => 0b0000_0110, // b c
+        '2' => 0b0101_1011, // a b d e g
+        '3' => 0b0100_1111, // a b c d g
+        '4' => 0b0110_0110, // b c f g
+        '5' => 0b0110_1101, // a c d f g
+        '6' => 0b0111_1101, // a c d e f g
+        '7' => 0b0000_0111, // a b c
+        '8' => 0b0111_1111,
+        '9' => 0b0110_1111,
+        _ => return None,
+    })
 }

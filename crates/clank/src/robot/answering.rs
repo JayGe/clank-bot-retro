@@ -105,6 +105,23 @@ impl Robot {
                 *view = View { rest: Rest::Asked, muted: view.muted, wake: view.wake.take(), ..View::default() };
             });
         }
+        // The model sometimes says "hiding" without emitting the tag; if the
+        // person clearly asked, make the screen do it anyway.
+        let asked_hide = {
+            let words = said.to_lowercase();
+            ["hide", "go dark", "black out", "blackout", "turn off the screen", "switch off the screen", "cover your screen"]
+                .iter()
+                .any(|phrase| words.contains(phrase))
+        };
+        if reply.hide || asked_hide {
+            self.shared.change(|view| view.effect = crate::face::retro::Effect::Hide);
+        }
+        if reply.snow {
+            self.shared.change(|view| view.effect = crate::face::retro::Effect::Static);
+        }
+        if reply.show_screen {
+            self.shared.change(|view| view.effect = crate::face::retro::Effect::Show);
+        }
         Ok(())
     }
 
