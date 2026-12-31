@@ -192,7 +192,10 @@ pub fn asks_to_forget(said: &str) -> bool {
 }
 
 pub fn asks_to_sleep(said: &str) -> bool {
-    has_a_word(said, &["night", "goodnight", "sleep", "nap", "bed", "bedtime", "rest"])
+    let kept = simple(said);
+    let first = kept.split_whitespace().find(|word| !POLITE.contains(word)).unwrap_or_default();
+    let ways = ["good night", "goodnight", "go to sleep", "to bed", "take a nap"];
+    ["sleep", "night", "nap", "rest"].contains(&first) || ways.iter().any(|words| kept.contains(words))
 }
 
 pub fn asks_another_ai(said: &str) -> bool {
@@ -201,6 +204,10 @@ pub fn asks_another_ai(said: &str) -> bool {
         "grok",
     ];
     has_a_word(said, &ais)
+}
+
+pub fn asks_an_ai(said: &str) -> bool {
+    has_a_word(said, &["ask", "asks", "asking", "say", "says"])
 }
 
 pub fn asks_for_a_timer(said: &str) -> bool {

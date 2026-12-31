@@ -1,3 +1,4 @@
+use crate::brain::topics::POLITE;
 use crate::config::GadgetLink;
 use crate::faults::{Faults, Step};
 use crate::mcp::{Line, Server};
@@ -162,7 +163,12 @@ impl Gadget {
             .filter(|part| part.len() > 2 && !SAYS_NOTHING.contains(&part.as_str()))
             .collect();
         let same = |word: &str, part: &str| word == part || word.strip_suffix('s') == Some(part);
-        said.iter().any(|word| parts.iter().any(|part| same(word, part)))
+        let explains = said.iter().find(|word| !word.is_empty() && !POLITE.contains(word));
+        let explains = explains.is_some_and(|word| ["how", "what", "why"].contains(word));
+        said.iter().enumerate().any(|(at, word)| {
+            let any_one = explains && at > 0 && ["a", "an"].contains(&said[at - 1]);
+            !any_one && parts.iter().any(|part| same(word, part))
+        })
     }
 }
 

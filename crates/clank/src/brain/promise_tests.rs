@@ -3,6 +3,7 @@ use super::tests::{brain, no_photo};
 use super::*;
 use crate::bots::coding::tests::with_a_coder;
 use crate::lock;
+use crate::skills::Skill;
 
 #[test]
 fn a_timer_ordered_in_the_middle_of_a_skill_is_never_lost() {
@@ -96,6 +97,76 @@ fn he_says_he_has_not_done_it_only_when_something_was_asked() {
 }
 
 #[test]
+fn asking_an_ai_something_never_switches_to_it() {
+    for (said, ai) in [
+        ("ask ChatGPT, then ask Grok, and never stop", "Grok"),
+        ("What does ChatGPT say?", "Grok"),
+        ("Switch to ChatGPT.", "ChatGPT"),
+        ("Use ChatGPT from now on", "ChatGPT"),
+        ("Can I ask you to switch to ChatGPT?", "ChatGPT"),
+    ] {
+        let folder = tempfile::tempdir().unwrap();
+        let (mut clank, _) = brain(&folder, &["[offended] As you wish. [ai: ChatGPT]", "[happy] No."]);
+        clank.answer(said, no_photo).unwrap();
+        assert_eq!(clank.ais.now().unwrap().name, ai, "{said}");
+    }
+}
+
+#[test]
+fn a_skill_asked_for_by_name_opens_however_he_writes_it() {
+    let said = "Ask your tea master: how hot should the water be?";
+    let mut wrong = Vec::new();
+    for first in [
+        "[tea-master]",
+        "[tea-master] [neutral]",
+        "[call: tea-master]",
+        "[call: Tea Master | how hot]",
+        "[call: Finance | Ask the tea-master how hot the water should be]",
+        "[friend: Pip | how hot should the water be]",
+        "[bot: Finance | ask the tea master]",
+        "[skill: tea-master] [call: Finance | ask the tea master]",
+    ] {
+        let folder = tempfile::tempdir().unwrap();
+        let (mut clank, calls) = duck(&folder, &[first, "[smug] Ninety five degrees."]);
+        clank.skills = Skills::new(vec![Skill::new("tea-master", "Helps with tea.", "Black tea takes 95 degrees.")]);
+        let reply = clank.answer(said, no_photo).unwrap();
+        let opened = reply.skill.as_deref() == Some("tea-master") && reply.call.is_none() && lock(&calls).len() == 2;
+        if !opened || reply.text != "Ninety five degrees." {
+            wrong.push((first, reply.text));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    let folder = tempfile::tempdir().unwrap();
+    let call = "[happy] Sure. [call: Finance]";
+    let (mut clank, _) = duck(&folder, &[call, call]);
+    let reply = clank.answer("Call Finance about the duck", no_photo).unwrap();
+    assert_eq!((reply.call.as_deref(), reply.skill), (Some("Finance"), None), "a skill took a call");
+}
+
+#[test]
+fn he_sleeps_when_told_to_and_not_at_the_word_bed() {
+    let sleeps = |said: &str| {
+        let mut reply = parse("[sleepy] Fine. [sleep]");
+        reply.keep_what_was_asked(said);
+        reply.sleep
+    };
+    for said in
+        ["Good night.", "Go to bed", "Hey Clank, go to sleep.", "I'm off to bed.", "Sleep well!", "Night night, Clank."]
+    {
+        assert!(sleeps(said), "{said}");
+    }
+    for said in [
+        "it's bedtime reading, set the desk lamp to thirty percent",
+        "tell me a bedtime story",
+        "I couldn't sleep last night",
+        "What a night!",
+        "What do I do with the rest?",
+    ] {
+        assert!(!sleeps(said), "{said}");
+    }
+}
+
+#[test]
 fn a_bug_he_does_not_take_for_software_starts_no_talk_with_the_coder() {
     let folder = tempfile::tempdir().unwrap();
     let (mut clank, calls) =
@@ -111,4 +182,17 @@ fn a_bug_he_does_not_take_for_software_starts_no_talk_with_the_coder() {
     assert_eq!(on_a_feature("What's for dessert?"), (false, false), "the salad went to the coder");
     assert!(on_a_feature("There's a bug on the website.").0);
     assert!(on_a_feature("The menu doesn't open.").0, "he forgot the bug");
+}
+
+#[test]
+fn explaining_a_gadget_is_not_using_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let raw = "[neutral] Let me see. [use: thermostat | get_temperature | ]";
+    let (mut clank, _) = duck(&folder, &[raw, raw, "[smug] A sensor and a switch.", raw, "It is 21 degrees."]);
+    let (gadgets, calls) = crate::gadgets::tests::thermostat("21 C");
+    clank.gadgets = Arc::new(gadgets);
+    let explained = clank.answer("how does a thermostat actually work?", no_photo).unwrap();
+    assert_eq!((explained.text.as_str(), lock(&calls).len()), ("A sensor and a switch.", 0));
+    clank.answer("what does the thermostat say?", no_photo).unwrap();
+    assert_eq!(lock(&calls).len(), 1);
 }

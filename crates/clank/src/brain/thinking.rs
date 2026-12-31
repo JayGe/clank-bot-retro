@@ -4,11 +4,11 @@ use crate::brain::ai::Choice;
 use crate::brain::company::without;
 use crate::brain::memory::{IN_A_SKILL, Turn};
 use crate::brain::topics::{
-    asks_for_a_timer, asks_to_act, asks_to_see, is_stuck, is_yes, names_a_bot, needs_eyes, number_in, told_us,
+    asks_for_a_timer, asks_to_act, asks_to_see, is_stuck, is_yes, names, names_a_bot, needs_eyes, number_in, told_us,
 };
 use crate::faults::Step;
 use crate::skills::Skill;
-use crate::speech::{first_sentence, plain};
+use crate::speech::{Piece, first_sentence, pieces, plain};
 use anyhow::Result;
 use jiff::ZonedDateTime;
 
@@ -153,7 +153,7 @@ impl Brain {
         let mut reply = if must_look && !with_skills {
             Reply { look: true, ..Reply::default() }
         } else {
-            self.first_thought(&now, ahead, with_skills, &turns, &mut aloud)?
+            self.first_thought(said, &now, ahead, with_skills, &turns, &mut aloud)?
         };
         let is_checked = acts(&reply) || !reply.facts.iter().all(|fact| told_us(said, fact));
         if with_skills && !reply.silent && is_checked {
@@ -191,6 +191,7 @@ impl Brain {
 
     fn first_thought(
         &self,
+        said: &str,
         now: &ZonedDateTime,
         mut ahead: Option<Ahead>,
         with_skills: bool,
@@ -204,7 +205,34 @@ impl Brain {
                     aloud.listen(so_far);
                 }),
             })?;
-        Ok(aloud.whole(&raw))
+        let mut reply = aloud.whole(&raw);
+        if with_skills {
+            self.open_the_skill_meant(said, &raw, &mut reply);
+        }
+        Ok(reply)
+    }
+
+    fn open_the_skill_meant(&self, said: &str, raw: &str, reply: &mut Reply) {
+        let known = |name: &str| self.skills.find(name).map(|skill| skill.name.clone());
+        let mut marks = pieces(raw).into_iter().filter_map(|piece| match piece {
+            Piece::Tag { name, value } if name == "call" => known(value.split('|').next().unwrap_or_default()),
+            Piece::Tag { name, .. } if name.contains('-') || names(said, &name) => known(&name),
+            _ => None,
+        });
+        let elsewhere = |target: &str| {
+            let name = target.split('|').next().unwrap_or_default().trim();
+            !names(said, name) || known(name).is_some() && self.bots.known(name).is_err()
+        };
+        let passes_on = reply.call.as_deref().is_some_and(elsewhere)
+            || reply.friend.as_ref().or(reply.job.as_ref()).is_some_and(|(name, _)| elsewhere(name));
+        let meant = reply.skill.take().or_else(|| marks.next());
+        reply.skill = meant.or_else(|| self.skills.wholly_named_in(said).filter(|_| passes_on)?.name.clone().into());
+        if reply.skill.as_deref().and_then(known).is_some() {
+            reply.call.take_if(|name| elsewhere(name));
+            reply.friend.take_if(|(name, _)| elsewhere(name));
+            reply.job.take_if(|(name, _)| elsewhere(name));
+            reply.drop_undone_endings();
+        }
     }
 
     fn speak_from(

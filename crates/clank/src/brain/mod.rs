@@ -16,8 +16,8 @@ use crate::brain::ahead::Ahead;
 use crate::brain::ai::{Ais, Choice};
 use crate::brain::memory::{Memory, Role, Turn, trim};
 use crate::brain::topics::{
-    asks_another_ai, asks_for_a_call, asks_to_be_told, asks_to_forget, asks_to_meet, asks_to_sleep, asks_to_watch,
-    is_about_bots, names, needs_eyes,
+    asks_an_ai, asks_another_ai, asks_for_a_call, asks_to_be_told, asks_to_forget, asks_to_meet, asks_to_sleep,
+    asks_to_watch, has_a_word, is_about_bots, names, needs_eyes,
 };
 use crate::character::Character;
 use crate::dials::Dials;
@@ -177,7 +177,8 @@ impl Reply {
         if !asks_for_a_call(said) {
             self.call = None;
         }
-        self.ai.take_if(|name| !asks_another_ai(said) && !names(said, name));
+        let switches = asks_another_ai(said) && (!asks_an_ai(said) || has_a_word(said, &["switch"]));
+        self.ai.take_if(|name| !switches && (asks_an_ai(said) || !names(said, name)));
         self.watch = self.watch.filter(|on| !on || asks_to_watch(said));
         self.sleep &= asks_to_sleep(said);
         let has_words = !self.text.is_empty();

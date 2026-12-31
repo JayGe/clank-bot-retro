@@ -153,7 +153,15 @@ Mention your skills only if they ask what you can do.",
     }
 
     pub fn find(&self, name: &str) -> Option<&Skill> {
-        self.0.iter().find(|skill| skill.name.eq_ignore_ascii_case(name.trim()))
+        let name = name.trim().replace(' ', "-");
+        self.0.iter().find(|skill| skill.name.eq_ignore_ascii_case(&name))
+    }
+
+    pub fn wholly_named_in(&self, said: &str) -> Option<&Skill> {
+        let said: Vec<_> =
+            said.split(|letter: char| !letter.is_alphanumeric()).filter(|word| !word.is_empty()).collect();
+        let said = format!("-{}-", said.join("-").to_lowercase());
+        self.0.iter().find(|skill| said.contains(&format!("-{}-", skill.name)))
     }
 
     pub fn is_named_in(&self, said: &str) -> bool {
